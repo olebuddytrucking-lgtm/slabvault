@@ -28,7 +28,7 @@ function NetCell({ s }: { s: EnrichedSlab }) {
           <p className="flex justify-between gap-6"><span>Seller fee ({(n.feePct * 100).toFixed(2)}%)</span><span className="tabular text-rose-300">−{formatUsd(n.feeAmount)}</span></p>
           {n.flatDeductions > 0 && <p className="flex justify-between gap-6"><span>Shipping / flat</span><span className="tabular text-rose-300">−{formatUsd(n.flatDeductions)}</span></p>}
           <p className="flex justify-between gap-6 border-t border-slate-800 pt-1 font-semibold"><span>Net payout</span><span className="tabular text-emerald-300">{formatUsd(n.netPayout)}</span></p>
-          <p className="text-[10px] text-slate-500">Take-home {n.effectiveTakeHomePct}% · value from {s.valuation.valueSource === "cost_basis" ? "cost basis (no quotes yet)" : QUOTE_SOURCE_LABELS[s.valuation.valueSource]}</p>
+          <p className="text-[10px] text-slate-500">Take-home {n.effectiveTakeHomePct}% · value from {s.valuation.valueSource === "cost_basis" ? "cost basis (no quotes yet)" : s.valuation.valueSource === "my_value" ? "your value" : QUOTE_SOURCE_LABELS[s.valuation.valueSource]}</p>
         </div>
       }
     >

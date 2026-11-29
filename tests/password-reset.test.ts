@@ -79,3 +79,11 @@ describe("clientIp", () => {
     assert.equal(clientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" })), "1.2.3.4");
   });
 });
+
+it("safeNext allows only plan checkout queries", async () => {
+  const { safeNext } = await import("../lib/services/password-reset-shared");
+  assert.equal(safeNext("/checkout?plan=pro"), "/checkout?plan=pro");
+  assert.equal(safeNext("/checkout?plan=flipper"), "/checkout?plan=flipper");
+  assert.equal(safeNext("/checkout?plan=evil"), "/");
+  assert.equal(safeNext("//evil.com/checkout?plan=pro"), "/");
+});

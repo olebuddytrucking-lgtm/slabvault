@@ -1,5 +1,6 @@
 import "server-only";
 import type { DataStore } from "@/lib/data/store";
+import { isEbayConfigured, isSupabaseConfigured } from "@/lib/env";
 import { isValidPsaCert, lookupPsaCert, normalizeCert } from "@/lib/services/psa-api";
 import { syncSpecQuotes } from "@/lib/services/quote-sync";
 import { canonicalTitle } from "@/lib/utils";
@@ -40,7 +41,7 @@ export async function resolveCert(store: DataStore, rawCert: string): Promise<Ce
 export async function saveSlabs(
   store: DataStore,
   userId: string,
-  items: { lookup: CertLookupResult; vault: UserSlab["vault_location"]; cost: number; acquired?: string; notes?: string }[],
+  items: { lookup: CertLookupResult; vault: UserSlab["vault_location"]; cost: number; acquired?: string; notes?: string; myValue?: number }[],
 ) {
   const specs = new Map<string, CardSpec>();
   const rows = [];
@@ -58,12 +59,15 @@ export async function saveSlabs(
       front_image_url: it.lookup.frontImageUrl,
       back_image_url: it.lookup.backImageUrl,
       notes: it.notes ?? null,
+      ...(it.myValue != null ? { my_value: it.myValue } : {}),
     });
   }
   const inserted = await store.insertUserSlabs(rows);
 
   // Price brand-new specs right away (others are already cached / handled by cron).
-  const fresh = [...specs.values()].filter((s) => !s.last_synced_at).slice(0, 25);
+  // Skip when a live database has no eBay keys yet (every call would just fail).
+  const canPrice = isEbayConfigured() || !isSupabaseConfigured();
+  const fresh = canPrice ? [...specs.values()].filter((s) => !s.last_synced_at).slice(0, 25) : [];
   for (const spec of fresh) await syncSpecQuotes(store, spec);
   return { inserted, specs: [...specs.values()] };
 }

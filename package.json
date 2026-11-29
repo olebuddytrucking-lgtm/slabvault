@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts"
+    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts tests/csv-import.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",

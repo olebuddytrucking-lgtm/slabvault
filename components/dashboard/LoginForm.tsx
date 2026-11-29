@@ -8,7 +8,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export function LoginForm({ initialError }: { initialError: string | null }) {
+export function LoginForm({ initialError, plan = null }: { initialError: string | null; plan?: "pro" | "flipper" | null }) {
+  const next = plan ? `/checkout?plan=${plan}` : "/";
+  const callback = () => `${window.location.origin}/auth/callback${plan ? `?next=${encodeURIComponent(next)}` : ""}`;
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,19 +27,23 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
     try {
       const supabase = createSupabaseBrowserClient();
       if (mode === "magic") {
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
+        const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: callback() } });
         if (error) throw error;
         setMsg("Check your inbox for a sign-in link.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) {
           if (error.message.toLowerCase().includes("invalid login")) {
-            const { error: signUpErr } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
+            const { error: signUpErr } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callback() } });
             if (signUpErr) throw signUpErr;
             setMsg("Account created — confirm your email, then sign in.");
             return;
           }
           throw error;
+        }
+        if (plan) {
+          window.location.href = next;
+          return;
         }
         router.replace("/");
         router.refresh();
@@ -59,6 +65,11 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
             <p className="text-xs text-slate-400">Cross-vault portfolio & arbitrage</p>
           </div>
         </div>
+        {plan && (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+            Sign in or create a free account, then you&apos;ll go straight to secure checkout for {plan === "pro" ? "Collector Pro" : "Flipper / Dealer"}.
+          </p>
+        )}
         <form onSubmit={submit} className="space-y-3">
           <div>
             <Label htmlFor="email">Email</Label>

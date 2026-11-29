@@ -32,7 +32,20 @@ const chunk = <T,>(arr: T[], size = CHUNK) => Array.from({ length: Math.ceil(arr
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 const toSpec = (r: Record<string, unknown>): CardSpec => ({ ...(r as unknown as CardSpec), grade: Number(r.grade), year: Number(r.year), pop_count: num(r.pop_count), pop_higher: num(r.pop_higher) });
-const toSlab = (r: Record<string, unknown>): UserSlab => ({ ...(r as unknown as UserSlab), cost_basis: Number(r.cost_basis) });
+const toSlab = (r: Record<string, unknown>): UserSlab => ({
+  ...(r as unknown as UserSlab),
+  cost_basis: Number(r.cost_basis),
+  my_value: r.my_value == null ? null : Number(r.my_value),
+});
+
+/** True when the DB hasn't had migration 003 (user_slabs.my_value) applied yet. */
+const missingMyValueColumn = (err: PostgrestError | null) =>
+  Boolean(err && /my_value/.test(err.message ?? "") && (err.code === "PGRST204" || err.code === "42703" || /column/i.test(err.message ?? "")));
+const withoutMyValue = <T extends { my_value?: unknown }>(r: T) => {
+  const { my_value: _drop, ...rest } = r;
+  void _drop;
+  return rest;
+};
 const toQuote = (r: Record<string, unknown>): MarketQuote => ({ ...(r as unknown as MarketQuote), price: Number(r.price), shipping_cost: Number(r.shipping_cost ?? 0) });
 const toWatch = (r: Record<string, unknown>): WatchlistAlert => ({ ...(r as unknown as WatchlistAlert), target_max_buy_price: num(r.target_max_buy_price), min_arbitrage_spread: num(r.min_arbitrage_spread) });
 const toRule = (r: Record<string, unknown>): VaultFeeRule => ({
@@ -248,13 +261,21 @@ export class SupabaseStore implements DataStore {
   async insertUserSlabs(rows: UserSlabInsert[], opts?: { system?: boolean }) {
     if (!rows.length) return [];
     const client = opts?.system ? this.admin : this.user;
-    const { data, error } = await client.from("user_slabs").insert(rows).select("*");
+    let { data, error } = await client.from("user_slabs").insert(rows).select("*");
+    if (missingMyValueColumn(error)) {
+      console.warn("[slabs] user_slabs.my_value missing (run migration 003); saving without it");
+      ({ data, error } = await client.from("user_slabs").insert(rows.map(withoutMyValue)).select("*"));
+    }
     fail(error, "Save slabs");
     return (data ?? []).map(toSlab);
   }
 
   async updateUserSlab(userId: string, slabId: string, patch: SlabPatch) {
-    const { data, error } = await this.user.from("user_slabs").update(patch).eq("id", slabId).eq("user_id", userId).select("*").maybeSingle();
+    let { data, error } = await this.user.from("user_slabs").update(patch).eq("id", slabId).eq("user_id", userId).select("*").maybeSingle();
+    if (missingMyValueColumn(error)) {
+      console.warn("[slabs] user_slabs.my_value missing (run migration 003); updating without it");
+      ({ data, error } = await this.user.from("user_slabs").update(withoutMyValue(patch)).eq("id", slabId).eq("user_id", userId).select("*").maybeSingle());
+    }
     fail(error, "Update slab");
     return data ? toSlab(data) : null;
   }

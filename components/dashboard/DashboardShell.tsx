@@ -47,7 +47,9 @@ export function DashboardShell({ data }: { data: DashboardData }) {
     const c = params.get("checkout");
     if (c === "success") toast("success", "Subscription active — welcome aboard!");
     if (c === "cancelled") toast("info", "Checkout cancelled.");
-    if (c) router.replace("/");
+    const ce = params.get("checkout_error");
+    if (ce) toast("error", ce);
+    if (c || ce) router.replace("/");
   }, [params, router, toast]);
 
   const selected = useMemo(() => data.slabs.find((s) => s.id === selectedId) ?? null, [data.slabs, selectedId]);

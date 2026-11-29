@@ -1,14 +1,25 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { getSessionContext } from "@/lib/data";
 import { buildDashboardData } from "@/lib/services/portfolio";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { Landing } from "@/components/landing/Landing";
+import { getPublicPricing } from "@/lib/pricing";
 import { errorMessage } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: "SlabVault — Graded Card Portfolio Tracker for Every Vault",
+  description:
+    "Track graded sports cards and Pokémon / TCG slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Manual and spreadsheet entry, portfolio value, P&L and net payout after fees.",
+  alternates: { canonical: "/" },
+};
+
 export default async function HomePage() {
   const ctx = await getSessionContext();
-  if (!ctx.authenticated) redirect("/login");
+  if (!ctx.authenticated || process.env.SLABVAULT_FORCE_LANDING === "1") {
+    return <Landing pricing={await getPublicPricing()} />;
+  }
 
   try {
     const data = await buildDashboardData(ctx.store, ctx.userId, ctx.email);

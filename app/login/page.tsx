@@ -5,14 +5,15 @@ import { LoginForm } from "@/components/dashboard/LoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; plan?: string }> }) {
   if (!isSupabaseConfigured()) redirect("/");
   const ctx = await getSessionContext();
-  if (ctx.authenticated) redirect("/");
-  const { error } = await searchParams;
+  const { error, plan } = await searchParams;
+  const pickedPlan = plan === "pro" || plan === "flipper" ? plan : null;
+  if (ctx.authenticated) redirect(pickedPlan ? `/checkout?plan=${pickedPlan}` : "/");
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
-      <LoginForm initialError={error ?? null} />
+      <LoginForm initialError={error ?? null} plan={pickedPlan} />
       <section aria-labelledby="data-heading" className="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs leading-5 text-slate-400">
         <h2 id="data-heading" className="mb-1 font-semibold text-slate-200">How SlabVault handles your data</h2>
         <ul className="list-disc space-y-1 pl-4">

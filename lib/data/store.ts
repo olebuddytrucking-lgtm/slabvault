@@ -13,7 +13,7 @@ import type {
   WatchlistAlertInsert,
 } from "@/types/database";
 
-export type SlabPatch = Partial<Pick<UserSlab, "vault_location" | "cost_basis" | "notes" | "acquired_date">>;
+export type SlabPatch = Partial<Pick<UserSlab, "vault_location" | "cost_basis" | "notes" | "acquired_date" | "my_value">>;
 
 /**
  * Storage abstraction. Two implementations:

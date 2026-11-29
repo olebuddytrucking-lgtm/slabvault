@@ -12,9 +12,11 @@ import { buildDashboardData } from "@/lib/services/portfolio";
 import { evaluateWatchAlerts, syncSpecQuotes } from "@/lib/services/quote-sync";
 import { notifyTriggeredAlerts } from "@/lib/services/email-alerts";
 import { assertCanAddSlabs, assertFeature, limitsFor } from "@/lib/tiers";
-import { canonicalTitle, errorMessage, formatGrade } from "@/lib/utils";
+import { errorMessage, formatGrade } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
-import { placeholderSlabImage } from "@/lib/data/demo-catalog";
+import { buildManualLookup } from "@/lib/services/manual-slab";
+import { analyzeCsv, CSV_MAX_BYTES } from "@/lib/csv-import";
+import { classifyCategory } from "@/lib/services/psa-api";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
@@ -50,6 +52,7 @@ const ManualSchema = z.object({
   grade: z.coerce.number().min(0).max(10).multipleOf(0.5),
   vaultLocation: VaultSchema,
   costBasis: MoneySchema,
+  myValue: MoneySchema,
   acquiredDate: DateSchema,
   notes: z.string().max(500).optional(),
 });
@@ -66,6 +69,7 @@ const UpdateSchema = z.object({
   slabId: z.string().uuid(),
   vaultLocation: VaultSchema.optional(),
   costBasis: MoneySchema,
+  myValue: z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).nullable().optional(),
   notes: z.string().max(500).optional(),
 });
 
@@ -132,36 +136,88 @@ export async function addManualSlab(input: z.input<typeof ManualSchema>): Promis
     if (existing.some((s) => s.grader === d.grader && s.cert_number === certNumber)) {
       return { ok: false, error: `${d.grader} cert ${certNumber} is already in your portfolio.` };
     }
-    const spec = {
-      category: d.category,
-      sport_or_game: d.sportOrGame,
-      year: d.year ?? 0,
-      brand_set: d.brandSet ?? "",
-      card_number: (d.cardNumber ?? "").replace(/^#/, ""),
-      subject_name: d.subjectName,
-      variant: d.variant || "Base",
-      grader: d.grader,
-      grade: d.grade,
-      pop_count: null,
-      pop_higher: null,
-    };
-    const title = canonicalTitle(spec);
-    const hue = Math.abs([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 360;
-    const lookup: CertLookupResult = {
+    const lookup = buildManualLookup({
       certNumber,
       grader: d.grader,
-      spec,
-      title,
-      frontImageUrl: placeholderSlabImage(title, `${d.grader} ${formatGrade(d.grade)}`, "front", hue),
-      backImageUrl: placeholderSlabImage(title, "", "back", hue),
-      autographGrade: null,
-      source: "manual",
-    };
+      category: d.category,
+      sportOrGame: d.sportOrGame,
+      year: d.year ?? 0,
+      brandSet: d.brandSet ?? "",
+      cardNumber: d.cardNumber ?? "",
+      subjectName: d.subjectName,
+      variant: d.variant || "Base",
+      grade: d.grade,
+    });
+    const title = lookup.title;
     const { inserted } = await saveSlabs(store, userId, [
-      { lookup, vault: d.vaultLocation, cost: d.costBasis ?? 0, acquired: d.acquiredDate, notes: d.notes },
+      { lookup, vault: d.vaultLocation, cost: d.costBasis ?? 0, acquired: d.acquiredDate, notes: d.notes, myValue: d.myValue },
     ]);
     revalidatePath("/");
     return { ok: true, data: { slabId: inserted[0]!.id, title } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Spreadsheet import (all plans). Re-validates every row server-side, skips duplicates, respects plan caps. */
+export async function importCsvSlabs(input: {
+  csv: string;
+  defaultVault: string;
+}): Promise<ActionResult<{ imported: number; skipped: { line: number; reason: string }[] }>> {
+  const vaultParsed = VaultSchema.safeParse(input.defaultVault);
+  if (!vaultParsed.success) return { ok: false, error: "Pick a vault location." };
+  if (typeof input.csv !== "string" || input.csv.length === 0) return { ok: false, error: "The file is empty." };
+  if (input.csv.length > CSV_MAX_BYTES) return { ok: false, error: "That file is over 1 MB. Split it into smaller files." };
+  try {
+    const { store, userId, email } = await requireSession();
+    const analysis = analyzeCsv(input.csv);
+    if (analysis.headerMissing.length) return { ok: false, error: `Missing column(s): ${analysis.headerMissing.join(", ")}. Download the template to see the format.` };
+
+    const skipped: { line: number; reason: string }[] = [];
+    const existing = await store.listUserSlabs(userId);
+    const owned = new Set(existing.map((s) => `${s.grader}:${s.cert_number}`));
+    const stamp = Date.now().toString(36).toUpperCase();
+    const items: Parameters<typeof saveSlabs>[2] = [];
+    for (const r of analysis.rows) {
+      if (!r.ok) {
+        skipped.push({ line: r.line, reason: r.errors.join("; ") });
+        continue;
+      }
+      const s = r.slab;
+      if (s.certNumber && owned.has(`${s.grader}:${s.certNumber}`)) {
+        skipped.push({ line: r.line, reason: `${s.grader} ${s.certNumber} is already in your portfolio` });
+        continue;
+      }
+      const cls = classifyCategory({ Category: s.sportOrGame || null, Subject: s.subjectName, Brand: s.brandSet });
+      const lookup = buildManualLookup({
+        certNumber: s.certNumber || `MANUAL-${stamp}-${r.line}`,
+        grader: s.grader,
+        category: cls.category,
+        sportOrGame: s.sportOrGame || cls.sport_or_game,
+        year: s.year,
+        brandSet: s.brandSet,
+        cardNumber: s.cardNumber,
+        subjectName: s.subjectName,
+        variant: s.variant,
+        grade: s.grade,
+      });
+      items.push({
+        lookup,
+        vault: s.vault ?? vaultParsed.data,
+        cost: s.cost,
+        acquired: s.purchaseDate ?? undefined,
+        notes: s.notes ?? undefined,
+        myValue: s.myValue ?? undefined,
+      });
+    }
+    if (analysis.tooMany) skipped.push({ line: 0, reason: "Only the first 500 rows were read. Import the rest in another file." });
+    if (items.length === 0) return { ok: true, data: { imported: 0, skipped } };
+
+    const profile = await store.getProfile(userId, email);
+    assertCanAddSlabs(profile.tier, existing, items.map((i) => i.vault));
+    const { inserted } = await saveSlabs(store, userId, items);
+    revalidatePath("/");
+    return { ok: true, data: { imported: inserted.length, skipped } };
   } catch (err) {
     return fail(err);
   }
@@ -266,6 +322,7 @@ export async function updateSlab(input: z.input<typeof UpdateSchema>): Promise<A
     if (parsed.data.vaultLocation) patch.vault_location = parsed.data.vaultLocation;
     if (parsed.data.costBasis !== undefined) patch.cost_basis = parsed.data.costBasis;
     if (parsed.data.notes !== undefined) patch.notes = parsed.data.notes;
+    if (parsed.data.myValue !== undefined) patch.my_value = parsed.data.myValue;
     const row = await store.updateUserSlab(userId, parsed.data.slabId, patch);
     if (!row) return { ok: false, error: "Slab not found" };
     revalidatePath("/");

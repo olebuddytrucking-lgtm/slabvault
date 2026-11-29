@@ -20,8 +20,10 @@ export function normalizeEmail(raw: string): string | null {
 export function safeNext(raw: string | null): string {
   if (!raw) return "/";
   try {
-    const path = raw.split("?")[0] ?? "/";
+    const [path = "/", query] = raw.split("?");
     if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/";
+    // The pricing page sends new sign-ups on to checkout for the plan they picked.
+    if (path === "/checkout" && (query === "plan=pro" || query === "plan=flipper")) return `${path}?${query}`;
     return ALLOWED_NEXT.has(path) ? path : "/";
   } catch {
     return "/";

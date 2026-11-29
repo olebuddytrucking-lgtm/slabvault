@@ -58,7 +58,8 @@ export async function buildDashboardData(store: DataStore, userId: string, email
     if (!spec) continue;
     const latest = latestAny[spec.id] ?? {};
     const mv = marketValueFromQuotes(latest);
-    const grossValue = mv?.value ?? Number(slab.cost_basis);
+    const myValue = slab.my_value == null ? null : Number(slab.my_value);
+    const grossValue = mv?.value ?? myValue ?? Number(slab.cost_basis);
     const netInCurrentVault = calculateNetLiquidation(grossValue, slab.vault_location, feeRules);
     const exit = findOptimalExitVault(grossValue, slab.vault_location, feeRules);
     const cost = Number(slab.cost_basis);
@@ -70,7 +71,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       latestQuotes: latest,
       valuation: {
         grossValue,
-        valueSource: mv?.source ?? "cost_basis",
+        valueSource: mv?.source ?? (myValue != null ? "my_value" : "cost_basis"),
         netInCurrentVault,
         exit,
         unrealizedPnl: pnl,

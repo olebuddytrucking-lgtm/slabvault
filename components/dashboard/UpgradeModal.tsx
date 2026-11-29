@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
 import { TIERS, type DashboardData, type Profile, type Tier } from "@/types/database";
 
 const FEATURES: Record<Tier, string[]> = {
-  free: ["Up to 25 slabs", "2 vault locations", "Net liquidation per slab", "Manual price refresh", "3 watchlist alerts"],
+  free: ["Up to 25 slabs", "2 vault locations", "Manual and spreadsheet entry", "Net payout after fees", "3 watchlist alerts"],
   pro: ["Unlimited slabs", "All 5 vaults: PSA, Courtyard, eBay, Fanatics, safe", "Exit-vault optimizer", "CSV tax / cost-basis export", "25 watchlist alerts"],
-  flipper: ["Everything in Collector Pro", "Real-time arbitrage scanner", "Bulk cert import (100 per batch)", "Instant spread alerts", "Unlimited watchlist"],
+  flipper: ["Everything in Collector Pro", "Unlimited watchlist", "Arbitrage scanner (with eBay comps, coming soon)", "Bulk cert import (with PSA lookup, coming soon)", "Instant spread alerts (coming soon)"],
 };
 
 export function UpgradeModal({

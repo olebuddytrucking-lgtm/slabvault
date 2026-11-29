@@ -80,6 +80,8 @@ export interface UserSlab {
   front_image_url: string | null;
   back_image_url: string | null;
   notes: string | null;
+  /** Owner's own estimate of current value (migration 003, nullable). */
+  my_value?: number | null;
   created_at: string;
 }
 
@@ -211,7 +213,7 @@ export interface ArbitrageOpportunity {
 
 export interface SlabValuation {
   grossValue: number;
-  valueSource: QuoteSource | "cost_basis";
+  valueSource: QuoteSource | "my_value" | "cost_basis";
   netInCurrentVault: NetLiquidationResult;
   exit: ExitVaultRecommendation;
   unrealizedPnl: number;

@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Layers, Loader2, Lock, PencilLine, Plus, Search } from "lucide-react";
-import { addManualSlab, addSingleSlab, bulkImportSlabs, lookupCerts } from "@/app/actions/slabs";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Layers, Loader2, Lock, PencilLine, Plus, Search, Upload } from "lucide-react";
+import { addManualSlab, addSingleSlab, bulkImportSlabs, importCsvSlabs, lookupCerts } from "@/app/actions/slabs";
+import { analyzeCsv, CSV_MAX_BYTES, CSV_TEMPLATE, type CsvRowResult } from "@/lib/csv-import";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -12,7 +13,7 @@ import { useAction } from "@/components/dashboard/use-action";
 import { BULK_IMPORT_MAX, VAULT_LABELS } from "@/lib/constants";
 import { GRADERS, VAULT_CODES, type CertLookupResult, type TierLimits, type VaultCode } from "@/types/database";
 
-type Mode = "single" | "manual" | "bulk";
+type Mode = "single" | "manual" | "csv" | "bulk";
 
 function parseCerts(raw: string) {
   return [...new Set(raw.split(/[\s,;|]+/).map((t) => t.replace(/[^0-9]/g, "")).filter((t) => t.length > 0))];
@@ -51,7 +52,13 @@ export function AddSlabModal({
   const [bulkPreview, setBulkPreview] = useState<{ results: CertLookupResult[]; errors: { cert: string; error: string }[] } | null>(null);
   const [bulkReport, setBulkReport] = useState<{ imported: number; skipped: { cert: string; reason: string }[] } | null>(null);
   const [quota, setQuota] = useState<number | null>(null);
-  const emptyManual = { certNumber: "", grader: "PSA", category: "sports", sportOrGame: "Basketball", subjectName: "", year: "", brandSet: "", cardNumber: "", variant: "", grade: "10" };
+  const emptyManual = { certNumber: "", grader: "PSA", category: "sports", sportOrGame: "Basketball", subjectName: "", year: "", brandSet: "", cardNumber: "", variant: "", grade: "10", myValue: "" };
+  const [csvText, setCsvText] = useState<string | null>(null);
+  const [csvName, setCsvName] = useState("");
+  const [csvErr, setCsvErr] = useState<string | null>(null);
+  const [csvReport, setCsvReport] = useState<{ imported: number; skipped: { line: number; reason: string }[] } | null>(null);
+  const csv = useMemo(() => (csvText ? analyzeCsv(csvText) : null), [csvText]);
+  const csvValid = csv ? csv.rows.filter((r) => r.ok).length : 0;
   const [manual, setManual] = useState(emptyManual);
   const setM = (k: keyof typeof emptyManual) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setManual((m) => ({ ...m, [k]: e.target.value }));
   const lookup = useAction();
@@ -71,7 +78,41 @@ export function AddSlabModal({
     setBulkPreview(null);
     setBulkReport(null);
     setManual(emptyManual);
+    setCsvText(null);
+    setCsvName("");
+    setCsvErr(null);
+    setCsvReport(null);
   };
+
+  const downloadTemplate = () => {
+    const url = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "slabvault-import-template.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const onCsvFile = async (file: File | undefined) => {
+    setCsvErr(null);
+    setCsvReport(null);
+    if (!file) return;
+    if (file.size > CSV_MAX_BYTES) {
+      setCsvErr("That file is over 1 MB. Split it into smaller files.");
+      return;
+    }
+    setCsvName(file.name);
+    setCsvText(await file.text());
+  };
+
+  const doCsvImport = () =>
+    save.run(() => importCsvSlabs({ csv: csvText ?? "", defaultVault: vault }), {
+      success: (d) => `Imported ${d.imported} slab${d.imported === 1 ? "" : "s"}`,
+      onSuccess: (d) => {
+        setCsvReport(d);
+        if (d.skipped.length === 0) close();
+      },
+    });
   const close = () => {
     reset();
     onClose();
@@ -108,6 +149,7 @@ export function AddSlabModal({
           cardNumber: manual.cardNumber || undefined,
           variant: manual.variant || undefined,
           grade: Number(manual.grade),
+          myValue: manual.myValue === "" ? undefined : Number(manual.myValue),
           vaultLocation: vault,
           costBasis: cost === "" ? undefined : Number(cost),
           acquiredDate: acquired || undefined,
@@ -162,6 +204,7 @@ export function AddSlabModal({
             items={[
               { value: "single", label: <><Search className="size-3.5" />Single cert</> },
               { value: "manual", label: <><PencilLine className="size-3.5" />Manual entry</> },
+              { value: "csv", label: <><FileSpreadsheet className="size-3.5" />Spreadsheet</> },
               { value: "bulk", label: <><Layers className="size-3.5" />Bulk paste{!limits.bulkImport && <Lock className="size-3 text-amber-400" />}</> },
             ]}
           />
@@ -175,7 +218,75 @@ export function AddSlabModal({
           </div>
         )}
 
-        {mode === "manual" ? (
+        {mode === "csv" ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
+              <p>Upload a CSV (export from Excel or Google Sheets). Up to 500 rows. Any grader. Required: grader, grade, card_name.</p>
+              <Button size="sm" variant="secondary" onClick={downloadTemplate}><Download />Template</Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="csv-file">CSV file</Label>
+                <label htmlFor="csv-file" className="flex h-9 cursor-pointer items-center gap-2 truncate rounded-lg border border-dashed border-slate-700 px-3 text-sm text-slate-300 hover:border-emerald-500/60">
+                  <Upload className="size-4 shrink-0" />{csvName || "Choose file…"}
+                </label>
+                <input id="csv-file" type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => onCsvFile(e.target.files?.[0])} />
+              </div>
+              <div>
+                {vaultField}
+                <p className="mt-1 text-[11px] text-slate-500">Used for rows with no vault column.</p>
+              </div>
+            </div>
+            {csvErr && <p className="text-xs text-rose-400">{csvErr}</p>}
+            {csv && csv.headerMissing.length > 0 && (
+              <p className="text-xs text-rose-400">Missing column(s): {csv.headerMissing.join(", ")}. Download the template to see the format.</p>
+            )}
+            {csv && csv.headerMissing.length === 0 && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-300">
+                  <span className="text-emerald-400">{csvValid} ready</span>
+                  {csv.rows.length - csvValid > 0 && <span className="text-rose-400"> · {csv.rows.length - csvValid} with problems (will be skipped)</span>}
+                  {csv.tooMany && <span className="text-amber-300"> · only the first 500 rows are read</span>}
+                  {!atSlabCap && csvValid > limits.maxSlabs - slabCount && <span className="text-amber-300"> · your plan has room for {Math.max(0, limits.maxSlabs - slabCount)} more</span>}
+                </p>
+                <div className="max-h-56 overflow-auto rounded-lg border border-slate-800">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="sticky top-0 bg-slate-900 text-slate-400">
+                      <tr><th className="p-1.5">Row</th><th className="p-1.5">Card</th><th className="p-1.5">Grade</th><th className="p-1.5">Cost</th><th className="p-1.5">My value</th><th className="p-1.5">Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {csv.rows.slice(0, 200).map((r: CsvRowResult) => (
+                        <tr key={r.line} className="border-t border-slate-800/70">
+                          <td className="p-1.5 tabular text-slate-500">{r.line}</td>
+                          <td className="p-1.5 text-slate-200">{r.ok ? `${r.slab.year || ""} ${r.slab.brandSet} ${r.slab.subjectName}`.trim() : r.raw.subjectName || "—"}</td>
+                          <td className="p-1.5 text-slate-300">{r.ok ? `${r.slab.grader} ${r.slab.grade || "Auth"}` : `${r.raw.grader ?? ""} ${r.raw.grade ?? ""}`}</td>
+                          <td className="p-1.5 tabular text-slate-300">{r.ok ? `$${r.slab.cost.toFixed(2)}` : r.raw.cost ?? ""}</td>
+                          <td className="p-1.5 tabular text-slate-300">{r.ok ? (r.slab.myValue != null ? `$${r.slab.myValue.toFixed(2)}` : "—") : r.raw.myValue ?? ""}</td>
+                          <td className="p-1.5">{r.ok ? <span className="text-emerald-400">OK</span> : <span className="text-rose-400">{r.errors.join("; ")}</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {csv.rows.length > 200 && <p className="text-[11px] text-slate-500">Showing the first 200 rows.</p>}
+              </div>
+            )}
+            {csvReport && (
+              <div className="rounded-lg border border-slate-800 p-3 text-xs">
+                <p className="text-emerald-400">Imported {csvReport.imported}.</p>
+                {csvReport.skipped.map((s) => (
+                  <p key={`${s.line}-${s.reason}`} className="text-slate-300"><span className="text-slate-500">{s.line ? `Row ${s.line}` : "Note"}</span> — {s.reason}</p>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={close}>{csvReport ? "Done" : "Cancel"}</Button>
+              <Button onClick={doCsvImport} disabled={!csv || csvValid === 0 || save.pending || vaultBlocked || atSlabCap || Boolean(csvReport)}>
+                {save.pending ? <Loader2 className="animate-spin" /> : <Upload />}Import {csvValid || ""} slab{csvValid === 1 ? "" : "s"}
+              </Button>
+            </div>
+          </div>
+        ) : mode === "manual" ? (
           <div className="space-y-4">
             <p className="text-[11px] text-slate-500">Type the details from the slab label. Works for any grader, with no PSA lookup needed. Prices fill in once market data is available for the card.</p>
             <div className="grid grid-cols-2 gap-3">
@@ -237,6 +348,10 @@ export function AddSlabModal({
                 <Input id="m-acq" type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} />
               </div>
               <div>
+                <Label htmlFor="m-myvalue">My value ($, optional)</Label>
+                <Input id="m-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="What it's worth today" value={manual.myValue} onChange={setM("myValue")} />
+              </div>
+              <div className="col-span-2">
                 <Label htmlFor="m-notes">Notes</Label>
                 <Input id="m-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Pulled from…" />
               </div>

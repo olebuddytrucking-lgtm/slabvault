@@ -38,6 +38,7 @@ export function SlabDetailDrawer({
   const [side, setSide] = useState<"front" | "back">("front");
   const [vault, setVault] = useState<VaultCode>("physical");
   const [cost, setCost] = useState("");
+  const [myValue, setMyValue] = useState("");
   const { pending, run } = useAction();
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export function SlabDetailDrawer({
     setSide("front");
     setVault(slab.vault_location);
     setCost(String(slab.cost_basis));
+    setMyValue(slab.my_value == null ? "" : String(slab.my_value));
   }, [slab]);
 
   if (!slab) return null;
@@ -56,7 +58,8 @@ export function SlabDetailDrawer({
     .reverse()
     .map((q) => ({ date: q.recorded_at.slice(5, 10), price: q.price }));
   const popPctHigher = spec.pop_count != null && spec.pop_higher != null && spec.pop_count + spec.pop_higher > 0 ? (spec.pop_higher / (spec.pop_count + spec.pop_higher)) * 100 : null;
-  const dirty = vault !== slab.vault_location || Number(cost) !== slab.cost_basis;
+  const savedMyValue = slab.my_value == null ? "" : String(slab.my_value);
+  const dirty = vault !== slab.vault_location || Number(cost) !== slab.cost_basis || myValue !== savedMyValue;
 
   return (
     <Sheet
@@ -227,9 +230,13 @@ export function SlabDetailDrawer({
               <Label htmlFor="drawer-cost">Cost basis ($)</Label>
               <Input id="drawer-cost" type="number" min="0" step="0.01" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
             </div>
+            <div className="col-span-2">
+              <Label htmlFor="drawer-myvalue">My value ($, optional)</Label>
+              <Input id="drawer-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Used until live prices are available" value={myValue} onChange={(e) => setMyValue(e.target.value)} />
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" disabled={!dirty || pending} onClick={() => run(() => updateSlab({ slabId: slab.id, vaultLocation: vault, costBasis: Number(cost) }), { success: "Slab updated" })}>
+            <Button size="sm" disabled={!dirty || pending} onClick={() => run(() => updateSlab({ slabId: slab.id, vaultLocation: vault, costBasis: Number(cost), myValue: myValue === "" ? null : Number(myValue) }), { success: "Slab updated" })}>
               <Save />Save
             </Button>
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => refreshCardQuotes(slab.card_spec_id), { success: "Prices refreshed" })}>
