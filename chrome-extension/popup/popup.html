@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SlabVault</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="../icons/icon32.png" alt="" width="20" height="20" /> SlabVault</div>
+      <span id="status" class="status off">Not connected</span>
+    </header>
+
+    <section id="settings">
+      <label for="baseUrl">App URL</label>
+      <input id="baseUrl" type="url" placeholder="https://your-app.vercel.app" autocomplete="off" />
+      <label for="token">Extension token</label>
+      <input id="token" type="password" placeholder="sv_…" autocomplete="off" />
+      <p class="hint">Create a token in SlabVault → <b>Extension</b>. It's stored only in this browser.</p>
+      <div class="actions">
+        <button id="save" class="primary">Save &amp; test</button>
+        <button id="disconnect" class="ghost">Disconnect</button>
+      </div>
+      <div id="msg" class="msg" hidden></div>
+    </section>
+
+    <section>
+      <div class="sub">
+        <h2>Recent imports</h2>
+        <a id="openApp" href="#" target="_blank" rel="noopener">Open app →</a>
+      </div>
+      <ul id="recent"><li class="empty">Nothing yet. Visit a psacard.com/cert page.</li></ul>
+    </section>
+
+    <footer>SlabVault · by Trever Guilbeau</footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

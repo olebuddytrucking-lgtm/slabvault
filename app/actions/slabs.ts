@@ -1,0 +1,347 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { BULK_IMPORT_MAX, MANUAL_REFRESH_COOLDOWN_MIN, VAULT_LABELS } from "@/lib/constants";
+import { isSupabaseConfigured } from "@/lib/env";
+import { requireSession } from "@/lib/data";
+import { seedDemoPortfolio, type DemoSeedResult } from "@/lib/data/demo-seed";
+import { isValidPsaCert, normalizeCert, psaCallsPerLookup, psaCallsRemaining } from "@/lib/services/psa-api";
+import { certCache, resolveCert, saveSlabs } from "@/lib/services/slab-import";
+import { buildDashboardData } from "@/lib/services/portfolio";
+import { evaluateWatchAlerts, syncSpecQuotes } from "@/lib/services/quote-sync";
+import { notifyTriggeredAlerts } from "@/lib/services/email-alerts";
+import { assertCanAddSlabs, assertFeature, limitsFor } from "@/lib/tiers";
+import { canonicalTitle, errorMessage, formatGrade } from "@/lib/utils";
+import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
+import { placeholderSlabImage } from "@/lib/data/demo-catalog";
+
+// ─── Schemas ─────────────────────────────────────────────────────────────────
+const VaultSchema = z.enum(VAULT_CODES);
+const MoneySchema = z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).optional();
+const DateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
+const AddSingleSchema = z.object({
+  certNumber: z.string().min(1).max(20),
+  vaultLocation: VaultSchema,
+  costBasis: MoneySchema,
+  acquiredDate: DateSchema,
+  notes: z.string().max(500).optional(),
+});
+
+const ManualSchema = z.object({
+  certNumber: z
+    .string()
+    .max(20)
+    .optional()
+    .transform((v) => (v ?? "").replace(/[^0-9A-Za-z-]/g, "").toUpperCase()),
+  grader: z.enum(GRADERS),
+  category: z.enum(["sports", "tcg"]),
+  sportOrGame: z.string().trim().min(1).max(40),
+  subjectName: z.string().trim().min(1).max(80),
+  year: z.coerce.number().int().min(0).max(2100).optional(),
+  brandSet: z.string().trim().max(80).optional(),
+  cardNumber: z.string().trim().max(20).optional(),
+  variant: z.string().trim().max(60).optional(),
+  grade: z.coerce.number().min(0).max(10).multipleOf(0.5),
+  vaultLocation: VaultSchema,
+  costBasis: MoneySchema,
+  acquiredDate: DateSchema,
+  notes: z.string().max(500).optional(),
+});
+
+const BulkSchema = z.object({
+  rawCerts: z.string().min(1).max(20_000),
+  vaultLocation: VaultSchema,
+  defaultCostBasis: MoneySchema,
+});
+
+const LookupSchema = z.object({ certNumbers: z.array(z.string().max(20)).min(1).max(BULK_IMPORT_MAX) });
+const IdSchema = z.string().uuid();
+const UpdateSchema = z.object({
+  slabId: z.string().uuid(),
+  vaultLocation: VaultSchema.optional(),
+  costBasis: MoneySchema,
+  notes: z.string().max(500).optional(),
+});
+
+const fail = (err: unknown): { ok: false; error: string } => ({ ok: false, error: errorMessage(err) });
+const firstIssue = (e: z.ZodError) => e.issues[0] ? `${e.issues[0].path.join(".") || "input"}: ${e.issues[0].message}` : "Invalid input";
+
+// ─── Actions ─────────────────────────────────────────────────────────────────
+
+/** Instant preview before saving (no DB writes). */
+export async function lookupCerts(input: z.input<typeof LookupSchema>): Promise<ActionResult<{ results: CertLookupResult[]; errors: { cert: string; error: string }[]; psaCallsRemaining: number | null }>> {
+  const parsed = LookupSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  try {
+    const { store } = await requireSession();
+    const results: CertLookupResult[] = [];
+    const errors: { cert: string; error: string }[] = [];
+    for (const raw of [...new Set(parsed.data.certNumbers.map(normalizeCert))]) {
+      try {
+        results.push(await resolveCert(store, raw));
+      } catch (err) {
+        errors.push({ cert: raw, error: errorMessage(err) });
+        if (errorMessage(err).includes("daily API budget")) break;
+      }
+    }
+    const remaining = psaCallsRemaining();
+    return { ok: true, data: { results, errors, psaCallsRemaining: Number.isFinite(remaining) ? remaining : null } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function addSingleSlab(input: z.input<typeof AddSingleSchema>): Promise<ActionResult<{ slabId: string; title: string }>> {
+  const parsed = AddSingleSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  try {
+    const { store, userId, email } = await requireSession();
+    const profile = await store.getProfile(userId, email);
+    const existing = await store.listUserSlabs(userId);
+    assertCanAddSlabs(profile.tier, existing, [parsed.data.vaultLocation]);
+
+    const lookup = await resolveCert(store, parsed.data.certNumber);
+    const { inserted } = await saveSlabs(store, userId, [
+      { lookup, vault: parsed.data.vaultLocation, cost: parsed.data.costBasis ?? 0, acquired: parsed.data.acquiredDate, notes: parsed.data.notes },
+    ]);
+    revalidatePath("/");
+    return { ok: true, data: { slabId: inserted[0]!.id, title: lookup.title } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Manual entry: works without PSA / eBay API access (any grader, cert optional). */
+export async function addManualSlab(input: z.input<typeof ManualSchema>): Promise<ActionResult<{ slabId: string; title: string }>> {
+  const parsed = ManualSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  try {
+    const d = parsed.data;
+    const { store, userId, email } = await requireSession();
+    const profile = await store.getProfile(userId, email);
+    const existing = await store.listUserSlabs(userId);
+    assertCanAddSlabs(profile.tier, existing, [d.vaultLocation]);
+
+    const certNumber = d.certNumber || `MANUAL-${Date.now().toString(36).toUpperCase()}`;
+    if (existing.some((s) => s.grader === d.grader && s.cert_number === certNumber)) {
+      return { ok: false, error: `${d.grader} cert ${certNumber} is already in your portfolio.` };
+    }
+    const spec = {
+      category: d.category,
+      sport_or_game: d.sportOrGame,
+      year: d.year ?? 0,
+      brand_set: d.brandSet ?? "",
+      card_number: (d.cardNumber ?? "").replace(/^#/, ""),
+      subject_name: d.subjectName,
+      variant: d.variant || "Base",
+      grader: d.grader,
+      grade: d.grade,
+      pop_count: null,
+      pop_higher: null,
+    };
+    const title = canonicalTitle(spec);
+    const hue = Math.abs([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 360;
+    const lookup: CertLookupResult = {
+      certNumber,
+      grader: d.grader,
+      spec,
+      title,
+      frontImageUrl: placeholderSlabImage(title, `${d.grader} ${formatGrade(d.grade)}`, "front", hue),
+      backImageUrl: placeholderSlabImage(title, "", "back", hue),
+      autographGrade: null,
+      source: "manual",
+    };
+    const { inserted } = await saveSlabs(store, userId, [
+      { lookup, vault: d.vaultLocation, cost: d.costBasis ?? 0, acquired: d.acquiredDate, notes: d.notes },
+    ]);
+    revalidatePath("/");
+    return { ok: true, data: { slabId: inserted[0]!.id, title } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function bulkImportSlabs(
+  input: z.input<typeof BulkSchema>,
+): Promise<ActionResult<{ imported: { cert: string; title: string }[]; skipped: { cert: string; reason: string }[] }>> {
+  const parsed = BulkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  try {
+    const { store, userId, email } = await requireSession();
+    const profile = await store.getProfile(userId, email);
+    assertFeature(profile.tier, "bulkImport", "Bulk cert import");
+
+    const tokens = parsed.data.rawCerts.split(/[\s,;|]+/).map((t) => t.trim()).filter(Boolean);
+    const skipped: { cert: string; reason: string }[] = [];
+    const certs: string[] = [];
+    for (const t of tokens) {
+      const c = normalizeCert(t);
+      if (!isValidPsaCert(c)) skipped.push({ cert: t, reason: "Not a valid PSA cert number" });
+      else if (certs.includes(c)) skipped.push({ cert: c, reason: "Duplicate in paste" });
+      else certs.push(c);
+    }
+    if (certs.length > BULK_IMPORT_MAX) {
+      for (const c of certs.splice(BULK_IMPORT_MAX)) skipped.push({ cert: c, reason: `Over the ${BULK_IMPORT_MAX}-cert batch limit` });
+    }
+
+    const existing = await store.listUserSlabs(userId);
+    const owned = new Set(existing.map((s) => `${s.grader}:${s.cert_number}`));
+    const toImport = certs.filter((c) => {
+      if (owned.has(`PSA:${c}`)) {
+        skipped.push({ cert: c, reason: "Already in portfolio" });
+        return false;
+      }
+      return true;
+    });
+    assertCanAddSlabs(profile.tier, existing, toImport.map(() => parsed.data.vaultLocation));
+
+    // Respect PSA quota: stop cleanly once the daily budget can't cover another lookup.
+    const items = [];
+    for (const cert of toImport) {
+      const remaining = psaCallsRemaining();
+      if (Number.isFinite(remaining) && remaining < psaCallsPerLookup() && !certCache.has(cert)) {
+        skipped.push({ cert, reason: "PSA daily quota reached — retry tomorrow" });
+        continue;
+      }
+      try {
+        const lookup = await resolveCert(store, cert);
+        items.push({ lookup, vault: parsed.data.vaultLocation, cost: parsed.data.defaultCostBasis ?? 0 });
+      } catch (err) {
+        skipped.push({ cert, reason: errorMessage(err) });
+      }
+    }
+
+    await saveSlabs(store, userId, items);
+    revalidatePath("/");
+    return { ok: true, data: { imported: items.map((i) => ({ cert: i.lookup.certNumber, title: i.lookup.title })), skipped } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function refreshCardQuotes(cardSpecId: string): Promise<ActionResult<{ inserted: number; lowestAsk: number | null; alerts: number }>> {
+  const parsed = IdSchema.safeParse(cardSpecId);
+  if (!parsed.success) return { ok: false, error: "Invalid card id" };
+  try {
+    const { store } = await requireSession();
+    const [spec] = await store.getCardSpecs([parsed.data]);
+    if (!spec) return { ok: false, error: "Card not found" };
+    if (spec.last_synced_at) {
+      const minsAgo = (Date.now() - Date.parse(spec.last_synced_at)) / 60_000;
+      if (minsAgo < MANUAL_REFRESH_COOLDOWN_MIN) {
+        return { ok: false, error: `Prices refreshed ${Math.floor(minsAgo)} min ago — try again in ${Math.ceil(MANUAL_REFRESH_COOLDOWN_MIN - minsAgo)} min (protects API quota).` };
+      }
+    }
+    const res = await syncSpecQuotes(store, spec);
+    if (!res.ok) return { ok: false, error: res.error ?? "Refresh failed" };
+    const triggered = await evaluateWatchAlerts(store, [spec], await store.listFeeRules());
+    await notifyTriggeredAlerts(triggered, `manual-${spec.id}-${Date.now()}`);
+    revalidatePath("/");
+    return { ok: true, data: { inserted: res.inserted, lowestAsk: res.snapshot?.lowest?.allIn ?? null, alerts: triggered.length } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function updateSlab(input: z.input<typeof UpdateSchema>): Promise<ActionResult<{ slabId: string }>> {
+  const parsed = UpdateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  try {
+    const { store, userId, email } = await requireSession();
+    if (parsed.data.vaultLocation) {
+      const profile = await store.getProfile(userId, email);
+      const others = (await store.listUserSlabs(userId)).filter((s) => s.id !== parsed.data.slabId);
+      const vaults = new Set([...others.map((s) => s.vault_location), parsed.data.vaultLocation]);
+      if (vaults.size > limitsFor(profile.tier).maxVaults) {
+        return { ok: false, error: `Your plan tracks ${limitsFor(profile.tier).maxVaults} vaults. Upgrade to move a slab into ${VAULT_LABELS[parsed.data.vaultLocation]}.` };
+      }
+    }
+    const patch: Record<string, unknown> = {};
+    if (parsed.data.vaultLocation) patch.vault_location = parsed.data.vaultLocation;
+    if (parsed.data.costBasis !== undefined) patch.cost_basis = parsed.data.costBasis;
+    if (parsed.data.notes !== undefined) patch.notes = parsed.data.notes;
+    const row = await store.updateUserSlab(userId, parsed.data.slabId, patch);
+    if (!row) return { ok: false, error: "Slab not found" };
+    revalidatePath("/");
+    return { ok: true, data: { slabId: row.id } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function deleteSlab(slabId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  const parsed = IdSchema.safeParse(slabId);
+  if (!parsed.success) return { ok: false, error: "Invalid slab id" };
+  try {
+    const { store, userId } = await requireSession();
+    const deleted = await store.deleteUserSlab(userId, parsed.data);
+    if (!deleted) return { ok: false, error: "Slab not found" };
+    revalidatePath("/");
+    return { ok: true, data: { deleted } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+const csvCell = (v: unknown) => {
+  const s = v == null ? "" : String(v);
+  // Neutralize spreadsheet formula injection, then quote.
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/** Tax / cost-basis export (Pro+). */
+export async function exportPortfolioCsv(): Promise<ActionResult<{ filename: string; csv: string }>> {
+  try {
+    const { store, userId, email } = await requireSession();
+    const data = await buildDashboardData(store, userId, email);
+    assertFeature(data.profile.tier, "csvExport", "CSV tax/basis export");
+
+    const header = [
+      "cert_number", "grader", "title", "category", "sport_or_game", "year", "set", "card_number", "variant", "grade",
+      "vault", "acquired_date", "holding_days", "holding_term", "cost_basis", "market_value", "value_source",
+      "fees_current_vault", "net_payout_current_vault", "unrealized_pnl_net", "unrealized_pnl_pct",
+      "best_exit_vault", "best_exit_net_after_transfer", "notes",
+    ];
+    const lines = [header.join(",")];
+    for (const s of data.slabs) {
+      const held = s.acquired_date ? Math.floor((Date.now() - Date.parse(s.acquired_date)) / 86_400_000) : null;
+      const v = s.valuation;
+      lines.push(
+        [
+          s.cert_number, s.grader, s.title, s.spec.category, s.spec.sport_or_game, s.spec.year, s.spec.brand_set, s.spec.card_number,
+          s.spec.variant, formatGrade(s.spec.grade), VAULT_LABELS[s.vault_location], s.acquired_date ?? "", held ?? "",
+          held == null ? "" : held > 365 ? "long-term" : "short-term", s.cost_basis.toFixed(2), v.grossValue.toFixed(2), v.valueSource,
+          (v.netInCurrentVault.feeAmount + v.netInCurrentVault.flatDeductions).toFixed(2), v.netInCurrentVault.netPayout.toFixed(2),
+          v.unrealizedPnl.toFixed(2), v.unrealizedPnlPct.toFixed(2), v.exit.best.displayName, v.exit.best.netAfterTransfer.toFixed(2), s.notes ?? "",
+        ]
+          .map(csvCell)
+          .join(","),
+      );
+    }
+    const filename = `slabvault-portfolio-${new Date().toISOString().slice(0, 10)}.csv`;
+    return { ok: true, data: { filename, csv: lines.join("\n") } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function loadDemoPortfolio(): Promise<ActionResult<DemoSeedResult>> {
+  if (isSupabaseConfigured()) {
+    return { ok: false, error: "The demo portfolio is only available in zero-setup demo mode, not on a live Supabase database." };
+  }
+  try {
+    const { store, userId } = await requireSession();
+    const result = await seedDemoPortfolio(store, userId);
+    revalidatePath("/");
+    return { ok: true, data: result };
+  } catch (err) {
+    return fail(err);
+  }
+}
