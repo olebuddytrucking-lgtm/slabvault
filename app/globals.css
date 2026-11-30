@@ -55,3 +55,69 @@ body {
 .animate-slide-in-right { animation: slide-in-right 0.22s ease-out; }
 .animate-fade-in { animation: fade-in 0.15s ease-out; }
 .animate-pop-in { animation: pop-in 0.18s ease-out; }
+
+/* ─── Grade Check design system (scoped: only inside .gc) ─────────────────── */
+@theme {
+  --color-gc-bg: #0d1117;
+  --color-gc-card: #161b22;
+  --color-gc-border: #2a313c;
+  --color-gc-text: #e6edf3;
+  --color-gc-muted: #9ba7b4;
+  --color-gc-gold: #f2b544;
+  --color-gc-green: #6fdd8b;
+  --color-gc-blue: #58a6ff;
+  --color-gc-red: #ff7b72;
+}
+
+.gc {
+  background: var(--color-gc-bg);
+  color: var(--color-gc-text);
+  font-family: var(--font-gc-body), ui-sans-serif, system-ui, sans-serif;
+}
+.gc .font-display,
+.gc h1,
+.gc h2,
+.gc h3 {
+  font-family: var(--font-gc-display), ui-sans-serif, system-ui, sans-serif;
+}
+.gc .tabular { font-variant-numeric: tabular-nums; }
+
+@keyframes gc-shimmer {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+@keyframes gc-flash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+@keyframes gc-verdict-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gc-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes gc-skeleton {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.gc-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent, rgba(242, 181, 68, 0.35), transparent);
+  animation: gc-shimmer 1.4s ease-in-out infinite;
+}
+.gc-flash { animation: gc-flash 0.35s ease-out forwards; }
+.gc-verdict-in { animation: gc-verdict-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gc-bar { transform-origin: left; animation: gc-bar 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gc-skeleton { animation: gc-skeleton 1.2s ease-in-out infinite; background: var(--color-gc-border); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-shimmer::after,
+  .gc-flash,
+  .gc-verdict-in,
+  .gc-bar,
+  .gc-skeleton { animation: none !important; }
+}

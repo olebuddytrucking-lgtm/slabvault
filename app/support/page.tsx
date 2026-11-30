@@ -14,7 +14,7 @@ export default function SupportPage() {
         <li><strong>A PSA cert won’t look up.</strong> Use the <em>Manual entry</em> tab in Add slabs. It works for PSA, BGS, SGC and CGC slabs.</li>
         <li><strong>A fee looks wrong.</strong> Tell us the platform and the fee you see. Every fee is shown line by line so you can check it.</li>
         <li><strong>Cancel or change a plan.</strong> Open Upgrade in the app to manage billing, or email us.</li>
-        <li><strong>Delete my account.</strong> Email us from the address on your account and we’ll delete it and all its data within 30 days.</li>
+        <li><strong>Delete my account.</strong> Go to Settings → Delete my account and data to delete it right away (including Grade Check photos), or email us from the address on your account and we’ll do it within 30 days.</li>
         <li><strong>Forgot password.</strong> Use “Forgot password?” on the sign-in page, or sign in with an email link instead.</li>
       </ul>
       <p>SlabVault never holds your cards and never asks for your PSA, eBay, Courtyard or Fanatics passwords.</p>

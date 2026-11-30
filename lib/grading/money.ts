@@ -49,19 +49,25 @@ export function computeMoney(input: MoneyInput): MoneyResult {
   const gain = cents(expectedValue - fee - shipping - raw);
 
   if (raw === 0 && !anyGraded) {
-    return { expectedValue, gain, verdict: "keep", reason: "Add what it sells for raw and graded to get a verdict.", needsPrices: true, valuesUsed };
+    return { expectedValue, gain, verdict: "keep", reason: verdictReason("keep", gain, input.confidence, true), needsPrices: true, valuesUsed };
   }
-  if (gain >= GRADE_CHECK.gradeItMinGain && input.confidence !== "low") {
-    return { expectedValue, gain, verdict: "grade_it", reason: `Expected to be worth about ${usd(gain)} more graded than sold raw, after fees and shipping.`, needsPrices: false, valuesUsed };
-  }
-  if (gain < GRADE_CHECK.sellRawBelowGain) {
-    return { expectedValue, gain, verdict: "sell_raw", reason: `Grading would likely leave you about ${usd(gain)} worse off than selling raw, after fees and shipping.`, needsPrices: false, valuesUsed };
-  }
-  const reason =
-    gain >= GRADE_CHECK.gradeItMinGain
-      ? `Could gain about ${usd(gain)}, but we're not confident in the photos. Keep it, or check again with better photos.`
-      : `Only about ${usd(gain)} better graded after costs. Keep it, or check again with better photos.`;
-  return { expectedValue, gain, verdict: "keep", reason, needsPrices: false, valuesUsed };
+  const verdict = decideVerdict(gain, input.confidence);
+  return { expectedValue, gain, verdict, reason: verdictReason(verdict, gain, input.confidence, false), needsPrices: false, valuesUsed };
+}
+
+export function decideVerdict(gain: number, confidence: GradeConfidence): GradeVerdict {
+  if (gain >= GRADE_CHECK.gradeItMinGain && confidence !== "low") return "grade_it";
+  if (gain < GRADE_CHECK.sellRawBelowGain) return "sell_raw";
+  return "keep";
+}
+
+/** The one-sentence reason under the verdict. */
+export function verdictReason(verdict: GradeVerdict, gain: number, confidence: GradeConfidence | null, needsPrices = false): string {
+  if (needsPrices) return "Add what it sells for raw and graded to get a verdict.";
+  if (verdict === "grade_it") return `Expected to be worth about ${usd(gain)} more graded than sold raw, after fees and shipping.`;
+  if (verdict === "sell_raw") return `Grading would likely leave you about ${usd(gain)} worse off than selling raw, after fees and shipping.`;
+  if (gain >= GRADE_CHECK.gradeItMinGain && confidence === "low") return `Could gain about ${usd(gain)}, but we're not confident in the photos. Keep it, or check again with better photos.`;
+  return `Only about ${usd(gain)} better graded after costs. Keep it, or check again with better photos.`;
 }
 
 export const VERDICT_LABEL: Record<GradeVerdict, string> = { grade_it: "Grade it", sell_raw: "Sell raw", keep: "Keep" };

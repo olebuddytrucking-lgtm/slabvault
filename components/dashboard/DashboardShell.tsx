@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BellRing, Boxes, Calculator, Database, Download, Loader2, LogOut, Plus, Puzzle, Sparkles, Vault, Zap } from "lucide-react";
+import { BellRing, Boxes, Calculator, Database, Download, Loader2, LogOut, Plus, Puzzle, ScanLine, Settings, Sparkles, Vault, Zap } from "lucide-react";
 import Link from "next/link";
 import { exportPortfolioCsv, loadDemoPortfolio } from "@/app/actions/slabs";
 import { Badge } from "@/components/ui/badge";
@@ -16,23 +16,16 @@ import { SlabInventoryTable } from "@/components/dashboard/SlabInventoryTable";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import { ExtensionTokenModal } from "@/components/dashboard/ExtensionTokenModal";
 import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
+import { BottomTabs } from "@/components/nav/BottomTabs";
 import { useAction } from "@/components/dashboard/use-action";
 import { TIER_PRICING } from "@/lib/constants";
 import type { DashboardData, VaultCode } from "@/types/database";
 
 type Tab = "inventory" | "arbitrage" | "watchlist";
 
-function IntegrationChip({ label, live }: { label: string; live: boolean }) {
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${live ? "border-emerald-500/30 text-emerald-300" : "border-slate-700 text-slate-400"}`}>
-      <span className={`size-1.5 rounded-full ${live ? "bg-emerald-400" : "bg-slate-500"}`} />
-      {label} {live ? "live" : "mock"}
-    </span>
-  );
-}
-
 export function DashboardShell({ data }: { data: DashboardData }) {
-  const [tab, setTab] = useState<Tab>("inventory");
+  const initialTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(initialTab === "watchlist" || initialTab === "arbitrage" ? initialTab : "inventory");
   const [addOpen, setAddOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
@@ -90,7 +83,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 pb-16 sm:px-6">
+    <div className="mx-auto max-w-7xl px-3 pb-24 sm:px-6 md:pb-16">
       {/* Header */}
       <header className="sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800/80 bg-slate-950/85 px-3 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -108,8 +101,6 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               </div>
               <div className="mt-0.5 flex flex-wrap gap-1">
                 {data.mode === "memory" && <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"><Database className="size-2.5" />Demo store</span>}
-                <IntegrationChip label="PSA" live={data.integrations.psa} />
-                <IntegrationChip label="eBay" live={data.integrations.ebay} />
               </div>
             </div>
           </div>
@@ -121,6 +112,9 @@ export function DashboardShell({ data }: { data: DashboardData }) {
                 <span className="sm:hidden">Load demo</span>
               </Button>
             )}
+            <Link href="/grade-check" className="hidden md:block">
+              <Button variant="secondary" size="sm" title="Is this card worth grading?"><ScanLine />Grade Check</Button>
+            </Link>
             <Link href="/calculator" className="hidden lg:block">
               <Button variant="ghost" size="sm" title="Public fee calculator"><Calculator />Calculator</Button>
             </Link>
@@ -177,7 +171,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               value={tab}
               onChange={setTab}
               items={[
-                { value: "inventory", label: <><Boxes className="size-4" />Inventory</> },
+                { value: "inventory", label: <><Boxes className="size-4" />Vault</> },
                 { value: "arbitrage", label: <><Zap className="size-4" />Arbitrage{data.kpis.activeArbitrageSpreads > 0 && <Badge variant="gain">{data.kpis.activeArbitrageSpreads}</Badge>}</> },
                 { value: "watchlist", label: <><BellRing className="size-4" />Watchlist{triggered > 0 && <Badge variant="vault">{triggered}</Badge>}</> },
               ]}
@@ -191,6 +185,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
 
       <footer className="mt-12 text-center text-[11px] text-slate-600">
         <p>SlabVault · created by Trever Guilbeau · Market data is informational, not financial advice. Prices in demo mode are illustrative.</p>
+        <p className="mt-1">SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics.</p>
         <nav className="mt-2 flex justify-center gap-4 text-slate-500" aria-label="Legal">
           <a href="/privacy" className="hover:text-slate-300">Privacy</a>
           <a href="/terms" className="hover:text-slate-300">Terms</a>
@@ -201,6 +196,14 @@ export function DashboardShell({ data }: { data: DashboardData }) {
       <AddSlabModal open={addOpen} onClose={() => setAddOpen(false)} limits={data.limits} usedVaults={usedVaults} slabCount={data.slabs.length} onUpgrade={() => { setAddOpen(false); setUpgradeOpen(true); }} />
       <ExtensionTokenModal open={extOpen} onClose={() => setExtOpen(false)} />
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} profile={data.profile} billing={data.billing} demoMode={data.mode === "memory"} />
+      <BottomTabs
+        items={[
+          { key: "vault", label: "Vault", icon: <Boxes />, active: tab !== "watchlist", onSelect: () => { setTab("inventory"); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+          { key: "gc", label: "Grade Check", icon: <ScanLine />, href: "/grade-check" },
+          { key: "watch", label: "Watchlist", icon: <BellRing />, active: tab === "watchlist", onSelect: () => setTab("watchlist") },
+          { key: "settings", label: "Settings", icon: <Settings />, href: "/settings" },
+        ]}
+      />
       <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} onClose={() => setSelectedId(null)} onUpgrade={() => setUpgradeOpen(true)} />
     </div>
   );
