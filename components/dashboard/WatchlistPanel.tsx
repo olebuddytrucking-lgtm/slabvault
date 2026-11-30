@@ -8,10 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select } from "@/components/ui/input";
 import { GradeBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { useTwa } from "@/components/twa-provider";
 import { formatUsd } from "@/lib/utils";
 import type { TierLimits, WatchlistItem } from "@/types/database";
 
 export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[]; specs: { id: string; title: string }[]; limits: TierLimits }) {
+  const twa = useTwa();
   const [specId, setSpecId] = useState("");
   const [target, setTarget] = useState("");
   const [spread, setSpread] = useState("");
@@ -69,7 +71,7 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
             <Label htmlFor="w-spread" className="flex items-center gap-1">
               Alert when net spread ≥ ($) {!limits.spreadAlerts && <Lock className="size-3 text-amber-400" />}
             </Label>
-            <Input id="w-spread" type="number" min="1" step="1" inputMode="decimal" value={spread} onChange={(e) => setSpread(e.target.value)} placeholder={limits.spreadAlerts ? "e.g. 50" : "Flipper plan"} disabled={!limits.spreadAlerts} />
+            <Input id="w-spread" type="number" min="1" step="1" inputMode="decimal" value={spread} onChange={(e) => setSpread(e.target.value)} placeholder={limits.spreadAlerts ? "e.g. 50" : (twa ? "Not available" : "Flipper plan")} disabled={!limits.spreadAlerts} />
           </div>
           <Button className="w-full" onClick={submit} disabled={!specId || (!target && !spread) || pending || full}>
             <BellPlus />{full ? "Limit reached" : "Save alert"}

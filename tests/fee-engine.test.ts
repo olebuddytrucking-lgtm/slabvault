@@ -40,7 +40,7 @@ describe("fee-engine", () => {
   it("charges withdrawal + inbound shipping when moving into another vault", () => {
     // PSA retrieval $5 + $12 insured inbound
     assert.equal(transferCost("psa_vault", "courtyard"), 17);
-    // Arriving at the physical safe has no inbound leg
+    // Arriving at the your safe has no inbound leg
     assert.equal(transferCost("psa_vault", "physical"), 5);
   });
 

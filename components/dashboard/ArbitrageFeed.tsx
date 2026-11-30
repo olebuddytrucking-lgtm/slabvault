@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CategoryBadge, ConfidenceBadge, GradeBadge, LockedPanel } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { useTwa } from "@/components/twa-provider";
 import { ARBITRAGE_MIN_ROI_PCT, ARBITRAGE_MIN_SPREAD, QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { formatPct, formatUsd } from "@/lib/utils";
 import type { ArbitrageOpportunity, TierLimits } from "@/types/database";
@@ -35,6 +36,7 @@ function ExitBreakdown({ o }: { o: ArbitrageOpportunity }) {
 }
 
 export function ArbitrageFeed({ opportunities, limits, onUpgrade }: { opportunities: ArbitrageOpportunity[]; limits: TierLimits; onUpgrade: () => void }) {
+  const twa = useTwa();
   const [showAll, setShowAll] = useState(false);
   const { pending, run } = useAction();
   const qualifying = opportunities.filter((o) => o.qualifies);
@@ -44,7 +46,7 @@ export function ArbitrageFeed({ opportunities, limits, onUpgrade }: { opportunit
     return (
       <LockedPanel
         title={`${qualifying.length} live arbitrage spread${qualifying.length === 1 ? "" : "s"} found`}
-        body="The real-time arbitrage scanner compares the cheapest eBay Buy-It-Now against Courtyard / PSA instant buybacks and recent comps — after every fee — and ranks the spreads. Available on the Flipper plan."
+        body={twa ? "The real-time arbitrage scanner isn't available on this account." : "The real-time arbitrage scanner compares the cheapest eBay Buy-It-Now against Courtyard / PSA instant buybacks and recent comps — after every fee — and ranks the spreads. Available on the Flipper plan."}
         onUpgrade={onUpgrade}
       />
     );

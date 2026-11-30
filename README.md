@@ -3,7 +3,7 @@
 **Cross-Vault Trading Card Portfolio & Arbitrage Tracker** for sports cards and Pokémon / TCG graded slabs.
 Created by **Trever Guilbeau**.
 
-Tracks slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your physical safe. Shows gross value, **true net-liquidation value** after each vault's fees, an exit-vault optimizer, and **cross-platform arbitrage spreads**.
+Tracks slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Shows gross value, **true net-liquidation value** after each vault's fees, an exit-vault optimizer, and **cross-platform arbitrage spreads**.
 
 > **Zero-setup demo mode:** with no `.env.local` at all, the app runs with an in-memory store, mock PSA lookups and mock eBay quotes. Click **Load Demo Portfolio** to seed 12 slabs, 30 days of quotes and 3 watchlist alerts. That button (and the server action behind it) is disabled whenever Supabase is configured, so illustrative data can never land in a live shared database.
 
@@ -150,7 +150,7 @@ This tree already includes the Phase 3 extension APIs, tokens, and email alerts.
 
 API used by the extension (Bearer token, CORS-enabled, 30 requests/min per token):
 - `GET  /api/extension/import`: connection test (email, plan, slab count)
-- `POST /api/extension/import` `{ certNumber, vaultLocation, costBasis?, sourceUrl? }`: imports and returns net liquidation + arbitrage status (402 when a plan limit is hit)
+- `POST /api/extension/import` `{ certNumber, vaultLocation, costBasis?, sourceUrl? }`: imports and returns net take-home + arbitrage status (402 when a plan limit is hit)
 - `POST /api/extension/check` `{ certNumber, grader, listingPrice, shippingCost? }`: checks a listing without importing it
 
 To publish on the Chrome Web Store: zip the `chrome-extension` folder, pay the one-time developer fee, and submit. `host_permissions` already only includes psacard.com and ebay.com; the app origin is requested at runtime via `optional_host_permissions`.
@@ -187,7 +187,7 @@ Safeguards: a 6-hour cooldown per alert (`last_triggered_at`), a Resend idempote
 ## How the numbers work
 
 - **Market value** = the latest quote, checked in this order: eBay median → Fanatics comp → Courtyard buyback → PSA offer → lowest BIN. Falls back to cost basis.
-- **Net liquidation** = gross − gross × fee% (fee% depends on the vault's price bracket) − flat fee − shipping deduction. Rules live in `vault_fee_rules`, so you can edit fees in SQL with no deploy.
+- **If you sold today (net take-home)** = gross − gross × fee% (fee% depends on the vault's price bracket) − flat fee − shipping deduction. Rules live in `vault_fee_rules`, so you can edit fees in SQL with no deploy.
 - **Exit optimizer** compares net payout in every vault minus transfer costs (the vault's withdrawal fee + $12 insured ship-in). It recommends a move only when the gain is at least $5 and at least 0.5%.
 - **Arbitrage** = best *cross-platform* net exit − (lowest BIN + shipping). Same-venue eBay median-ask is never treated as an exit (that would just be the bid–ask of active listings). Exits into Courtyard, PSA or Fanatics subtract $12 inbound shipping. A spread qualifies for the feed when it's over **$15** and ROI is over **12%**. Confidence is **HIGH** when an instant buyback beats the ask and **MEDIUM** when comps do.
 - **Unrealized P&L** is measured on *net* value (after current-vault fees), not gross.

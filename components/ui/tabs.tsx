@@ -21,7 +21,7 @@ export function Tabs<T extends string>({
   size?: "default" | "sm";
 }) {
   return (
-    <div role="tablist" className={cn("inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1", className)}>
+    <div role="tablist" className={cn("flex w-full max-w-full flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1", className)}>
       {items.map((it) => (
         <button
           key={it.value}

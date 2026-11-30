@@ -10,25 +10,88 @@ export class TierLimitError extends Error {
   }
 }
 
+/** "play" copy is for the Google Play TWA: no upgrade, plan, price, or website wording. */
+export type LimitAudience = "web" | "play";
+
+export function slabCapMessage(tier: Tier, maxSlabs: number, room: number, audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `You can keep up to ${maxSlabs} slabs on this account (room for ${room} more).`;
+  }
+  return `The ${tier} plan holds up to ${maxSlabs} slabs (you have room for ${room} more). Upgrade to Pro for unlimited slabs.`;
+}
+
+export function vaultCapMessage(tier: Tier, maxVaults: number, audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `This account can track ${maxVaults} vault locations.`;
+  }
+  return `The ${tier} plan tracks ${maxVaults} vault locations. Upgrade to Pro to track all vaults.`;
+}
+
+export function featureGateMessage(label: string, needed: "Pro" | "Flipper", audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `${label} isn't available on this account.`;
+  }
+  return `${label} is a ${needed} feature. Upgrade to unlock it.`;
+}
+
+export function watchlistCapMessage(maxWatchlist: number, audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `You can have up to ${maxWatchlist} watchlist alerts on this account.`;
+  }
+  return `Your plan allows ${maxWatchlist} watchlist alerts. Upgrade for more.`;
+}
+
+export function spreadAlertMessage(audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return "Instant spread alerts aren't available in the Android app.";
+  }
+  return "Instant spread alerts are a Flipper feature. Use a target buy price instead, or upgrade.";
+}
+
+export function moveVaultCapMessage(maxVaults: number, vaultLabel: string, audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `This account can track ${maxVaults} vault locations, so this slab can't be moved to ${vaultLabel}.`;
+  }
+  return `Your plan tracks ${maxVaults} vaults. Upgrade to move a slab into ${vaultLabel}.`;
+}
+
+export function insuranceReportMessage(audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return "The insurance report isn't available on this account.";
+  }
+  return "The insurance report is a Collector Pro feature. Upgrade to unlock it.";
+}
+
+function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist">): "Pro" | "Flipper" {
+  return TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
+}
+
 /** Throws a friendly TierLimitError if adding these slabs would break the plan's caps. */
-export function assertCanAddSlabs(tier: Tier, existing: Pick<UserSlab, "vault_location">[], newVaults: VaultCode[]) {
+export function assertCanAddSlabs(
+  tier: Tier,
+  existing: Pick<UserSlab, "vault_location">[],
+  newVaults: VaultCode[],
+  audience: LimitAudience = "web",
+) {
   const limits = limitsFor(tier);
   const total = existing.length + newVaults.length;
   if (total > limits.maxSlabs) {
     const room = Math.max(0, limits.maxSlabs - existing.length);
-    throw new TierLimitError(
-      `The ${tier} plan holds up to ${limits.maxSlabs} slabs (you have room for ${room} more). Upgrade to Pro for unlimited slabs.`,
-    );
+    throw new TierLimitError(slabCapMessage(tier, limits.maxSlabs, room, audience));
   }
   const vaults = new Set<VaultCode>([...existing.map((s) => s.vault_location), ...newVaults]);
   if (vaults.size > limits.maxVaults) {
-    throw new TierLimitError(`The ${tier} plan tracks ${limits.maxVaults} vault locations. Upgrade to Pro to track all vaults.`);
+    throw new TierLimitError(vaultCapMessage(tier, limits.maxVaults, audience));
   }
 }
 
-export function assertFeature(tier: Tier, feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist">, label: string) {
+export function assertFeature(
+  tier: Tier,
+  feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist">,
+  label: string,
+  audience: LimitAudience = "web",
+) {
   if (!limitsFor(tier)[feature]) {
-    const needed = TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
-    throw new TierLimitError(`${label} is a ${needed} feature. Upgrade to unlock it.`);
+    throw new TierLimitError(featureGateMessage(label, neededTier(feature), audience));
   }
 }

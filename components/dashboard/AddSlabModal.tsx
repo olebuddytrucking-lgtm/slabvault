@@ -188,7 +188,7 @@ export function AddSlabModal({
           const blocked = !usedVaults.includes(v) && new Set([...usedVaults, v]).size > limits.maxVaults;
           return (
             <option key={v} value={v} disabled={blocked}>
-              {VAULT_LABELS[v]}{blocked ? " (Pro)" : ""}
+              {VAULT_LABELS[v]}{blocked ? (twa ? " (unavailable)" : " (Pro)") : ""}
             </option>
           );
         })}

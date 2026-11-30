@@ -5,7 +5,7 @@
  */
 import { EXAMPLE_SLABS, type ExampleLoc } from "@/components/home/example-portfolio";
 import { DEFAULT_FEE_RULES, VAULT_LABELS } from "@/lib/constants";
-import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
+import { bestPlaceToSell, calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
 import type {
   CardSpec,
   Category,
@@ -147,6 +147,7 @@ export function buildExampleDashboardData(): Pick<
       activeArbitrageSpreads: 0,
       slabCount: slabs.length,
       optimizerUpliftTotal,
+      ...bestPlaceToSell(slabs, totalNet, optimizerUpliftTotal),
     },
     byVault,
     byCategory,

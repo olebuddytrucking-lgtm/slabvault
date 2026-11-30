@@ -13,7 +13,7 @@ export interface DemoSeedResult {
 
 /**
  * Seeds 12 owned slabs (sports + Pokémon/One Piece) across PSA Vault, Courtyard,
- * eBay Vault, Fanatics and Physical Safe, plus 30 days of quotes and 3 watchlist
+ * eBay Vault, Fanatics Collect and Your safe, plus 30 days of quotes and 3 watchlist
  * alerts. Idempotent: re-running replaces the user's demo slabs only.
  */
 export async function seedDemoPortfolio(store: DataStore, userId: string): Promise<DemoSeedResult> {

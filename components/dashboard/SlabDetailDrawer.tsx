@@ -149,7 +149,7 @@ export function SlabDetailDrawer({
                       </td>
                       {locked ? (
                         <td colSpan={4} className="p-2 text-right text-slate-500">
-                          {twa ? <span className="inline-flex items-center gap-1"><Lock className="size-3" /> Pro</span> : <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>}
+                          {twa ? <span className="inline-flex items-center gap-1"><Lock className="size-3" /> Locked</span> : <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>}
                         </td>
                       ) : (
                         <>

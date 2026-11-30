@@ -10,6 +10,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CategoryBadge, GradeBadge, PnlBadge, SlabThumb, VaultBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
+import { useTwa } from "@/components/twa-provider";
 import { formatUsd } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type EnrichedSlab, type TierLimits } from "@/types/database";
 
@@ -38,11 +39,12 @@ function NetCell({ s }: { s: EnrichedSlab }) {
 }
 
 function OptimizerCell({ s, enabled }: { s: EnrichedSlab; enabled: boolean }) {
+  const twa = useTwa();
   const ex = s.valuation.exit;
   if (!enabled) {
     return (
-      <Tooltip content="Exit-vault optimizer is a Pro feature: compares net payout in every vault after fees and transfer costs.">
-        <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Lock className="size-3" /> Pro</span>
+      <Tooltip content={twa ? "The exit-vault optimizer isn't available on this account." : "Exit-vault optimizer is a Pro feature: compares net payout in every vault after fees and transfer costs."}>
+        <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Lock className="size-3" /> {twa ? "Locked" : "Pro"}</span>
       </Tooltip>
     );
   }
@@ -215,7 +217,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
           <ul className="space-y-2 md:hidden">
             {rows.map((s) => (
               <li key={s.id}>
-                <button onClick={() => onSelect(s.id)} className="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-left active:bg-slate-800/60">
+                <button onClick={() => onSelect(s.id)} className="flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-left active:bg-slate-800/60">
                   <SlabThumb src={s.front_image_url} alt={s.title} className="h-16 w-11" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-slate-100">{s.spec.year} {s.spec.subject_name}</p>

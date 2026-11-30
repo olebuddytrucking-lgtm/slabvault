@@ -3,7 +3,7 @@ import { CATEGORY_LABELS, VALUE_SOURCE_PRIORITY, VAULT_LABELS } from "@/lib/cons
 import { env, isBillingConfigured, isEbayConfigured, isPsaConfigured, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import type { DataStore } from "@/lib/data/store";
 import { evaluateArbitrage, scanArbitrage } from "@/lib/services/arbitrage-scanner";
-import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
+import { bestPlaceToSell, calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
 import { groupQuotesBySpec, latestQuotesBySpec, marketValueFromQuotes } from "@/lib/services/quotes";
 import { limitsFor } from "@/lib/tiers";
 import { addDays, buildSnapshotSeries, summarizePortfolio, utcToday } from "@/lib/portfolio-math";
@@ -158,6 +158,11 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       activeArbitrageSpreads: arbitrage.filter((a) => a.qualifies).length,
       slabCount: enriched.length,
       optimizerUpliftTotal: round2(enriched.reduce((s, x) => s + (x.valuation.exit.shouldMove ? x.valuation.exit.upliftVsCurrent : 0), 0)),
+      ...bestPlaceToSell(
+        enriched,
+        totalNet,
+        round2(enriched.reduce((s, x) => s + (x.valuation.exit.shouldMove ? x.valuation.exit.upliftVsCurrent : 0), 0)),
+      ),
     },
     byVault: [...byVaultMap.values()].sort((a, b) => b.value - a.value),
     byCategory: [...byCatMap.values()].sort((a, b) => b.value - a.value),

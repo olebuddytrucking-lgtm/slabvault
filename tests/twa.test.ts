@@ -9,6 +9,18 @@ import {
   isTwaStoreParam,
 } from "../lib/twa";
 
+import {
+  assertCanAddSlabs,
+  assertFeature,
+  featureGateMessage,
+  insuranceReportMessage,
+  moveVaultCapMessage,
+  slabCapMessage,
+  spreadAlertMessage,
+  vaultCapMessage,
+  watchlistCapMessage,
+} from "../lib/tiers";
+
 describe("TWA detection", () => {
   it("recognizes the Play start_url query and the android-app referrer", () => {
     assert.equal(isTwaStoreParam("play"), true);
@@ -34,5 +46,58 @@ describe("TWA detection", () => {
     assert.equal(isTwaPurchasePath("/login"), false);
     assert.equal(TWA_PURCHASE_UNAVAILABLE.includes("website"), false);
     assert.equal(/upgrade|stripe|checkout\.com/i.test(TWA_PURCHASE_UNAVAILABLE), false);
+  });
+});
+
+
+const FORBIDDEN = /upgrade|plan|price|website|getslabvault\.com/i;
+
+describe("Play-mode limit messages", () => {
+  it("keeps website wording on the web, and drops upgrade/plan/price/website wording in Play mode", () => {
+    const webSlab = slabCapMessage("free", 25, 0, "web");
+    const playSlab = slabCapMessage("free", 25, 0, "play");
+    assert.match(webSlab, /Upgrade to Pro/);
+    assert.doesNotMatch(playSlab, FORBIDDEN);
+    assert.match(playSlab, /25 slabs/);
+
+    const webVault = vaultCapMessage("free", 2, "web");
+    const playVault = vaultCapMessage("free", 2, "play");
+    assert.match(webVault, /Upgrade to Pro/);
+    assert.doesNotMatch(playVault, FORBIDDEN);
+
+    const webFeat = featureGateMessage("CSV tax/basis export", "Pro", "web");
+    const playFeat = featureGateMessage("CSV tax/basis export", "Pro", "play");
+    assert.match(webFeat, /Upgrade to unlock/);
+    assert.doesNotMatch(playFeat, FORBIDDEN);
+
+    assert.match(watchlistCapMessage(3, "web"), /Upgrade for more/);
+    assert.doesNotMatch(watchlistCapMessage(3, "play"), FORBIDDEN);
+
+    assert.match(spreadAlertMessage("web"), /upgrade/i);
+    assert.doesNotMatch(spreadAlertMessage("play"), FORBIDDEN);
+
+    assert.match(moveVaultCapMessage(2, "Your safe", "web"), /Upgrade to move/);
+    assert.doesNotMatch(moveVaultCapMessage(2, "Your safe", "play"), FORBIDDEN);
+
+    assert.match(insuranceReportMessage("web"), /Upgrade to unlock/);
+    assert.doesNotMatch(insuranceReportMessage("play"), FORBIDDEN);
+  });
+
+  it("throws Play-safe TierLimitError text when audience is play", () => {
+    const owned = Array.from({ length: 25 }, () => ({ vault_location: "physical" as const }));
+    try {
+      assertCanAddSlabs("free", owned, ["physical"], "play");
+      assert.fail("expected TierLimitError");
+    } catch (err) {
+      assert.equal((err as Error).name, "TierLimitError");
+      assert.doesNotMatch((err as Error).message, FORBIDDEN);
+    }
+    try {
+      assertFeature("free", "csvExport", "CSV tax/basis export", "play");
+      assert.fail("expected TierLimitError");
+    } catch (err) {
+      assert.equal((err as Error).name, "TierLimitError");
+      assert.doesNotMatch((err as Error).message, FORBIDDEN);
+    }
   });
 });

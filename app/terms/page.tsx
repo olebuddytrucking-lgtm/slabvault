@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 import { SUPPORT_EMAIL } from "@/lib/constants";
+import { isTwaServer } from "@/lib/twa";
 
 export const metadata: Metadata = {
   title: "Terms of Use — SlabVault",
@@ -15,7 +16,8 @@ const CONTACT = SUPPORT_EMAIL;
 // Draft, pending legal review. Plain-language terms written for a small software
 // business; have a licensed Arizona attorney review before relying on them.
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const twa = await isTwaServer();
   return (
     <LegalShell title="Terms of Use" updated="November 29, 2026">
       <p>
@@ -31,7 +33,7 @@ export default function TermsPage() {
       <h2>3. Paid plans, billing and refunds</h2>
       <ul>
         <li>Paid plans are billed in advance through Stripe and renew automatically each billing period until you cancel.</li>
-        <li>You can cancel anytime in Settings → Manage billing. Cancellation stops the next renewal; you keep access until the end of the period you already paid for.</li>
+        <li>{twa ? `You can cancel anytime by emailing ${CONTACT}. Cancellation stops the next renewal; you keep access until the end of the period you already paid for.` : "You can cancel anytime in Settings → Manage billing. Cancellation stops the next renewal; you keep access until the end of the period you already paid for."}</li>
         <li><strong>Refunds:</strong> no refunds or credits for partial periods, except where required by law.</li>
         <li>Founding Member pricing stays the same for as long as you stay subscribed. If your subscription ends, your Founding spot opens up for someone else and the current price applies if you subscribe again.</li>
         <li>Features marked &ldquo;Coming soon&rdquo; are not available yet. They are included in your plan when they ship, but we can&apos;t promise a date, and a coming-soon feature is not a reason for a refund unless the law requires one.</li>
