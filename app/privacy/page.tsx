@@ -31,6 +31,7 @@ export default function PrivacyPage() {
         <li><strong>Card and market data:</strong> card details and public market prices may be looked up from PSA and eBay using the card details only. We never log into your vault or marketplace accounts and never hold your cards.</li>
         <li><strong>eBay member data:</strong> SlabVault searches public eBay listings with an application token and does not store eBay member accounts or personal data. We honor eBay Marketplace Account Deletion notifications.</li>
         <li><strong>Service providers:</strong> hosting (Vercel), database and sign-in (Supabase), payments (Stripe) and email delivery (Resend). They process data only to provide their service to us.</li>
+        <li><strong>Crash reports:</strong> We use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info.</li>
       </ul>
 
       <h2>What we don’t do</h2>
