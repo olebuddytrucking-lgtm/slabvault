@@ -31,6 +31,7 @@ export function tierForPriceId(priceId: string | null | undefined): PaidTier | n
   if (priceId === "pro" || priceId === "flipper") return priceId;
   if (priceId === env().STRIPE_PRICE_PRO) return "pro";
   if (priceId === env().STRIPE_PRICE_FLIPPER) return "flipper";
+  if (env().FOUNDING_PRICE_ID && priceId === env().FOUNDING_PRICE_ID) return "pro";
   return null;
 }
 

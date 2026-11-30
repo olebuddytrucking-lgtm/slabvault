@@ -34,6 +34,7 @@ export async function createCheckoutSession(
   priceId: string,
   userId: string,
   userEmail: string,
+  opts: { founding?: boolean } = {},
 ): Promise<ActionResult<{ url: string; via: "checkout" | "payment_link" }>> {
   const parsed = CheckoutSchema.safeParse({ priceId, userId, userEmail });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid checkout request" };
@@ -50,7 +51,9 @@ export async function createCheckoutSession(
     const email = session.email ?? (parsed.data.userEmail || null);
 
     const stripe = getStripe();
-    const price = priceIdForTier(tier);
+    // Founding Member price (Pro features) when configured; otherwise the normal plan price.
+    const foundingPrice = opts.founding && tier === "pro" ? env().FOUNDING_PRICE_ID : undefined;
+    const price = foundingPrice ?? priceIdForTier(tier);
     let checkoutError: string | null = null;
 
     if (stripe && price) {

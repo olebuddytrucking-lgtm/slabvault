@@ -13,7 +13,7 @@ export const px = (a: ArrayLike<number>, i: number): number => a[i] ?? 0;
 export type PhotoIssue = "glare" | "blurry" | "too_dark";
 
 /** Share of pixels that are blown-out white (glare / sleeve reflections). */
-export function glareFraction(img: GrayImage, threshold = 250): number {
+export function glareFraction(img: GrayImage, threshold: number = GRADE_CHECK.glareLevel): number {
   let n = 0;
   for (let i = 0; i < img.data.length; i++) if (px(img.data, i) >= threshold) n++;
   return img.data.length ? n / img.data.length : 0;

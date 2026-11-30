@@ -38,7 +38,7 @@ function tierForSubscription(sub: Stripe.Subscription): Tier | "unchanged" {
 
 /**
  * Stripe → profiles.tier / profiles.stripe_customer_id sync.
- * Events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
+ * Events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted, invoice.payment_failed
  * Endpoint: POST /api/webhooks/stripe
  */
 export async function POST(req: NextRequest) {
@@ -85,6 +85,13 @@ export async function POST(req: NextRequest) {
         if (userId) await store.setTier(userId, tier, customerId);
         else await store.setTierByStripeCustomer(customerId, tier);
         console.info(`[stripe] customer ${customerId} → ${tier} (${event.type})`);
+        break;
+      }
+      case "invoice.payment_failed": {
+        // Plan stays during Stripe's retry window (subscription goes past_due → "unchanged").
+        // If every retry fails Stripe cancels it and subscription.deleted moves the user to free.
+        const inv = event.data.object;
+        console.warn(`[stripe] payment failed for customer ${customerIdOf(inv.customer)} (attempt ${inv.attempt_count}); plan kept during retries`);
         break;
       }
       default:

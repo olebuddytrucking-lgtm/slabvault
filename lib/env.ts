@@ -59,6 +59,12 @@ const EnvSchema = z.object({
   STRIPE_PRICE_FLIPPER: optional,
   STRIPE_PAYMENT_LINK_PRO: optional.pipe(z.string().url().optional()),
   STRIPE_PAYMENT_LINK_FLIPPER: optional.pipe(z.string().url().optional()),
+  /** Founding Member price (Stripe price id). Banner hidden while unset. */
+  FOUNDING_PRICE_ID: optional,
+  /** Grade Check vision model via Vercel AI Gateway (server-only; read in lib/vision.ts). */
+  AI_GATEWAY_API_KEY: optional,
+  GRADE_CHECK_MODEL: optional,
+  AI_GATEWAY_BASE_URL: optional,
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -80,6 +86,7 @@ export const isSupabaseConfigured = () => {
   const e = env();
   return Boolean(e.NEXT_PUBLIC_SUPABASE_URL && e.NEXT_PUBLIC_SUPABASE_ANON_KEY && e.SUPABASE_SERVICE_ROLE_KEY);
 };
+export const isFoundingConfigured = () => Boolean(env().STRIPE_SECRET_KEY && env().FOUNDING_PRICE_ID);
 export const isPsaConfigured = () => Boolean(env().PSA_API_KEY);
 export const isEbayConfigured = () => Boolean(env().EBAY_CLIENT_ID && env().EBAY_CLIENT_SECRET);
 export const isStripeConfigured = () => Boolean(env().STRIPE_SECRET_KEY);

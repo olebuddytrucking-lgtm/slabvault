@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
   const ctx = await getSessionContext();
   if (!ctx.authenticated) return NextResponse.redirect(new URL(`/login?plan=${plan}`, req.url), 303);
 
-  const res = await createCheckoutSession(plan, ctx.userId, ctx.email ?? "");
+  const founding = plan === "pro" && req.nextUrl.searchParams.get("founding") === "1";
+  const res = await createCheckoutSession(plan, ctx.userId, ctx.email ?? "", { founding });
   if (res.ok) return NextResponse.redirect(res.data.url, 303);
   return NextResponse.redirect(new URL(`/?checkout_error=${encodeURIComponent(res.error)}`, req.url), 303);
 }

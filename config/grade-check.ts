@@ -14,8 +14,11 @@ export const GRADE_CHECK = {
   /** Longest photo side sent to the server / model (px). */
   maxImageSide: 1600,
   /** Local photo checks, run before any AI call (saves money, no guessing). */
-  glareMaxFraction: 0.02,
-  blurMinVariance: 60,
+  /** Share of blown-out pixels (≥ glareLevel) that counts as glare. Tune with real photos. */
+  glareLevel: 252,
+  glareMaxFraction: 0.03,
+  /** Laplacian variance on a 256px-wide copy; below this = blurry. */
+  blurMinVariance: 25,
 } as const;
 
 /** Grades shown in the price form (PSA 1–10). */
