@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Vault } from "lucide-react";
 import { PublicFeeCalculator } from "@/components/calculator/PublicFeeCalculator";
 import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
-import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { DEFAULT_FEE_RULES, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
 import { siteUrl } from "@/lib/site";
 import { formatUsd } from "@/lib/utils";
@@ -183,6 +183,9 @@ export default async function CalculatorPage() {
 
       <footer className="mt-16 text-center text-xs text-slate-600">
         SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Informational only, not financial advice.
+        <span className="mt-2 block">
+          Support: <a className="hover:text-slate-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> · Privacy: <a className="hover:text-slate-400 hover:underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>
+        </span>
       </footer>
     </main>
   );

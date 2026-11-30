@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SUPPORT_EMAIL } from "@/lib/constants";
+import { PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import { VaultDial } from "@/components/home/Logo";
 import { container } from "@/components/home/ui";
 
@@ -11,7 +11,9 @@ export function Footer() {
           <p className="flex items-center gap-2 text-[#E6EDF3]"><VaultDial className="size-6" /> <span className="font-display font-semibold">SlabVault</span></p>
           <p>SlabVault · Operated by Trever Guilbeau Consulting LLC, an Arizona LLC · Adults 18+ · Not financial advice</p>
           <p>
-            Contact: <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[#E6EDF3] underline-offset-4 hover:underline">{SUPPORT_EMAIL}</a>
+            Support: <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[#E6EDF3] underline-offset-4 hover:underline">{SUPPORT_EMAIL}</a>
+            <span aria-hidden="true"> · </span>
+            Privacy: <a href={`mailto:${PRIVACY_EMAIL}`} className="text-[#E6EDF3] underline-offset-4 hover:underline">{PRIVACY_EMAIL}</a>
           </p>
           <p className="max-w-xl text-xs leading-5">
             SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics. Some links are paid links: SlabVault may earn a commission at no extra cost to you.

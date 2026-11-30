@@ -54,7 +54,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
                   </p>
                 )}
                 <div className="mt-5 rounded-2xl border border-[#2A313C] bg-[#0A0D12]/70 p-4">
-                  <p className="text-sm font-semibold text-[#E6EDF3]">Working today: portfolio, P&amp;L, net payout after fees, CSV export, insurance PDF and watchlist setup.</p>
+                  <p className="text-sm font-semibold text-[#E6EDF3]">Working today: portfolio, P&amp;L, net payout after fees, spreadsheet import, CSV export and insurance PDF.</p>
                   <p className="mt-1 text-xs text-[#9BA7B4]">Not built yet. Each is included in your plan at no extra cost when it ships:</p>
                   <PlanFeatureList features={COMING_SOON_FEATURES} compact tone="vault" className="mt-3" />
                 </div>

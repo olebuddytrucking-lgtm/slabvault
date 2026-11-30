@@ -3,7 +3,7 @@ import { FOUNDING_MEMBER_SEATS, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/const
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
 export const FAQ_ITEMS = [
-  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand or by spreadsheet today. PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
+  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand or by spreadsheet today (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
   { q: "Do you hold my cards or log into my vaults?", a: "Never. You type in or upload what you own. SlabVault never asks for vault passwords and never touches your cards." },
   { q: "How is my collection valued right now?", a: "You can enter your own value for each slab. If you don't, we use your cost basis. Live market prices arrive with eBay comps, so today's numbers are what your slabs are worth to you, not a market quote." },
   { q: "What does Founding Member mean?", a: `The first ${FOUNDING_MEMBER_SEATS} paid members keep today's price for as long as their subscription stays active, and get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.` },

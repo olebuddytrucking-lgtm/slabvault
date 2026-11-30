@@ -6,6 +6,14 @@
 export const SOON_LABEL = "Coming soon, included when it ships";
 /** Inline form used right inside plan lists: "25 watchlist alerts (coming soon, included when it ships)". */
 export const SOON_INLINE = "(coming soon, included when it ships)";
+export const SOON_INLINE_SHORT = "(coming soon)";
+
+/** Spreadsheet import limits shown on pricing; enforced server-side in importCsvSlabs (CSV_MAX_ROWS + TIER_LIMITS.maxSlabs). */
+export const IMPORT_LIMIT_TEXT: Record<"free" | "pro" | "flipper", string> = {
+  free: "Spreadsheet import: up to 25 slabs total",
+  pro: "Spreadsheet import: up to 500 slabs per import",
+  flipper: "Spreadsheet import: up to 500 slabs per import",
+};
 
 export interface PlanFeature {
   text: string;
@@ -13,6 +21,8 @@ export interface PlanFeature {
   soon?: boolean;
   /** Short clarification under the line. */
   note?: string;
+  /** Override the inline "coming soon" suffix (Free uses the shorter "(coming soon)"). */
+  soonInline?: string;
 }
 
 export type PlanId = "free" | "pro" | "flipper";
@@ -24,24 +34,27 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   free: [
     { text: "Up to 25 slabs" },
     { text: "2 vault locations" },
-    { text: "Manual and spreadsheet entry" },
+    { text: "Manual entry" },
+    { text: IMPORT_LIMIT_TEXT.free },
     { text: "Portfolio value and P&L" },
     { text: "Net payout after fees" },
-    { text: "3 watchlist alerts", soon: true, note: "Set them up now; they start firing once live eBay prices ship." },
+    { text: "3 watchlist alerts", soon: true, soonInline: SOON_INLINE_SHORT, note: "They start firing once live eBay prices ship." },
   ],
   pro: [
     { text: "Unlimited slabs" },
     { text: "All 5 vault locations" },
+    { text: IMPORT_LIMIT_TEXT.pro },
     { text: "Best place to sell each slab" },
     { text: "CSV tax / cost-basis export" },
     { text: "Insurance PDF report" },
-    { text: "25 watchlist alerts", soon: true, note: "Set them up now; they start firing once live eBay prices ship." },
+    { text: "25 watchlist alerts", soon: true, note: "They start firing once live eBay prices ship." },
     PSA_LOOKUP,
     EBAY_COMPS,
   ],
   flipper: [
     { text: "Everything in Collector Pro" },
-    { text: "Unlimited watchlist alerts", soon: true, note: "Set them up now; they start firing once live eBay prices ship." },
+    { text: IMPORT_LIMIT_TEXT.flipper },
+    { text: "Unlimited watchlist alerts", soon: true, note: "They start firing once live eBay prices ship." },
     { text: "Priority feature requests" },
     { text: "Arbitrage scanner", soon: true, note: "Needs live eBay comps." },
     { text: "Bulk cert import", soon: true, note: "Needs PSA cert lookup, pending PSA's API approval." },
@@ -53,7 +66,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
 export const COMING_SOON_FEATURES: PlanFeature[] = [
   PSA_LOOKUP,
   EBAY_COMPS,
-  { text: "Watchlist price alerts", soon: true, note: "Set them up now; they fire once live eBay prices ship." },
+  { text: "Watchlist price alerts", soon: true, note: "They fire once live eBay prices ship." },
   { text: "Arbitrage scanner (Flipper)", soon: true, note: "Needs live eBay comps." },
   { text: "Bulk cert import (Flipper)", soon: true, note: "Needs PSA cert lookup." },
   { text: "Instant spread alerts (Flipper)", soon: true },

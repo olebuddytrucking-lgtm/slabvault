@@ -96,3 +96,37 @@ describe("honesty rules", () => {
     }
   });
 });
+
+describe("spreadsheet import limits (t336u)", async () => {
+  const { analyzeCsv, CSV_MAX_ROWS } = await import("../lib/csv-import");
+  const { assertCanAddSlabs, TierLimitError } = await import("../lib/tiers");
+  const { IMPORT_LIMIT_TEXT } = await import("../lib/plan-features");
+  const csvWith = (n: number) =>
+    "card_name,grader,grade\n" + Array.from({ length: n }, (_, i) => `Card ${i},PSA,10`).join("\n");
+
+  it("reads at most 500 rows per import", () => {
+    assert.equal(CSV_MAX_ROWS, 500);
+    const a = analyzeCsv(csvWith(501));
+    assert.equal(a.rows.length, 500);
+    assert.equal(a.tooMany, true);
+    assert.equal(analyzeCsv(csvWith(500)).tooMany, false);
+  });
+
+  it("caps Free at 25 slabs total, Pro/Flipper unlimited", () => {
+    const owned = (n: number) => Array.from({ length: n }, () => ({ vault_location: "physical" as const }));
+    const add = (n: number) => Array.from({ length: n }, () => "physical" as const);
+    assert.doesNotThrow(() => assertCanAddSlabs("free", owned(0), add(25)));
+    assert.throws(() => assertCanAddSlabs("free", owned(0), add(26)), TierLimitError);
+    assert.throws(() => assertCanAddSlabs("free", owned(20), add(6)), TierLimitError);
+    assert.doesNotThrow(() => assertCanAddSlabs("pro", owned(1000), add(500)));
+    assert.doesNotThrow(() => assertCanAddSlabs("flipper", owned(1000), add(500)));
+  });
+
+  it("pricing cards state the limits; Free alert says (coming soon)", () => {
+    for (const p of ["free", "pro", "flipper"] as const) assert.ok(PLAN_FEATURES[p].some((f) => f.text === IMPORT_LIMIT_TEXT[p]));
+    assert.match(IMPORT_LIMIT_TEXT.free, /25 slabs total/);
+    assert.match(IMPORT_LIMIT_TEXT.pro, /500 slabs per import/);
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts");
+    assert.equal(free?.soonInline, "(coming soon)");
+  });
+});

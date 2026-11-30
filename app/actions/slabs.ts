@@ -15,7 +15,7 @@ import { assertCanAddSlabs, assertFeature, limitsFor } from "@/lib/tiers";
 import { errorMessage, formatGrade } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
 import { buildManualLookup } from "@/lib/services/manual-slab";
-import { analyzeCsv, CSV_MAX_BYTES } from "@/lib/csv-import";
+import { analyzeCsv, CSV_MAX_BYTES, CSV_MAX_ROWS } from "@/lib/csv-import";
 import { classifyCategory } from "@/lib/services/psa-api";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -210,7 +210,7 @@ export async function importCsvSlabs(input: {
         myValue: s.myValue ?? undefined,
       });
     }
-    if (analysis.tooMany) skipped.push({ line: 0, reason: "Only the first 500 rows were read. Import the rest in another file." });
+    if (analysis.tooMany) skipped.push({ line: 0, reason: `Only the first ${CSV_MAX_ROWS} rows were read. Import the rest in another file.` });
     if (items.length === 0) return { ok: true, data: { imported: 0, skipped } };
 
     const profile = await store.getProfile(userId, email);
