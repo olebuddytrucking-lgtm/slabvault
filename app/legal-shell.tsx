@@ -9,7 +9,8 @@ export function LegalShell({ title, updated, children }: { title: string; update
       <div className="mt-8 space-y-4 text-[15px] leading-7 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
         {children}
       </div>
-      <nav className="mt-12 flex gap-5 border-t border-slate-800 pt-6 text-sm text-slate-400" aria-label="Legal">
+      <p className="mt-12 text-sm text-slate-400">SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company.</p>
+      <nav className="mt-4 flex gap-5 border-t border-slate-800 pt-6 text-sm text-slate-400" aria-label="Legal">
         <Link href="/privacy" className="hover:text-slate-200">Privacy</Link>
         <Link href="/terms" className="hover:text-slate-200">Terms</Link>
         <Link href="/support" className="hover:text-slate-200">Support</Link>

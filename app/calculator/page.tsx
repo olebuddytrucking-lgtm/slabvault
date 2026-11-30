@@ -171,7 +171,7 @@ export default async function CalculatorPage() {
       </section>
 
       <footer className="mt-16 text-center text-xs text-slate-600">
-        SlabVault · created by Trever Guilbeau · Informational only, not financial advice.
+        SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Informational only, not financial advice.
       </footer>
     </main>
   );
