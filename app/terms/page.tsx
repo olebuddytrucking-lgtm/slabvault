@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
+import { SUPPORT_EMAIL } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Terms of Use — SlabVault",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
-const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
+const CONTACT = SUPPORT_EMAIL;
 
 export default function TermsPage() {
   return (

@@ -66,6 +66,10 @@ export const TIER_PRICING: Record<Tier, { label: string; short: string; price: s
   flipper: { label: "Flipper / Dealer", short: "Flipper", price: "$49/mo", blurb: "Everything in Pro · unlimited watchlist · flipper tools as they ship" },
 };
 
+/** Public contact addresses (forwarded to the studio inbox via Forward Email). */
+export const SUPPORT_EMAIL = "support@getslabvault.com";
+export const PRIVACY_EMAIL = "privacy@getslabvault.com";
+
 /** Founding Member Pass: early subscribers keep their launch price while subscribed. */
 export const FOUNDING_MEMBER_SEATS = 25;
 

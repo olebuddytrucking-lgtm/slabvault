@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Award, BellRing, FileSpreadsheet, FileText, LineChart, Lock, PencilLine, Scale, ShieldCheck, Sparkles, Vault } from "lucide-react";
-import { FOUNDING_MEMBER_SEATS } from "@/lib/constants";
+import { FOUNDING_MEMBER_SEATS, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import type { PublicPricing } from "@/lib/pricing";
 import { COMING_SOON_FEATURES, PLAN_FEATURES, SOON_LABEL } from "@/lib/plan-features";
 import { PlanFeatureList } from "@/components/ui/plan-features";
@@ -49,6 +49,7 @@ const FAQ = [
   { q: "What does Founding Member mean?", a: `The first ${FOUNDING_MEMBER_SEATS} paid members keep their launch price for as long as their subscription stays active, and get a direct line to the founder for feature requests.` },
   { q: "Can I cancel?", a: "Yes, anytime from Settings → Manage billing in the app. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law." },
   { q: "Can I delete my account?", a: "Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data, and cancels any subscription." },
+  { q: "How do I reach you?", a: `Email ${SUPPORT_EMAIL} for help, billing or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.` },
   { q: "Who is it for?", a: "Adult collectors (18+) of graded sports cards and Pokémon / TCG slabs. It's a tracking tool, not financial advice." },
 ];
 
@@ -287,6 +288,7 @@ export function Landing({ pricing }: { pricing: PublicPricing }) {
           <div className="space-y-1">
             <p className="flex items-center gap-2"><ShieldCheck className="size-4" />SlabVault · For adults 18+ · Not financial advice</p>
             <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company.</p>
+            <p>Contact: <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-200">{SUPPORT_EMAIL}</a></p>
           </div>
           <nav className="flex gap-5" aria-label="Legal">
             <Link href="/privacy" className="hover:text-slate-200">Privacy</Link>

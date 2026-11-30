@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
+import { PRIVACY_EMAIL } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — SlabVault",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
+const CONTACT = PRIVACY_EMAIL;
 
 export default function PrivacyPage() {
   return (
@@ -56,7 +57,7 @@ export default function PrivacyPage() {
       <p>SlabVault is for adults 18 and older. It is not directed at children, and we do not knowingly collect information from anyone under 13.</p>
 
       <h2>Changes and contact</h2>
-      <p>If we make material changes to this policy we&apos;ll email account holders and update the date above. Questions: <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+      <p>If we make material changes to this policy we&apos;ll email account holders and update the date above. Privacy questions or requests: <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
     </LegalShell>
   );
 }

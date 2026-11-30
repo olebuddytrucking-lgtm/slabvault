@@ -19,7 +19,7 @@ import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import { ExtensionTokenModal } from "@/components/dashboard/ExtensionTokenModal";
 import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
 import { useAction } from "@/components/dashboard/use-action";
-import { TIER_PRICING } from "@/lib/constants";
+import { SUPPORT_EMAIL, TIER_PRICING } from "@/lib/constants";
 import type { DashboardData, VaultCode } from "@/types/database";
 
 type Tab = "inventory" | "arbitrage" | "watchlist";
@@ -208,6 +208,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
           <a href="/privacy" className="hover:text-slate-300">Privacy</a>
           <a href="/terms" className="hover:text-slate-300">Terms</a>
           <a href="/support" className="hover:text-slate-300">Support</a>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-300">{SUPPORT_EMAIL}</a>
         </nav>
       </footer>
 
