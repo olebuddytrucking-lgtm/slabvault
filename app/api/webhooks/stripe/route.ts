@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PRICING_CACHE_TAG } from "@/lib/pricing";
 import type Stripe from "stripe";
 import { env } from "@/lib/env";
 import { getSystemStore } from "@/lib/data";
@@ -89,6 +91,14 @@ export async function POST(req: NextRequest) {
       }
       default:
         break;
+    }
+    // Founding seats and prices: recount on any subscription change (a cancel reopens a spot).
+    if (event.type === "checkout.session.completed" || event.type.startsWith("customer.subscription.")) {
+      try {
+        revalidateTag(PRICING_CACHE_TAG);
+      } catch {
+        /* outside a request scope in tests */
+      }
     }
   } catch (err) {
     // 500 makes Stripe retry with backoff.

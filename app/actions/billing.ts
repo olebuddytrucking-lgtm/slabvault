@@ -1,7 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { returnOrigin } from "@/lib/site";
+import { FOUNDING_METADATA_KEY, foundingSeatsLeftNow } from "@/lib/founding";
 import { requireSession } from "@/lib/data";
 import { buildPaymentLinkUrl, getStripe, paymentLinkForTier, priceIdForTier, tierForPriceId } from "@/lib/stripe";
 import { errorMessage } from "@/lib/utils";
@@ -13,14 +14,16 @@ const CheckoutSchema = z.object({
   userEmail: z.string().email().or(z.literal("")),
 });
 
+/** Stripe success/cancel/portal return base: NEXT_PUBLIC_SITE_URL on Production, the preview host on Preview. */
 async function appOrigin() {
-  const configured = env().NEXT_PUBLIC_APP_URL;
-  if (configured) return configured.replace(/\/$/, "");
   const { headers } = await import("next/headers");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  let h: Headers | null = null;
+  try {
+    h = await headers();
+  } catch {
+    h = null;
+  }
+  return returnOrigin(h);
 }
 
 /**
@@ -56,12 +59,15 @@ export async function createCheckoutSession(
     if (stripe && price) {
       try {
         const origin = await appOrigin();
+        // Founding Member: flag the subscription while seats are left (read-only count first).
+        const seatsLeft = await foundingSeatsLeftNow();
+        const founding: Record<string, string> = seatsLeft != null && seatsLeft > 0 ? { [FOUNDING_METADATA_KEY]: "true" } : {};
         const checkout = await stripe.checkout.sessions.create({
           mode: "subscription",
           line_items: [{ price, quantity: 1 }],
           client_reference_id: session.userId,
           metadata: { user_id: session.userId, tier },
-          subscription_data: { metadata: { user_id: session.userId, tier } },
+          subscription_data: { metadata: { user_id: session.userId, tier, ...founding } },
           ...(profile.stripe_customer_id ? { customer: profile.stripe_customer_id } : email ? { customer_email: email } : {}),
           allow_promotion_codes: true,
           billing_address_collection: "auto",
