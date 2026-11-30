@@ -264,6 +264,8 @@ export interface WatchlistItem extends WatchlistAlert {
 
 export interface TierLimits {
   maxSlabs: number;
+  /** One-tap insurance PDF of the whole collection. */
+  insuranceReport: boolean;
   maxVaults: number;
   exitOptimizer: boolean;
   csvExport: boolean;
@@ -294,6 +296,44 @@ export interface DashboardData {
     canManage: boolean;
   };
   quoteHistory: Record<string, MarketQuote[]>;
+  /** Gross value vs cost basis, per vault location (portfolio dashboard). */
+  locations: LocationBreakdown[];
+  /** Value - cost (gross, before selling fees). */
+  grossGain: { value: number; cost: number; gain: number; gainPct: number };
+  /** Daily snapshots (migration 005). `available: false` until the table exists. */
+  snapshots: { available: boolean; points: SnapshotPoint[] };
+}
+
+// ─── Portfolio snapshots (migration 005) ─────────────────────────────────────
+
+export interface PortfolioSnapshot {
+  user_id: string;
+  snapshot_date: string; // YYYY-MM-DD (UTC)
+  total_value: number;
+  total_cost: number;
+  slab_count: number;
+  by_vault: Partial<Record<VaultCode, number>>;
+  created_at?: string;
+}
+
+export interface SnapshotPoint {
+  date: string;
+  value: number;
+  cost: number;
+  /** True for today's point computed live (not yet stored). */
+  live?: boolean;
+}
+
+export interface LocationBreakdown {
+  key: VaultCode;
+  label: string;
+  count: number;
+  value: number;
+  cost: number;
+  gain: number;
+  gainPct: number;
+  /** Share of total value, 0–100. */
+  share: number;
 }
 
 // ─── PSA lookup result (pre-save preview) ────────────────────────────────────

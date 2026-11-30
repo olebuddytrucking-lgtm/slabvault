@@ -4,6 +4,7 @@ import type {
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
+  PortfolioSnapshot,
   Profile,
   Tier,
   UserSlab,
@@ -68,6 +69,13 @@ export interface DataStore {
   deleteWatch(userId: string, watchId: string): Promise<boolean>;
   listActiveWatchesForSpecs(specIds: string[]): Promise<WatchlistAlert[]>;
   markWatchesTriggered(watchIds: string[], atIso?: string): Promise<void>;
+
+  /** Every user's slabs (system store only — cron). */
+  listAllUserSlabs(): Promise<UserSlab[]>;
+  /** Daily snapshots since `sinceDate` (YYYY-MM-DD). `available: false` when migration 005 hasn't run. */
+  listPortfolioSnapshots(userId: string, sinceDate: string): Promise<{ available: boolean; rows: PortfolioSnapshot[] }>;
+  /** Upsert by (user_id, snapshot_date). `available: false` (and nothing written) when the table is missing. */
+  upsertPortfolioSnapshots(rows: PortfolioSnapshot[]): Promise<{ available: boolean; written: number }>;
 }
 
 export class StoreError extends Error {

@@ -97,7 +97,7 @@ export function Landing({ pricing }: { pricing: PublicPricing }) {
       price: pricing.pro.amount,
       note: `per ${pricing.pro.interval}`,
       cta: { label: "Get Collector Pro", href: "/checkout?plan=pro" },
-      features: ["Unlimited slabs", "All 5 vault locations", "Best place to sell each slab", "CSV tax / cost-basis export", "25 watchlist alerts"],
+      features: ["Unlimited slabs", "All 5 vault locations", "Best place to sell each slab", "CSV tax / cost-basis export", "Insurance PDF report", "25 watchlist alerts"],
       highlight: true,
     },
     {

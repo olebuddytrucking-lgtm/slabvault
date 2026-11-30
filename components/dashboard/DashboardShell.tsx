@@ -11,6 +11,8 @@ import { useToast } from "@/components/ui/toast";
 import { AddSlabModal } from "@/components/dashboard/AddSlabModal";
 import { ArbitrageFeed } from "@/components/dashboard/ArbitrageFeed";
 import { PortfolioOverview } from "@/components/dashboard/PortfolioOverview";
+import { PortfolioValuePanel } from "@/components/dashboard/PortfolioValuePanel";
+import { InsuranceReportButton } from "@/components/dashboard/InsuranceReportButton";
 import { SlabDetailDrawer } from "@/components/dashboard/SlabDetailDrawer";
 import { SlabInventoryTable } from "@/components/dashboard/SlabInventoryTable";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
@@ -131,6 +133,9 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               {exporter.pending ? <Loader2 className="animate-spin" /> : <Download />}
               <span className="hidden md:inline">CSV</span>
             </Button>
+            {data.slabs.length > 0 && (
+              <InsuranceReportButton allowed={data.limits.insuranceReport} email={data.profile.email} onUpgrade={() => setUpgradeOpen(true)} />
+            )}
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus />Add slab
             </Button>
@@ -171,6 +176,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
       ) : (
         <div className="space-y-5">
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} onOpenArbitrage={() => setTab("arbitrage")} />
+          <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
 
           <section className="space-y-3">
             <Tabs<Tab>

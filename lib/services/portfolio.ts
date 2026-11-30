@@ -6,6 +6,7 @@ import { evaluateArbitrage, scanArbitrage } from "@/lib/services/arbitrage-scann
 import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
 import { groupQuotesBySpec, latestQuotesBySpec, marketValueFromQuotes } from "@/lib/services/quotes";
 import { limitsFor } from "@/lib/tiers";
+import { addDays, buildSnapshotSeries, summarizePortfolio, utcToday } from "@/lib/portfolio-math";
 import { canonicalTitle, round2, toIsoDate } from "@/lib/utils";
 import type {
   AllocationSlice,
@@ -122,6 +123,23 @@ export async function buildDashboardData(store: DataStore, userId: string, email
     })
     .filter((x): x is WatchlistItem => x !== null);
 
+  // ── Portfolio dashboard: value vs cost by location + daily snapshots (migration 005) ──
+  const summary = summarizePortfolio(
+    enriched.map((s) => ({ vault: s.vault_location, value: s.valuation.grossValue, cost: Number(s.cost_basis) })),
+    VAULT_LABELS,
+  );
+  const today = utcToday();
+  let snapshotRows: Awaited<ReturnType<DataStore["listPortfolioSnapshots"]>> = { available: false, rows: [] };
+  try {
+    snapshotRows = await store.listPortfolioSnapshots(userId, addDays(today, -730));
+  } catch (err) {
+    console.warn("[portfolio] snapshots unavailable:", err instanceof Error ? err.message : String(err));
+  }
+  const snapshotPoints = buildSnapshotSeries(snapshotRows.rows, {
+    today,
+    live: enriched.length > 0 ? { value: summary.totalValue, cost: summary.totalCost } : null,
+  });
+
   const quoteHistory = groupQuotesBySpec(personalQuotes);
   for (const k of Object.keys(quoteHistory)) quoteHistory[k] = quoteHistory[k]!.slice(0, 80);
 
@@ -151,6 +169,9 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       .sort((a, b) => a.title.localeCompare(b.title)),
     integrations: { psa: isPsaConfigured(), ebay: isEbayConfigured(), stripe: isStripeConfigured(), supabase: isSupabaseConfigured() },
     quoteHistory,
+    locations: summary.byLocation,
+    grossGain: { value: summary.totalValue, cost: summary.totalCost, gain: summary.gain, gainPct: summary.gainPct },
+    snapshots: { available: snapshotRows.available, points: snapshotPoints },
     billing: {
       enabled: isBillingConfigured(),
       prices: { pro: env().STRIPE_PRICE_PRO ?? null, flipper: env().STRIPE_PRICE_FLIPPER ?? null },

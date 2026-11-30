@@ -13,7 +13,7 @@ import { TIERS, type DashboardData, type Profile, type Tier } from "@/types/data
 
 const FEATURES: Record<Tier, string[]> = {
   free: ["Up to 25 slabs", "2 vault locations", "Manual and spreadsheet entry", "Net payout after fees", "3 watchlist alerts"],
-  pro: ["Unlimited slabs", "All 5 vaults: PSA, Courtyard, eBay, Fanatics, safe", "Exit-vault optimizer", "CSV tax / cost-basis export", "25 watchlist alerts"],
+  pro: ["Unlimited slabs", "All 5 vaults: PSA, Courtyard, eBay, Fanatics, safe", "Exit-vault optimizer", "CSV tax / cost-basis export", "Insurance PDF report", "25 watchlist alerts"],
   flipper: ["Everything in Collector Pro", "Unlimited watchlist", "Arbitrage scanner (with eBay comps, coming soon)", "Bulk cert import (with PSA lookup, coming soon)", "Instant spread alerts (coming soon)"],
 };
 
