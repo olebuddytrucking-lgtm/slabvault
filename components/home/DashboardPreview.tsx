@@ -50,7 +50,8 @@ export function DashboardPreview() {
           </div>
         ))}
       </div>
-      <ul className="mt-4 divide-y divide-[#2A313C] rounded-xl border border-[#2A313C]" role="tabpanel" aria-label={`${TABS.find((t) => t.id === tab)?.label} slabs`}>
+      <div role="tabpanel" aria-label={`${TABS.find((t) => t.id === tab)?.label} slabs`}>
+      <ul className="mt-4 divide-y divide-[#2A313C] rounded-xl border border-[#2A313C]">
         {rows.map((r) => (
           <li key={r.t} className="flex items-center justify-between gap-3 p-3.5">
             <div className="min-w-0">
@@ -64,6 +65,7 @@ export function DashboardPreview() {
           </li>
         ))}
       </ul>
+      </div>
       <p className="mt-3 text-center text-xs text-[#9BA7B4]">Example data. Values are the ones you enter (or what you paid) until live comps arrive.</p>
     </div>
   );
