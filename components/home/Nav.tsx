@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { VaultDial } from "@/components/home/Logo";
+import { NavAutoClose } from "@/components/home/NavAutoClose";
 import { btnGold, container } from "@/components/home/ui";
+
+const linkCls =
+  "flex min-h-12 items-center rounded-lg px-3 text-[15px] text-[#E6EDF3] hover:bg-[#161B22] lg:min-h-0 lg:py-2 lg:text-sm lg:text-[#AEB8C4] lg:hover:bg-transparent lg:hover:text-[#E6EDF3]";
 
 export function Nav({ showDeals }: { showDeals: boolean }) {
   const links = [
@@ -13,34 +17,32 @@ export function Nav({ showDeals }: { showDeals: boolean }) {
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A313C]/70 bg-[#0A0D12]/90 backdrop-blur">
-      <div className={`${container} flex h-16 items-center justify-between gap-4`}>
+      <div className={`${container} relative flex h-16 items-center justify-between gap-4`}>
         <Link href="/" className="flex min-h-12 items-center gap-2.5" aria-label="SlabVault home">
           <VaultDial />
           <span className="font-display text-lg font-semibold tracking-tight">SlabVault</span>
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm text-[#AEB8C4] hover:text-[#E6EDF3]">
-              {l.label}
-            </a>
-          ))}
-          <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-[#AEB8C4] hover:text-[#E6EDF3]">Sign in</Link>
-          <Link href="/login" className={`${btnGold} ml-2 min-h-10 px-4 text-sm`}>Start free</Link>
-        </nav>
-        <details className="relative lg:hidden">
-          <summary className="flex size-12 cursor-pointer items-center justify-center rounded-xl border border-[#2A313C] text-[#E6EDF3]" aria-label="Open menu">
+        {/* One link list for every screen size (no duplicate links in the page). Below lg it's a CSS-only dropdown. */}
+        <nav aria-label="Main" className="flex items-center">
+          <input id="vh-nav-toggle" type="checkbox" className="peer sr-only" aria-label="Open menu" />
+          <label
+            htmlFor="vh-nav-toggle"
+            className="flex size-12 cursor-pointer items-center justify-center rounded-xl border border-[#2A313C] text-[#E6EDF3] peer-focus-visible:ring-2 peer-focus-visible:ring-[#F2B544] lg:hidden"
+          >
             <Menu className="size-5" aria-hidden />
-          </summary>
-          <nav aria-label="Main (mobile)" className="absolute right-0 top-14 w-64 rounded-2xl border border-[#2A313C] bg-[#11161D] p-2 shadow-2xl">
+            <span className="sr-only">Menu</span>
+          </label>
+          <div data-nav-menu className="absolute right-5 top-16 hidden w-64 flex-col rounded-2xl border border-[#2A313C] bg-[#11161D] p-2 shadow-2xl peer-checked:flex sm:right-8 lg:static lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
             {links.map((l) => (
-              <a key={l.href} href={l.href} className="flex min-h-12 items-center rounded-lg px-3 text-[15px] text-[#E6EDF3] hover:bg-[#161B22]">
+              <a key={l.href} href={l.href} className={linkCls}>
                 {l.label}
               </a>
             ))}
-            <Link href="/login" className="flex min-h-12 items-center rounded-lg px-3 text-[15px] text-[#E6EDF3] hover:bg-[#161B22]">Sign in</Link>
-            <Link href="/login" className={`${btnGold} mt-1 w-full`}>Start free</Link>
-          </nav>
-        </details>
+            <Link href="/login" className={linkCls}>Sign in</Link>
+            <Link href="/login" className={`${btnGold} mt-1 w-full lg:ml-2 lg:mt-0 lg:min-h-10 lg:w-auto lg:px-4 lg:text-sm`}>Start free</Link>
+          </div>
+        </nav>
+        <NavAutoClose toggleId="vh-nav-toggle" />
       </div>
     </header>
   );

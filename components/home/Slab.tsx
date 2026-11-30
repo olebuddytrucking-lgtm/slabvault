@@ -1,6 +1,7 @@
 /** A drawn slab: dark clear case, light grey label (generic name + grade), abstract gradient "card art". No real artwork. */
 export function Slab({
   name,
+  grader,
   grade,
   gradient,
   className = "",
@@ -8,6 +9,7 @@ export function Slab({
   delay = 0,
 }: {
   name: string;
+  grader?: string;
   grade: string;
   gradient: string;
   className?: string;
@@ -19,8 +21,12 @@ export function Slab({
       <div className="relative rounded-[14px] border border-white/15 bg-gradient-to-b from-white/[0.10] to-white/[0.03] p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-sm">
         <div className="rounded-md bg-[#D9DEE5] px-2 py-1.5 text-[#1A2027]">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[9px] font-semibold uppercase tracking-wide">{name}</span>
-            <span className="font-display text-sm font-bold leading-none">{grade}</span>
+            <span className="min-w-0 text-[9px] font-semibold uppercase leading-[1.15] tracking-wide">{name}</span>{" "}
+            <span className="shrink-0 whitespace-nowrap leading-none">
+              {grader && <span className="text-[8px] font-bold uppercase tracking-wide">{grader}</span>}
+              {grader && " "}
+              <span className="font-display text-sm font-bold">{grade}</span>
+            </span>
           </div>
           <div className="mt-1 h-1 w-14 rounded bg-[#1A2027]/25" />
         </div>

@@ -16,7 +16,7 @@ function PhoneMock() {
       <div className="rounded-[26px] bg-[#11161D] p-4">
         <p className="text-[11px] uppercase tracking-wider text-[#9BA7B4]">Verdict</p>
         <p className="font-display text-2xl font-bold text-[#6FDD8B]">Grade it</p>
-        <p className="mt-3 text-[11px] uppercase tracking-wider text-[#9BA7B4]">Likely grade</p>
+        <p className="mt-3 text-[11px] uppercase tracking-wider text-[#9BA7B4]">Likely grade</p>{" "}
         <p className="font-display text-lg font-semibold">PSA 8–9</p>
         <div className="mt-2 h-2 rounded-full bg-[#161B22]">
           <div className="ml-[58%] h-2 w-[28%] rounded-full bg-[#F2B544]" />
@@ -44,9 +44,9 @@ export function GradeCheckPanel({ live }: { live: boolean }) {
           <PhoneMock />
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <p className={eyebrow}>New · Grade Check</p>
+              <p className={eyebrow}>Grade Check</p>{" "}
               {!live && <span className="rounded-full border border-[#F2B544]/50 bg-[#F2B544]/10 px-2.5 py-0.5 text-xs font-semibold text-[#FFD27A]">Coming soon</span>}
-            </div>
+            </div>{" "}
             <h2 className={h2}>Snap a raw card. Know if it&apos;s worth grading.</h2>
             <p className="mt-4 max-w-xl text-[17px] leading-7 text-[#AEB8C4]">
               Take two photos of a raw card and get a likely grade range, the reasons behind it, and whether grading is worth the fee before you send it in.
@@ -55,6 +55,7 @@ export function GradeCheckPanel({ live }: { live: boolean }) {
               {bullets.map((b) => (
                 <li key={b} className="flex gap-2.5 text-[15px] text-[#E6EDF3]">
                   <Check className="mt-0.5 size-5 shrink-0 text-[#F2B544]" aria-hidden /> {b}
+                  {" "}
                 </li>
               ))}
             </ul>

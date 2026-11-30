@@ -29,12 +29,12 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
                 {p.highlight && <span className="rounded-full bg-[#F2B544] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#0A0D12]">Most popular</span>}
               </div>
               <p className="mt-3"><span className="font-display text-4xl font-bold tracking-tight">{p.price}</span> <span className="text-sm text-[#9BA7B4]">{p.note}</span></p>
-              <PlanFeatureList features={[...p.features]} tone="vault" className="mt-6 flex-1" />
+              <PlanFeatureList features={[...p.features]} tone="vault" className="mt-6 flex-1" />{" "}
               {p.id === "free" || pricing.billingEnabled ? (
                 <Link href={p.cta.href} className={`${p.highlight ? btnGold : btnOutline} mt-7`} data-plan={p.id}>{p.cta.label}</Link>
               ) : (
                 <span className={`${btnOutline} mt-7 cursor-not-allowed opacity-50`}>Coming soon</span>
-              )}
+              )}{" "}
             </div>
           ))}
         </div>
@@ -48,7 +48,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
                 <h3 className="font-display mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Lock today&apos;s price for as long as you stay subscribed</h3>
                 <p className="mt-3 text-[17px] text-[#E6EDF3]">Plus a direct line to the founder. First {FOUNDING_MEMBER_SEATS} paid members only.</p>
                 {seats != null && (
-                  <p className="mt-4 text-base font-semibold text-[#FFD27A]">
+                  <p className="mt-4 text-base font-semibold text-[#FFD27A]" data-seats-source="stripe" data-checked-at={pricing.foundingCheckedAt ?? undefined}>
                     {seats} of {FOUNDING_MEMBER_SEATS} spots left
                     <span className="ml-2 text-xs font-normal text-[#AEB8C4]">Live count. A spot reopens if a Founding Member cancels.</span>
                   </p>
@@ -69,6 +69,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
           </div>
         )}
       </div>
+      {" "}
     </section>
   );
 }

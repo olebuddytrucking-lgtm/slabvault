@@ -1,24 +1,23 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, PLATFORM_ORDER, tierRuleText } from "@/config/fees";
-import { DEFAULT_FEE_RULES } from "@/lib/constants";
-import { findOptimalExitVault } from "@/lib/services/fee-engine";
+import { sellExample, SELL_EXAMPLE } from "@/components/home/sell-math";
 import { formatUsd } from "@/lib/utils";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
-const EXAMPLE_PRICE = 1000;
+const EXAMPLE_PRICE = SELL_EXAMPLE.price;
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** Same fee engine and fee rules as /calculator (findOptimalExitVault + config/fees.ts). Nothing hard-coded. */
 export function SellSection() {
-  const rec = findOptimalExitVault(EXAMPLE_PRICE, "physical", DEFAULT_FEE_RULES);
+  const { rec, headlineDollars } = sellExample();
   const max = Math.max(...rec.options.map((o) => o.netAfterTransfer), 1);
   return (
     <section id="sell" className={`${section} scroll-mt-20`}>
       <div className={`${container} grid grid-cols-1 gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center`}>
         <div>
           <p className={eyebrow}>Best place to sell</p>
-          <h2 className={h2}>Same slab. Very different payout.</h2>
+          <h2 className={h2}>Same slab. Up to {formatUsd(headlineDollars, { whole: true })} more in your pocket.</h2>
           <p className="mt-4 max-w-md text-[17px] leading-7 text-[#AEB8C4]">
             Seller fees, tiers, shipping and the cost of moving a slab all change what you take home. SlabVault does the math for every slab you own.
           </p>
@@ -39,8 +38,9 @@ export function SellSection() {
                   <div className="flex items-baseline justify-between gap-3 text-[15px]">
                     <span className={best ? "font-semibold text-[#FFD27A]" : "text-[#E6EDF3]"}>
                       {PLATFORM_FEES[o.vaultCode].exitLabel}
-                      {best && <span className="ml-2 rounded-full bg-[#F2B544] px-2 py-0.5 text-[11px] font-bold uppercase text-[#0A0D12]">Best</span>}
-                    </span>
+                      {best && " "}
+                      {best && <span className="ml-1 rounded-full bg-[#F2B544] px-2 py-0.5 text-[11px] font-bold uppercase text-[#0A0D12]">Best</span>}
+                    </span>{" "}
                     <span className={`font-display tabular font-semibold ${best ? "text-[#FFD27A]" : "text-[#E6EDF3]"}`}>{formatUsd(o.netAfterTransfer)}</span>
                   </div>
                   <div className="mt-1.5 h-2.5 rounded-full bg-[#161B22]" aria-hidden="true">

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import { EXAMPLE_SLABS, gradeText, type ExampleLoc } from "@/components/home/example-portfolio";
 
-type Loc = "all" | "psa_vault" | "courtyard" | "ebay_vault" | "fanatics" | "physical";
+type Loc = "all" | ExampleLoc;
 const TABS: { id: Loc; label: string }[] = [
   { id: "all", label: "All" },
   { id: "psa_vault", label: "PSA Vault" },
@@ -10,21 +11,15 @@ const TABS: { id: Loc; label: string }[] = [
   { id: "fanatics", label: "Fanatics Collect" },
   { id: "physical", label: "Your safe" },
 ];
-const ROWS: { t: string; g: string; v: number; c: number; loc: Exclude<Loc, "all"> }[] = [
-  { t: "1999 Fire Dragon Holo 1st Ed.", g: "BGS 9.5", v: 2700, c: 2180, loc: "physical" },
-  { t: "2023 Rookie Phenom Silver", g: "PSA 10", v: 1450, c: 950, loc: "psa_vault" },
-  { t: "2023 Spark Fox ex Special Art", g: "PSA 10", v: 640, c: 455, loc: "courtyard" },
-  { t: "2021 Gridiron Ace Auto", g: "PSA 9", v: 400, c: 220, loc: "fanatics" },
-  { t: "2018 Two-Way Star Rookie", g: "SGC 9", v: 210, c: 180, loc: "ebay_vault" },
-];
+const ROWS = EXAMPLE_SLABS;
 const LOC_LABEL: Record<Exclude<Loc, "all">, string> = { psa_vault: "PSA Vault", courtyard: "Courtyard", ebay_vault: "eBay Vault", fanatics: "Fanatics Collect", physical: "Your safe" };
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 export function DashboardPreview() {
   const [tab, setTab] = useState<Loc>("all");
   const rows = tab === "all" ? ROWS : ROWS.filter((r) => r.loc === tab);
-  const value = rows.reduce((s, r) => s + r.v, 0);
-  const cost = rows.reduce((s, r) => s + r.c, 0);
+  const value = rows.reduce((s, r) => s + r.value, 0);
+  const cost = rows.reduce((s, r) => s + r.cost, 0);
   const gain = value - cost;
   return (
     <div className="rounded-3xl border border-[#2A313C] bg-[#11161D] p-4 sm:p-6">
@@ -53,14 +48,14 @@ export function DashboardPreview() {
       <div role="tabpanel" aria-label={`${TABS.find((t) => t.id === tab)?.label} slabs`}>
       <ul className="mt-4 divide-y divide-[#2A313C] rounded-xl border border-[#2A313C]">
         {rows.map((r) => (
-          <li key={r.t} className="flex items-center justify-between gap-3 p-3.5">
+          <li key={r.id} className="flex items-center justify-between gap-3 p-3.5">
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-medium text-[#E6EDF3]">{r.t}</p>
-              <p className="text-xs text-[#9BA7B4]">{r.g} · {LOC_LABEL[r.loc]}</p>
+              <p className="truncate text-[15px] font-medium text-[#E6EDF3]">{r.title}</p>{" "}
+              <p className="text-xs text-[#9BA7B4]">{gradeText(r)} · {LOC_LABEL[r.loc]}</p>
             </div>
             <div className="text-right">
-              <p className="tabular font-semibold text-[#E6EDF3]">{usd(r.v)}</p>
-              <p className="tabular text-xs text-[#6FDD8B]">+{usd(r.v - r.c)}</p>
+              <p className="tabular font-semibold text-[#E6EDF3]">{usd(r.value)}</p>
+              <p className="tabular text-xs text-[#6FDD8B]">+{usd(r.value - r.cost)}</p>
             </div>
           </li>
         ))}

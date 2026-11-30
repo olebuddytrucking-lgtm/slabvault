@@ -11,7 +11,7 @@ import { getStripe, tierForPriceId } from "@/lib/stripe";
 // Read-only: nothing here writes to Stripe.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { FOUNDING_METADATA_KEY, holdsFoundingSeat, LIVE_SUB_STATUSES, seatsLeftFrom } from "@/lib/founding-rules";
+import { countFoundingSeats, FOUNDING_METADATA_KEY, holdsFoundingSeat, LIVE_SUB_STATUSES, seatsLeftFrom } from "@/lib/founding-rules";
 export { FOUNDING_METADATA_KEY, holdsFoundingSeat, LIVE_SUB_STATUSES, seatsLeftFrom };
 
 const legacyCutoff = (): Date | null => {
@@ -68,17 +68,8 @@ export async function foundingSeatsLeftNow(): Promise<number | null> {
   const prices = [env().STRIPE_PRICE_PRO, env().STRIPE_PRICE_FLIPPER, env().FOUNDING_PRICE_ID].filter((p): p is string => Boolean(p));
   if (!prices.length) return null;
   try {
-    const seen = new Set<string>();
-    let count = 0;
-    for (const price of new Set(prices)) {
-      for await (const sub of stripe.subscriptions.list({ price, status: "all", limit: 100 })) {
-        if (seen.has(sub.id)) continue;
-        seen.add(sub.id);
-        const priceIds = sub.items.data.map((i) => i.price.id);
-        if (holdsFoundingSeat({ status: sub.status, created: sub.created, metadata: sub.metadata, priceIds }, opts)) count++;
-      }
-    }
-    return seatsLeftFrom(count);
+    const lists = [...new Set(prices)].map((price) => stripe.subscriptions.list({ price, status: "all", limit: 100 }));
+    return seatsLeftFrom(await countFoundingSeats(lists, opts));
   } catch (err) {
     console.error("[founding] seat count failed:", err instanceof Error ? err.message : err);
     return null;

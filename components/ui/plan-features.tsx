@@ -16,9 +16,11 @@ export function PlanFeatureList({ features, className, compact, tone = "slate" }
           )}
           <span>
             <span className={f.soon && !vault ? "text-slate-200" : undefined}>{f.text}</span>
-            {f.soon && <span className={cn("ml-1", vault ? "text-[#FFD27A]" : "text-sky-200/90")}>{f.soonInline ?? SOON_INLINE}</span>}
+            {f.soon && <>{" "}<span className={vault ? "text-[#FFD27A]" : "text-sky-200/90"}>{f.soonInline ?? SOON_INLINE}</span></>}
+            {f.note && " "}
             {f.note && <span className={cn("mt-0.5 block text-[11px] leading-4", vault ? "text-[#9BA7B4]" : "text-slate-400")}>{f.note}</span>}
           </span>
+          {" "}
         </li>
       ))}
     </ul>

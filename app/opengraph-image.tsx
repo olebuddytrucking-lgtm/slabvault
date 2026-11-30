@@ -1,4 +1,7 @@
 import { ImageResponse } from "next/og";
+import { gradeText, HERO_SLABS } from "@/components/home/example-portfolio";
+
+const OG_LAYOUT: [number, number, number][] = [[-7, 690, 110], [6, 930, 70], [-1, 820, 300]];
 
 export const alt = "SlabVault: Every slab. Every vault. One number.";
 export const size = { width: 1200, height: 630 };
@@ -6,6 +9,7 @@ export const contentType = "image/png";
 
 const slab = (label: string, grade: string, gradient: string, rotate: number, x: number, y: number) => (
   <div
+    key={label}
     style={{
       position: "absolute",
       left: x,
@@ -22,7 +26,7 @@ const slab = (label: string, grade: string, gradient: string, rotate: number, x:
   >
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#D9DEE5", borderRadius: 8, padding: "8px 10px", color: "#1A2027" }}>
       <span style={{ fontSize: 13, fontWeight: 700 }}>{label}</span>
-      <span style={{ fontSize: 24, fontWeight: 800 }}>{grade}</span>
+      <span style={{ fontSize: 20, fontWeight: 800, marginLeft: 8, whiteSpace: "nowrap", flexShrink: 0 }}>{grade}</span>
     </div>
     <div style={{ marginTop: 10, height: 230, borderRadius: 8, background: gradient, display: "flex" }} />
   </div>
@@ -48,9 +52,10 @@ export default function OgImage() {
           </div>
           <div style={{ marginTop: 30, fontSize: 24, color: "#AEB8C4", display: "flex" }}>PSA Vault · Courtyard · eBay Vault · Fanatics Collect · your safe</div>
         </div>
-        {slab("FIRE DRAGON HOLO", "10", "linear-gradient(135deg,#ff8a4c,#c2185b 50%,#3b1f6b)", -7, 690, 110)}
-        {slab("ROOKIE PHENOM", "9.5", "linear-gradient(140deg,#4fd1c5,#2b6cb0 55%,#1a202c)", 6, 930, 70)}
-        {slab("TWO-WAY STAR RC", "9", "linear-gradient(130deg,#f6e05e,#ed8936 45%,#2d3748)", -1, 820, 300)}
+        {HERO_SLABS.map((s, i) => {
+          const [rot, x, y] = OG_LAYOUT[i]!;
+          return slab(s.label.toUpperCase(), gradeText(s), s.gradient, rot, x, y);
+        })}
       </div>
     ),
     size,

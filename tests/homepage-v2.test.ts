@@ -130,3 +130,42 @@ describe("spreadsheet import limits (t336u)", async () => {
     assert.equal(free?.soonInline, "(coming soon)");
   });
 });
+
+describe("homepage polish (t339u)", async () => {
+  const { countFoundingSeats, seatsLeftFrom } = await import("../lib/founding-rules");
+  const { sellExample } = await import("../components/home/sell-math");
+  const { EXAMPLE_SLABS, HERO_SLABS, gradeText, EXAMPLE_TOTAL_VALUE, EXAMPLE_TOTAL_GAIN } = await import("../components/home/example-portfolio");
+
+  const page = async function* (subs: unknown[]) { for (const s of subs) yield s as never; };
+  const sub = (id: string, status: string, founding: boolean, price = "price_pro") => ({
+    id, status, created: 1_790_000_000, metadata: founding ? { founding_member: "true" } : {}, items: { data: [{ price: { id: price } }] },
+  });
+
+  it("founding counter: mocked Stripe lists → live founders only, de-duplicated, cancel reopens a seat", async () => {
+    const pro = [sub("a", "active", true), sub("b", "trialing", true), sub("c", "canceled", true), sub("d", "active", false)];
+    const flipper = [sub("a", "active", true, "price_flip"), sub("e", "past_due", true, "price_flip"), sub("f", "incomplete_expired", true, "price_flip")];
+    const n = await countFoundingSeats([page(pro), page(flipper)]);
+    assert.equal(n, 3); // a, b, e
+    assert.equal(seatsLeftFrom(n), 22);
+    // "b" cancels → one seat comes back
+    const n2 = await countFoundingSeats([page([sub("a", "active", true), sub("b", "canceled", true)]), page([sub("e", "past_due", true)])]);
+    assert.equal(seatsLeftFrom(n2), 23);
+    assert.equal(seatsLeftFrom(await countFoundingSeats([page([])])), 25);
+    assert.equal(seatsLeftFrom(30), 0);
+  });
+
+  it("where-to-sell headline is computed from the fee config: $85", () => {
+    const r = sellExample();
+    assert.equal(r.best, 938);
+    assert.equal(r.worst, 852.5);
+    assert.equal(r.spread, 85.5);
+    assert.equal(r.headlineDollars, 85);
+  });
+
+  it("hero slabs come from the dashboard example with the same grader + grade", () => {
+    assert.deepEqual(HERO_SLABS.map((s) => `${s.label} ${gradeText(s)}`), ["Fire Dragon BGS 9.5", "Rookie Phenom PSA 10", "Two-Way Star SGC 9"]);
+    for (const h of HERO_SLABS) assert.ok(EXAMPLE_SLABS.includes(h));
+    assert.equal(EXAMPLE_TOTAL_VALUE, 5400);
+    assert.equal(EXAMPLE_TOTAL_GAIN, 1415);
+  });
+});

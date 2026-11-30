@@ -36,8 +36,7 @@ export function CountUp({ to, prefix = "$", className, duration = 1400 }: { to: 
 
   return (
     <span ref={ref} className={className}>
-      <span aria-hidden="true">{fmt(value, prefix)}</span>
-      <span className="sr-only">{fmt(to, prefix)}</span>
+      {fmt(value, prefix)}
     </span>
   );
 }

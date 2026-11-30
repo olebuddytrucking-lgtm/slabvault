@@ -3,12 +3,14 @@ import { Sparkles } from "lucide-react";
 import { CountUp } from "@/components/home/CountUp";
 import { Slab } from "@/components/home/Slab";
 import { btnGold, btnOutline, container } from "@/components/home/ui";
+import { EXAMPLE_TOTAL_GAIN, EXAMPLE_TOTAL_VALUE, HERO_SLABS } from "@/components/home/example-portfolio";
 
-const SLABS = [
-  { name: "1999 Fire Dragon Holo", grade: "10", gradient: "linear-gradient(135deg,#ff8a4c 0%,#c2185b 45%,#3b1f6b 100%)", pos: "left-[4%] top-[6%]", rot: "-6deg", delay: 0 },
-  { name: "2023 Rookie Phenom", grade: "9.5", gradient: "linear-gradient(140deg,#4fd1c5 0%,#2b6cb0 50%,#1a202c 100%)", pos: "right-[2%] top-[0%]", rot: "5deg", delay: 1.5 },
-  { name: "2018 Two-Way Star RC", grade: "9", gradient: "linear-gradient(130deg,#f6e05e 0%,#ed8936 40%,#2d3748 100%)", pos: "left-[30%] top-[36%]", rot: "-2deg", delay: 3 },
+const LAYOUT = [
+  { pos: "left-[4%] top-[6%]", rot: "-6deg", delay: 0 },
+  { pos: "right-[2%] top-[0%]", rot: "5deg", delay: 1.5 },
+  { pos: "left-[30%] top-[36%]", rot: "-2deg", delay: 3 },
 ];
+const SLABS = HERO_SLABS.map((s, i) => ({ ...s, ...LAYOUT[i]! }));
 
 function MiniChart() {
   return (
@@ -55,18 +57,18 @@ export function Hero() {
 
         <div className="relative mx-auto h-[440px] w-full max-w-[520px] sm:h-[480px]">
           {SLABS.map((s) => (
-            <div key={s.name} className={`absolute ${s.pos}`}>
+            <div key={s.id} className={`absolute ${s.pos}`}>
               <div className="vh-float" style={{ ["--vh-rot" as string]: s.rot, animationDelay: `${s.delay * 0.66}s` }}>
-                <Slab name={s.name} grade={s.grade} gradient={s.gradient} delay={s.delay} />
+                <Slab name={s.label} grader={s.grader} grade={s.grade} gradient={s.gradient} delay={s.delay} />
               </div>
             </div>
           ))}
           <div className="absolute bottom-0 left-1/2 w-[290px] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#11161D]/80 p-5 shadow-2xl backdrop-blur-md sm:left-auto sm:right-0 sm:translate-x-0">
             <p className="text-xs text-[#9BA7B4]">Portfolio value · example data</p>
             <p className="font-display mt-1 text-4xl font-bold tracking-tight">
-              <CountUp to={5400} />
+              <CountUp to={EXAMPLE_TOTAL_VALUE} />
             </p>
-            <p className="mt-1 text-sm font-medium text-[#6FDD8B]">+$1,415 unrealized gain</p>
+            <p className="mt-1 text-sm font-medium text-[#6FDD8B]">+${EXAMPLE_TOTAL_GAIN.toLocaleString("en-US")} unrealized gain</p>
             <MiniChart />
           </div>
         </div>

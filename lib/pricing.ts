@@ -17,6 +17,8 @@ export interface PublicPricing {
   billingEnabled: boolean;
   /** Founding seats left (null = couldn't read Stripe → offer hidden, never guessed). */
   foundingSeatsLeft: number | null;
+  /** When the seat count was read from Stripe (ISO). Shows the cache age on the live page. */
+  foundingCheckedAt: string | null;
 }
 
 export const PRICING_CACHE_TAG = "public-pricing";
@@ -33,7 +35,7 @@ const fmt = (cents: number | null | undefined, currency: string) =>
  */
 export const getPublicPricing = unstable_cache(
   async (): Promise<PublicPricing> => {
-    const out: PublicPricing = { pro: fallback("pro"), flipper: fallback("flipper"), billingEnabled: isBillingConfigured(), foundingSeatsLeft: null };
+    const out: PublicPricing = { pro: fallback("pro"), flipper: fallback("flipper"), billingEnabled: isBillingConfigured(), foundingSeatsLeft: null, foundingCheckedAt: null };
     const stripe = getStripe();
     if (stripe) {
       try {
@@ -48,6 +50,7 @@ export const getPublicPricing = unstable_cache(
         console.error("[pricing] Stripe price read failed, using defaults:", err instanceof Error ? err.message : err);
       }
       out.foundingSeatsLeft = await foundingSeatsLeftNow();
+      if (out.foundingSeatsLeft != null) out.foundingCheckedAt = new Date().toISOString();
     }
     return out;
   },
