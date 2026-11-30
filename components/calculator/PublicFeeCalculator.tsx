@@ -3,24 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Award, Info } from "lucide-react";
 import { findOptimalExitVault } from "@/lib/services/fee-engine";
+import { MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES } from "@/config/fees";
 import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
 
-/** Labels tuned for searchers: "Physical Safe" means you list it on eBay and ship it yourself. */
-export const CUSTODY_LABELS: Record<VaultCode, string> = {
-  physical: "Physical Safe",
-  psa_vault: "PSA Vault",
-  ebay_vault: "eBay Vault",
-  courtyard: "Courtyard.io",
-  fanatics: "Fanatics Collect",
-};
-const EXIT_LABELS: Record<VaultCode, string> = {
-  physical: "eBay (ship it yourself)",
-  psa_vault: "PSA Vault",
-  ebay_vault: "eBay Vault",
-  courtyard: "Courtyard.io",
-  fanatics: "Fanatics Collect",
-};
+/** Labels come from config/fees.ts (one source for server and client). */
+export const CUSTODY_LABELS: Record<VaultCode, string> = Object.fromEntries(VAULT_CODES.map((c) => [c, c === "physical" ? "Physical Safe" : PLATFORM_FEES[c].label])) as Record<VaultCode, string>;
+const EXIT_LABELS: Record<VaultCode, string> = Object.fromEntries(VAULT_CODES.map((c) => [c, PLATFORM_FEES[c].exitLabel])) as Record<VaultCode, string>;
 const PRESETS = [100, 500, 1000, 2500, 10000];
 
 type Category = "sports" | "tcg";
@@ -93,7 +82,7 @@ export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) 
           <select id="calc-from" value={from} onChange={(e) => setFrom(e.target.value as VaultCode)} className="h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none">
             {VAULT_CODES.map((v) => <option key={v} value={v}>{CUSTODY_LABELS[v]}</option>)}
           </select>
-          <p className="mt-2 text-[11px] text-slate-500">Moving it costs withdrawal + insured shipping.</p>
+          <p className="mt-2 text-[11px] text-slate-400">Moving it costs any withdrawal fee + {MOVE_IN_ESTIMATE_LABEL}.</p>
         </div>
         <div>
           <label htmlFor="calc-cost" className="mb-1 block text-xs font-medium text-slate-400">Cost basis ($, optional)</label>
@@ -189,10 +178,10 @@ export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) 
           className="group flex flex-col items-start gap-3 rounded-2xl border border-emerald-500/50 bg-slate-950/95 p-4 shadow-2xl shadow-emerald-950/50 backdrop-blur transition-colors hover:border-emerald-400 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-sm text-slate-200">
-            Want to track your entire slab portfolio across PSA Vault, Courtyard, and eBay automatically, and get alerts when cards sell below instant buyback?
+            Track every slab across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe in one portfolio, with net payout after fees for each.
           </p>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 group-hover:bg-emerald-400">
-            Import your first 25 slabs free <ArrowRight className="size-4" />
+            Track your first 25 slabs free <ArrowRight className="size-4" />
           </span>
         </Link>
       </div>

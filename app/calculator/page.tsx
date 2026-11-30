@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Vault } from "lucide-react";
-import { PublicFeeCalculator, CUSTODY_LABELS } from "@/components/calculator/PublicFeeCalculator";
+import { PublicFeeCalculator } from "@/components/calculator/PublicFeeCalculator";
+import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
 import { DEFAULT_FEE_RULES } from "@/lib/constants";
-import { getSystemStore } from "@/lib/data";
-import { calculateNetLiquidation } from "@/lib/services/fee-engine";
+import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
+import { siteUrl } from "@/lib/site";
 import { formatUsd } from "@/lib/utils";
 import type { VaultFeeRule } from "@/types/database";
 
@@ -14,7 +15,7 @@ const TITLE = "PSA Vault vs eBay Vault vs Courtyard Fees: Trading Card Seller Fe
 const DESCRIPTION =
   "Free calculator comparing PSA Vault, eBay Vault, Courtyard buyback, Fanatics Collect and eBay self-ship seller fees. Enter a sale price and see your true net take-home payout and the best exit platform for graded sports cards and Pokémon slabs.";
 const PATH = "/calculator";
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const APP_URL = siteUrl();
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -41,14 +42,11 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+/** One fee source for the calculator and the homepage: config/fees.ts (via DEFAULT_FEE_RULES). */
 async function loadFeeRules(): Promise<VaultFeeRule[]> {
-  try {
-    const rules = await getSystemStore().listFeeRules();
-    return rules.length ? rules : DEFAULT_FEE_RULES;
-  } catch {
-    return DEFAULT_FEE_RULES;
-  }
+  return DEFAULT_FEE_RULES;
 }
+const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function feeSummary(r: VaultFeeRule) {
   const base = `${(r.seller_fee_pct * 100).toFixed(2).replace(/\.00$/, "")}%`;
@@ -66,6 +64,8 @@ export default async function CalculatorPage() {
   const rules = await loadFeeRules();
   const byCode = Object.fromEntries(rules.map((r) => [r.vault_code, r]));
   const at1000 = (code: VaultFeeRule["vault_code"]) => formatUsd(calculateNetLiquidation(1000, code, rules).netPayout);
+  // Same numbers as the main table's default view: a $1,000 slab starting in your safe, after move costs.
+  const fromSafe = Object.fromEntries(findOptimalExitVault(1000, "physical", rules).options.map((o) => [o.vaultCode, o]));
 
   const faqs = [
     {
@@ -138,18 +138,29 @@ export default async function CalculatorPage() {
       <section className="mt-14 grid gap-10 lg:grid-cols-2">
         <div>
           <h2 className="text-xl font-semibold text-slate-50">Fee schedule used by this calculator</h2>
-          <p className="mt-1 text-sm text-slate-400">Seller fee tiers and deductions per platform. Updated by SlabVault, so verify with each platform.</p>
+          <p className="mt-1 text-sm text-slate-400">Seller fee tiers and deductions per platform. Fees change, so verify with each platform.</p>
+          <p className="mt-1 text-sm font-medium text-slate-300">Fees last checked: {fmtDate(FEES_LAST_CHECKED)}</p>
           <div className="mt-4 overflow-hidden rounded-xl border border-slate-800">
             <table className="w-full text-sm">
               <thead className="bg-slate-900 text-left text-[11px] uppercase tracking-wider text-slate-500">
-                <tr><th className="p-3">Platform</th><th className="p-3">Fees</th><th className="p-3 text-right">Net on $1,000</th></tr>
+                <tr><th className="p-3">Platform</th><th className="p-3">Fees</th><th className="p-3 text-right">Net on $1,000 from your safe</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
                 {rules.map((r) => (
                   <tr key={r.vault_code}>
-                    <td className="p-3 font-medium text-slate-200">{r.vault_code === "physical" ? "eBay (self-ship from safe)" : CUSTODY_LABELS[r.vault_code]}</td>
-                    <td className="p-3 text-slate-400">{feeSummary(r)}</td>
-                    <td className="tabular p-3 text-right text-slate-100">{at1000(r.vault_code)}</td>
+                    <td className="p-3 font-medium text-slate-200">{PLATFORM_FEES[r.vault_code].exitLabel}</td>
+                    <td className="p-3 text-slate-400">
+                      <span className="block text-slate-300">Seller fee: {tierRuleText(r.vault_code)}</span>
+                      {r.shipping_deduction > 0 && <span className="block">Shipping to buyer: {formatUsd(r.shipping_deduction)}</span>}
+                      {r.withdrawal_fee > 0 && <span className="block">To withdraw from here: {formatUsd(r.withdrawal_fee)}</span>}
+                      {PLATFORM_FEES[r.vault_code].moveInCost > 0 && (
+                        <span className="block">To move a slab in: {PLATFORM_FEES[r.vault_code].moveInEstimated ? MOVE_IN_ESTIMATE_LABEL : formatUsd(PLATFORM_FEES[r.vault_code].moveInCost)}</span>
+                      )}
+                    </td>
+                    <td className="tabular p-3 text-right text-slate-100">
+                      {formatUsd(fromSafe[r.vault_code]?.netAfterTransfer ?? 0)}
+                      {(fromSafe[r.vault_code]?.transferCost ?? 0) > 0 && <span className="block text-[11px] text-slate-400">after {formatUsd(fromSafe[r.vault_code]?.transferCost ?? 0)} move</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

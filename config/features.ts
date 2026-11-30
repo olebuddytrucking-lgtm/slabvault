@@ -1,0 +1,29 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Homepage "Built for people who actually hold slabs" cards.
+// Flip a card by changing status to "available" or "soon" and redeploying.
+// Rule: "available" ONLY when it works in the app today (checked 2026-11-29).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type FeatureStatus = "available" | "soon";
+export type FeatureIcon = "chart" | "scale" | "shield" | "bell" | "mail" | "clipboard" | "heart" | "sparkles";
+
+export interface FeatureCard {
+  id: string;
+  title: string;
+  line: string;
+  icon: FeatureIcon;
+  status: FeatureStatus;
+}
+
+export const FEATURE_CARDS: FeatureCard[] = [
+  { id: "portfolio", title: "Portfolio value and profit", line: "Total value, cost basis and gain or loss across every vault, with daily history.", icon: "chart", status: "available" },
+  { id: "net-payout", title: "Net payout after fees", line: "What you'd take home selling each slab, every fee shown line by line.", icon: "scale", status: "available" },
+  { id: "insurance", title: "Insurance report", line: "A printable PDF inventory with values, certs and locations. Collector Pro and Flipper.", icon: "shield", status: "available" },
+  { id: "alerts", title: "Price alerts and watchlist", line: "Set a target price now; alerts start firing when live eBay prices are switched on.", icon: "bell", status: "soon" },
+  { id: "digest", title: "Weekly vault digest", line: "One email a week: what moved, what you'd net, what to watch.", icon: "mail", status: "soon" },
+  { id: "submissions", title: "Grading submission tracker", line: "Track raw cards out at PSA, BGS, SGC or CGC until they come back slabbed.", icon: "clipboard", status: "soon" },
+  { id: "want-list", title: "Want list", line: "Save the cards and grades you're hunting, with a target price for each.", icon: "heart", status: "soon" },
+  { id: "showcase", title: "Showcase page", line: "A shareable page of the slabs you choose to show off. Values stay private.", icon: "sparkles", status: "soon" },
+];
+
+export const FEATURE_STATUS_LABEL: Record<FeatureStatus, string> = { available: "Available now", soon: "Coming soon" };

@@ -1,3 +1,4 @@
+import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST } from "@/config/fees";
 import type { QuoteSource, Tier, TierLimits, VaultCode, VaultFeeRule } from "@/types/database";
 
 export const VAULT_LABELS: Record<VaultCode, string> = {
@@ -45,14 +46,8 @@ export const VALUE_SOURCE_PRIORITY: QuoteSource[] = [
   "ebay_lowest_bin",
 ];
 
-/** Same values seeded in 001_initial_schema.sql — used by the in-memory store and as a fallback. */
-export const DEFAULT_FEE_RULES: VaultFeeRule[] = [
-  { vault_code: "psa_vault", display_name: "PSA Vault", seller_fee_pct: 0.08, high_value_threshold: 1000, high_value_fee_pct: 0.06, flat_fee: 0, shipping_deduction: 0, withdrawal_fee: 5 },
-  { vault_code: "courtyard", display_name: "Courtyard", seller_fee_pct: 0.05, high_value_threshold: null, high_value_fee_pct: null, flat_fee: 0, shipping_deduction: 0, withdrawal_fee: 0 },
-  { vault_code: "ebay_vault", display_name: "eBay Vault", seller_fee_pct: 0.1235, high_value_threshold: 750, high_value_fee_pct: 0.08, flat_fee: 0, shipping_deduction: 0, withdrawal_fee: 0 },
-  { vault_code: "fanatics", display_name: "Fanatics Collect", seller_fee_pct: 0.1, high_value_threshold: 1000, high_value_fee_pct: 0.08, flat_fee: 0, shipping_deduction: 0, withdrawal_fee: 0 },
-  { vault_code: "physical", display_name: "Physical Safe", seller_fee_pct: 0.1325, high_value_threshold: null, high_value_fee_pct: null, flat_fee: 0, shipping_deduction: 15, withdrawal_fee: 0 },
-];
+/** Same values seeded in 001_initial_schema.sql. Source of truth is config/fees.ts. */
+export const DEFAULT_FEE_RULES: VaultFeeRule[] = CONFIG_FEE_RULES;
 
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
   free: { maxSlabs: 25, insuranceReport: false, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3 },
@@ -63,12 +58,15 @@ export const TIER_LIMITS: Record<Tier, TierLimits> = {
 export const TIER_PRICING: Record<Tier, { label: string; short: string; price: string; blurb: string }> = {
   free: { label: "Free", short: "Free", price: "$0", blurb: "25 slabs · 2 vaults · manual refresh" },
   pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vaults · exit optimizer · CSV export · insurance PDF" },
-  flipper: { label: "Flipper / Dealer", short: "Flipper", price: "$49/mo", blurb: "Everything in Pro · unlimited watchlist · flipper tools as they ship" },
+  flipper: { label: "Flipper", short: "Flipper", price: "$49/mo", blurb: "Everything in Collector Pro · unlimited watchlist setup · Flipper tools as they ship" },
 };
 
-/** Public contact addresses (forwarded to the studio inbox via Forward Email). */
-export const SUPPORT_EMAIL = "support@getslabvault.com";
-export const PRIVACY_EMAIL = "privacy@getslabvault.com";
+/**
+ * Public contact addresses. Override with the SUPPORT_EMAIL / PRIVACY_EMAIL env vars.
+ * Read at build/render on the server; client components receive them as props.
+ */
+export const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL ?? "").trim() || "support@getslabvault.com";
+export const PRIVACY_EMAIL = (process.env.PRIVACY_EMAIL ?? "").trim() || "privacy@getslabvault.com";
 
 /** Founding Member Pass: early subscribers keep their launch price while subscribed. */
 export const FOUNDING_MEMBER_SEATS = 25;
@@ -77,7 +75,7 @@ export const FOUNDING_MEMBER_SEATS = 25;
 export const ARBITRAGE_MIN_SPREAD = 15;
 export const ARBITRAGE_MIN_ROI_PCT = 12;
 /** Insured shipping to send a slab *into* Courtyard / PSA / Fanatics before selling there. */
-export const ARBITRAGE_INBOUND_SHIPPING = 12;
+export const ARBITRAGE_INBOUND_SHIPPING = ESTIMATED_MOVE_IN_COST;
 /** Manual refresh cooldown per card spec, protects PSA/eBay quotas. */
 export const MANUAL_REFRESH_COOLDOWN_MIN = 10;
 export const BULK_IMPORT_MAX = 100;

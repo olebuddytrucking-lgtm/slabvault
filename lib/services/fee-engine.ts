@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Cross-Vault Net-Liquidation Fee Engine (pure, no I/O — safe on client & server)
 // ─────────────────────────────────────────────────────────────────────────────
-import { ARBITRAGE_INBOUND_SHIPPING, DEFAULT_FEE_RULES } from "@/lib/constants";
+import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { moveInCostFor } from "@/config/fees";
 import { round2 } from "@/lib/utils";
 import type {
   ExitVaultOption,
@@ -60,19 +61,19 @@ export function calculateNetLiquidation(
  * Cost to move a slab from one custody location to another before selling.
  * - Same location: free.
  * - Leaving a vault: that vault's withdrawal fee (PSA charges $5 retrieval).
- * - Arriving at a vault (not the safe): insured inbound shipping.
- *   Physical→Physical-style eBay listing needs no inbound leg; the physical
- *   rule's own $15 shipping deduction covers outbound shipping to the buyer.
+ * - Arriving somewhere else: that platform's move-in cost from config/fees.ts
+ *   (insured inbound shipping; $0 for your own safe). The physical rule's own
+ *   $15 shipping deduction covers outbound shipping to the buyer.
  */
 export function transferCost(
   from: VaultCode,
   to: VaultCode,
   feeRules: FeeRuleSet = DEFAULT_FEE_RULES,
-  inboundShipping = ARBITRAGE_INBOUND_SHIPPING,
+  inboundShipping?: number,
 ): number {
   if (from === to) return 0;
   const withdrawal = Number(ruleFor(from, feeRules).withdrawal_fee) || 0;
-  const inbound = to === "physical" ? 0 : inboundShipping;
+  const inbound = to === "physical" ? 0 : (inboundShipping ?? moveInCostFor(to));
   return round2(withdrawal + inbound);
 }
 

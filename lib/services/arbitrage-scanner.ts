@@ -2,8 +2,8 @@
 // Arbitrage scanner (pure). Mirrors the `arbitrage_opportunities` SQL view:
 // cheapest all-in BIN  vs  best net exit (instant buyback or comp) after fees.
 // ─────────────────────────────────────────────────────────────────────────────
+import { moveInCostFor } from "@/config/fees";
 import {
-  ARBITRAGE_INBOUND_SHIPPING,
   ARBITRAGE_MIN_ROI_PCT,
   ARBITRAGE_MIN_SPREAD,
   SOURCE_EXIT_VAULT,
@@ -26,7 +26,7 @@ export interface ScanOptions {
 function exitFor(q: MarketQuote, feeRules: FeeRuleSet): ArbitrageExit {
   const exitVault = SOURCE_EXIT_VAULT[q.source];
   const net = calculateNetLiquidation(Number(q.price), exitVault, feeRules);
-  const inbound = exitVault === "ebay_vault" || exitVault === "physical" ? 0 : ARBITRAGE_INBOUND_SHIPPING;
+  const inbound = exitVault === "ebay_vault" || exitVault === "physical" ? 0 : moveInCostFor(exitVault);
   return {
     source: q.source,
     quoteType: q.quote_type,
