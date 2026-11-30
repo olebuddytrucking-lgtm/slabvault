@@ -37,8 +37,9 @@ export const metadata: Metadata = {
     title: "Trading Card Seller Fee & Net Payout Calculator (PSA Vault, eBay Vault, Courtyard)",
     description: DESCRIPTION,
     siteName: "SlabVault",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "SlabVault" }],
   },
-  twitter: { card: "summary_large_image", title: "Slab Fee & Net Payout Calculator", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "Slab Fee & Net Payout Calculator", description: DESCRIPTION, images: ["/twitter-image"] },
   robots: { index: true, follow: true },
 };
 

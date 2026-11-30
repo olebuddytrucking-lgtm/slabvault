@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — SlabVault",
   description: "What SlabVault collects, why, who processes it, and how to delete your account and data yourself.",
   alternates: { canonical: "/privacy" },
+  openGraph: { type: "website", url: "/privacy", siteName: "SlabVault", images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "SlabVault" }], title: "Privacy Policy — SlabVault", description: "What SlabVault collects, why, who processes it, and how to delete your account and data yourself." },
 };
 
 const CONTACT = PRIVACY_EMAIL;

@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { LegalShell } from "@/app/legal-shell";
 import { PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 
-export const metadata: Metadata = { title: "Support — SlabVault", description: "Get help with SlabVault: cert lookups, fees, billing and deleting your account." };
+export const metadata: Metadata = {
+  title: "Support — SlabVault",
+  description: "Get help with SlabVault: cert lookups, fees, billing and deleting your account.",
+  alternates: { canonical: "/support" },
+  openGraph: { type: "website", url: "/support", siteName: "SlabVault", images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "SlabVault" }], title: "Support — SlabVault", description: "Get help with SlabVault: cert lookups, fees, billing and deleting your account." },
+};
 
 const CONTACT = SUPPORT_EMAIL;
 

@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Terms of Use — SlabVault",
   description: "The terms for using SlabVault, the graded-card portfolio tracker operated by Trever Guilbeau Consulting LLC.",
   alternates: { canonical: "/terms" },
+  openGraph: { type: "website", url: "/terms", siteName: "SlabVault", images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "SlabVault" }], title: "Terms of Use — SlabVault", description: "The terms for using SlabVault, the graded-card portfolio tracker operated by Trever Guilbeau Consulting LLC." },
 };
 
 const CONTACT = SUPPORT_EMAIL;
