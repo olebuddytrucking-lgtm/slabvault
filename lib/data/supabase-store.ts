@@ -1,11 +1,17 @@
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { demoImageUrl } from "@/lib/data/grade-demo";
 import type { DataStore, SlabPatch } from "@/lib/data/store";
 import { StoreError } from "@/lib/data/store";
 import type {
   ExtensionToken,
   CardSpec,
+  GradeCheck,
+  GradeCheckInsert,
+  GradeCheckPatch,
+  PublicGradeCheck,
+  UserGradeSettings,
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
@@ -65,6 +71,39 @@ const SPEC_CONFLICT = "category,sport_or_game,year,brand_set,card_number,variant
  * `admin` — service role for shared tables (card_specs, market_quotes) and cross-user work.
  * For cron/webhooks pass the admin client as both.
  */
+
+// ─── Grade Check helpers ─────────────────────────────────────────────────────
+export const GRADE_PHOTO_BUCKET = "grade-check-photos";
+
+/** True when migration 004 hasn't been run yet (table or function missing). */
+const gradeSetupMissing = (err: PostgrestError | null) =>
+  Boolean(err && (err.code === "PGRST205" || err.code === "42P01" || err.code === "PGRST202" || /grade_checks|user_grade_settings|public_grade_check/.test(err.message ?? "") && /not find|does not exist|schema cache/i.test(err.message ?? "")));
+
+function gcFail(err: PostgrestError | null, context: string) {
+  if (!err) return;
+  if (gradeSetupMissing(err)) throw new StoreError("Grade Check is still being set up. Please try again soon.", "GC_SETUP");
+  if (err.message?.includes("FREE_TIER_GRADE_CHECKS")) throw new StoreError("Free accounts get 3 Grade Checks a month. Upgrade to Pro for unlimited checks.", "QUOTA");
+  fail(err, context);
+}
+
+const toGradeCheck = (r: Record<string, unknown>): GradeCheck => ({
+  ...(r as unknown as GradeCheck),
+  year: num(r.year),
+  raw_value: Number(r.raw_value ?? 0),
+  fee: Number(r.fee ?? 0),
+  shipping: Number(r.shipping ?? 0),
+  expected_value: Number(r.expected_value ?? 0),
+  gain: Number(r.gain ?? 0),
+  grade_distribution: Array.isArray(r.grade_distribution) ? (r.grade_distribution as GradeCheck["grade_distribution"]) : [],
+  graded_values: (r.graded_values ?? {}) as GradeCheck["graded_values"],
+});
+const toGradeSettings = (r: Record<string, unknown>): UserGradeSettings => ({
+  ...(r as unknown as UserGradeSettings),
+  default_fee: Number(r.default_fee),
+  default_shipping: Number(r.default_shipping),
+  graded_value_defaults: (r.graded_value_defaults ?? {}) as UserGradeSettings["graded_value_defaults"],
+});
+
 export class SupabaseStore implements DataStore {
   readonly mode = "supabase" as const;
   constructor(private user: SupabaseClient, private admin: SupabaseClient) {}
@@ -353,5 +392,117 @@ export class SupabaseStore implements DataStore {
     if (!watchIds.length) return;
     const { error } = await this.admin.from("watchlist_alerts").update({ last_triggered_at: atIso }).in("id", watchIds);
     fail(error, "Mark watches triggered");
+  }
+
+  // ─── Grade Check (migration 004) ───────────────────────────────────────────
+  async countGradeChecksSince(userId: string, sinceIso: string) {
+    const { count, error } = await this.user
+      .from("grade_checks")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", sinceIso);
+    gcFail(error, "Count grade checks");
+    return count ?? 0;
+  }
+
+  async listGradeChecks(userId: string, limit: number) {
+    const { data, error } = await this.user.from("grade_checks").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
+    gcFail(error, "Load grade checks");
+    return (data ?? []).map(toGradeCheck);
+  }
+
+  async getGradeCheck(userId: string, id: string) {
+    const { data, error } = await this.user.from("grade_checks").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+    gcFail(error, "Load grade check");
+    return data ? toGradeCheck(data) : null;
+  }
+
+  async getPublicGradeCheck(id: string): Promise<PublicGradeCheck | null> {
+    // Anonymous-safe: definer function returns only is_public rows and no user info.
+    const { data, error } = await this.user.rpc("public_grade_check", { p_id: id });
+    gcFail(error, "Load shared grade check");
+    const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+    if (!row) return null;
+    const g = toGradeCheck({ ...row, graded_values: {} });
+    const { user_id: _u, back_image_path: _b, fee: _f, shipping: _s, graded_values: _v, status: _st, is_public: _p, ...pub } = g;
+    void [_u, _b, _f, _s, _v, _st, _p];
+    return pub;
+  }
+
+  async insertGradeCheck(row: GradeCheckInsert) {
+    const { data, error } = await this.user.from("grade_checks").insert(row).select("*").single();
+    gcFail(error, "Save grade check");
+    return toGradeCheck(data as Record<string, unknown>);
+  }
+
+  async updateGradeCheck(userId: string, id: string, patch: GradeCheckPatch) {
+    const { data, error } = await this.user.from("grade_checks").update(patch).eq("user_id", userId).eq("id", id).select("*").maybeSingle();
+    gcFail(error, "Update grade check");
+    return data ? toGradeCheck(data) : null;
+  }
+
+  async deleteGradeCheck(userId: string, id: string) {
+    const existing = await this.getGradeCheck(userId, id);
+    if (!existing) return false;
+    const paths = [existing.front_image_path, existing.back_image_path].filter((p): p is string => Boolean(p && p.startsWith(`${userId}/`)));
+    if (paths.length) await this.user.storage.from(GRADE_PHOTO_BUCKET).remove(paths);
+    const { error } = await this.user.from("grade_checks").delete().eq("user_id", userId).eq("id", id);
+    gcFail(error, "Delete grade check");
+    return true;
+  }
+
+  async getGradeSettings(userId: string) {
+    const { data, error } = await this.user.from("user_grade_settings").select("*").eq("user_id", userId).maybeSingle();
+    gcFail(error, "Load grade settings");
+    return data ? toGradeSettings(data) : null;
+  }
+
+  async upsertGradeSettings(row: UserGradeSettings) {
+    const { data, error } = await this.user
+      .from("user_grade_settings")
+      .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+      .select("*")
+      .single();
+    gcFail(error, "Save grade settings");
+    return toGradeSettings(data as Record<string, unknown>);
+  }
+
+  async uploadGradeImage(userId: string, path: string, bytes: Uint8Array, contentType: string) {
+    if (!path.startsWith(`${userId}/`)) throw new StoreError("Photo path must be inside your own folder.");
+    const { error } = await this.user.storage.from(GRADE_PHOTO_BUCKET).upload(path, bytes, { contentType, upsert: false });
+    if (error) {
+      if (/bucket not found/i.test(error.message)) throw new StoreError("Grade Check is still being set up. Please try again soon.", "GC_SETUP");
+      throw new StoreError(`Upload photo: ${error.message}`);
+    }
+  }
+
+  async gradeImageUrls(paths: string[]) {
+    const out: Record<string, string> = {};
+    const real: string[] = [];
+    for (const p of paths) {
+      const demo = demoImageUrl(p);
+      if (demo) out[p] = demo;
+      else real.push(p);
+    }
+    if (real.length) {
+      // Service role signs; callers only pass paths from rows they were allowed to read.
+      const { data } = await this.admin.storage.from(GRADE_PHOTO_BUCKET).createSignedUrls(real, 60 * 30);
+      for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+    }
+    return out;
+  }
+
+  async deleteAllGradeData(userId: string) {
+    const bucket = this.admin.storage.from(GRADE_PHOTO_BUCKET);
+    for (;;) {
+      const { data, error } = await bucket.list(userId, { limit: 100 });
+      if (error || !data?.length) break;
+      const { error: rmErr } = await bucket.remove(data.map((f) => `${userId}/${f.name}`));
+      if (rmErr) break;
+    }
+    const { error } = await this.admin.from("grade_checks").delete().eq("user_id", userId);
+    if (error && !gradeSetupMissing(error)) gcFail(error, "Delete grade checks");
+    const { error: sErr } = await this.admin.from("user_grade_settings").delete().eq("user_id", userId);
+    if (sErr && !gradeSetupMissing(sErr)) gcFail(sErr, "Delete grade settings");
   }
 }

@@ -320,3 +320,103 @@ export interface ExtensionToken {
 }
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+// ─── Grade Check (migration 004) ─────────────────────────────────────────────
+
+export type GradeVerdict = "grade_it" | "sell_raw" | "keep";
+export type GradeConfidence = "low" | "medium" | "high";
+export type GradeCheckStatus = "checked" | "to_grade";
+
+/** Centering on one side, e.g. lrLabel "55/45", tbLabel "60/40". */
+export interface CenteringReading {
+  lr: [number, number];
+  tb: [number, number];
+  lrLabel: string;
+  tbLabel: string;
+  /** The worse of the two axes, as the larger share (e.g. 60 for 60/40). */
+  worstPct: number;
+  /** Highest grade this centering allows (from config/centering.ts). */
+  maxGrade: number;
+}
+
+export interface FactorReading {
+  score: number;
+  notes: string;
+}
+
+export interface GradeProbability {
+  grade: number;
+  /** Whole percent; the distribution sums to 100. */
+  pct: number;
+}
+
+/** Graded value per PSA grade, keyed "10", "9", ... */
+export type GradedValues = Partial<Record<string, number>>;
+
+export interface GradeCheck {
+  id: string;
+  user_id: string;
+  card_name: string;
+  year: number | null;
+  set_name: string | null;
+  card_number: string | null;
+  front_image_path: string | null;
+  back_image_path: string | null;
+  centering_front: CenteringReading | null;
+  centering_back: CenteringReading | null;
+  corners: FactorReading | null;
+  edges: FactorReading | null;
+  surface: FactorReading | null;
+  grade_distribution: GradeProbability[];
+  confidence: GradeConfidence | null;
+  raw_value: number;
+  graded_values: GradedValues;
+  fee: number;
+  shipping: number;
+  expected_value: number;
+  gain: number;
+  verdict: GradeVerdict | null;
+  status: GradeCheckStatus;
+  is_public: boolean;
+  created_at: string;
+}
+
+export type GradeCheckInsert = Omit<GradeCheck, "id" | "created_at" | "status" | "is_public"> & {
+  id?: string;
+  created_at?: string;
+  status?: GradeCheckStatus;
+  is_public?: boolean;
+};
+
+export type GradeCheckPatch = Partial<Pick<GradeCheck, "status" | "is_public" | "card_name">>;
+
+/** What the public share page may see: no user_id, no back photo, no fee/shipping. */
+export type PublicGradeCheck = Pick<
+  GradeCheck,
+  | "id"
+  | "card_name"
+  | "year"
+  | "set_name"
+  | "card_number"
+  | "front_image_path"
+  | "centering_front"
+  | "centering_back"
+  | "corners"
+  | "edges"
+  | "surface"
+  | "grade_distribution"
+  | "confidence"
+  | "raw_value"
+  | "expected_value"
+  | "gain"
+  | "verdict"
+  | "created_at"
+>;
+
+export interface UserGradeSettings {
+  user_id: string;
+  default_fee: number;
+  default_shipping: number;
+  graded_value_defaults: GradedValues;
+  updated_at?: string;
+}

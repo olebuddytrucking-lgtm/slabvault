@@ -1,6 +1,11 @@
 import type {
   ExtensionToken,
   CardSpec,
+  GradeCheck,
+  GradeCheckInsert,
+  GradeCheckPatch,
+  PublicGradeCheck,
+  UserGradeSettings,
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
@@ -68,6 +73,25 @@ export interface DataStore {
   deleteWatch(userId: string, watchId: string): Promise<boolean>;
   listActiveWatchesForSpecs(specIds: string[]): Promise<WatchlistAlert[]>;
   markWatchesTriggered(watchIds: string[], atIso?: string): Promise<void>;
+
+  // ─── Grade Check (migration 004) ───────────────────────────────────────────
+  /** Checks this user created at or after `sinceIso` (free-tier monthly quota). */
+  countGradeChecksSince(userId: string, sinceIso: string): Promise<number>;
+  listGradeChecks(userId: string, limit: number): Promise<GradeCheck[]>;
+  getGradeCheck(userId: string, id: string): Promise<GradeCheck | null>;
+  /** Anonymous share page: only rows with is_public = true, safe columns only. */
+  getPublicGradeCheck(id: string): Promise<PublicGradeCheck | null>;
+  insertGradeCheck(row: GradeCheckInsert): Promise<GradeCheck>;
+  updateGradeCheck(userId: string, id: string, patch: GradeCheckPatch): Promise<GradeCheck | null>;
+  deleteGradeCheck(userId: string, id: string): Promise<boolean>;
+  getGradeSettings(userId: string): Promise<UserGradeSettings | null>;
+  upsertGradeSettings(row: UserGradeSettings): Promise<UserGradeSettings>;
+  /** Private photo storage. `path` always starts with `${userId}/`. */
+  uploadGradeImage(userId: string, path: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** Short-lived viewable URLs for stored photos (signed URLs in Supabase). */
+  gradeImageUrls(paths: string[]): Promise<Record<string, string>>;
+  /** Removes every grade check row, setting and photo for this user (account deletion). */
+  deleteAllGradeData(userId: string): Promise<void>;
 }
 
 export class StoreError extends Error {

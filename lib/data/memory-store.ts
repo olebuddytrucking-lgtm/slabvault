@@ -2,12 +2,18 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { DEFAULT_FEE_RULES, DEMO_USER_ID } from "@/lib/constants";
+import { demoGradeChecks, demoImageUrl } from "@/lib/data/grade-demo";
 import type { DataStore, SlabPatch } from "@/lib/data/store";
 import { StoreError } from "@/lib/data/store";
 import type {
   ExtensionToken,
   CardSpec,
+  GradeCheck,
+  GradeCheckInsert,
+  GradeCheckPatch,
+  PublicGradeCheck,
+  UserGradeSettings,
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
@@ -29,6 +35,11 @@ interface MemoryState {
   feeRules: VaultFeeRule[];
   tokens?: (ExtensionToken & { token_hash: string })[];
   locks?: Record<string, { until: number; owner: string }>;
+  gradeChecks?: GradeCheck[];
+  gradeSettings?: UserGradeSettings[];
+  /** path → data URL (demo mode keeps photos in memory). */
+  gradeImages?: Record<string, string>;
+  gradeDemoSeeded?: boolean;
 }
 
 const FILE = path.join(process.cwd(), ".data", "memory-store.json");
@@ -319,6 +330,106 @@ export class MemoryStore implements DataStore {
   async markWatchesTriggered(watchIds: string[], atIso = nowIso()) {
     const set = new Set(watchIds);
     for (const w of this.s.watch) if (set.has(w.id)) w.last_triggered_at = atIso;
+    persist();
+  }
+
+  // ─── Grade Check ───────────────────────────────────────────────────────────
+  private get gc(): GradeCheck[] {
+    const s = this.s;
+    s.gradeChecks ??= [];
+    if (!s.gradeDemoSeeded) {
+      s.gradeDemoSeeded = true;
+      s.gradeChecks.push(...demoGradeChecks(DEMO_USER_ID));
+      persist();
+    }
+    return s.gradeChecks;
+  }
+
+  async countGradeChecksSince(userId: string, sinceIso: string) {
+    const since = Date.parse(sinceIso);
+    return this.gc.filter((g) => g.user_id === userId && Date.parse(g.created_at) >= since).length;
+  }
+
+  async listGradeChecks(userId: string, limit: number) {
+    return this.gc
+      .filter((g) => g.user_id === userId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit)
+      .map((g) => structuredClone(g));
+  }
+
+  async getGradeCheck(userId: string, id: string) {
+    const g = this.gc.find((x) => x.id === id && x.user_id === userId);
+    return g ? structuredClone(g) : null;
+  }
+
+  async getPublicGradeCheck(id: string): Promise<PublicGradeCheck | null> {
+    const g = this.gc.find((x) => x.id === id && x.is_public);
+    if (!g) return null;
+    const { user_id: _u, back_image_path: _b, fee: _f, shipping: _s, graded_values: _v, status: _st, is_public: _p, ...pub } = g;
+    void [_u, _b, _f, _s, _v, _st, _p];
+    return structuredClone(pub);
+  }
+
+  async insertGradeCheck(row: GradeCheckInsert) {
+    const created: GradeCheck = { status: "checked", is_public: false, ...row, id: row.id ?? randomUUID(), created_at: row.created_at ?? nowIso() };
+    this.gc.push(created);
+    persist();
+    return structuredClone(created);
+  }
+
+  async updateGradeCheck(userId: string, id: string, patch: GradeCheckPatch) {
+    const g = this.gc.find((x) => x.id === id && x.user_id === userId);
+    if (!g) return null;
+    Object.assign(g, patch);
+    persist();
+    return structuredClone(g);
+  }
+
+  async deleteGradeCheck(userId: string, id: string) {
+    const s = this.s;
+    const before = this.gc.length;
+    s.gradeChecks = this.gc.filter((g) => !(g.id === id && g.user_id === userId));
+    persist();
+    return s.gradeChecks.length < before;
+  }
+
+  async getGradeSettings(userId: string) {
+    const r = (this.s.gradeSettings ?? []).find((x) => x.user_id === userId);
+    return r ? structuredClone(r) : null;
+  }
+
+  async upsertGradeSettings(row: UserGradeSettings) {
+    const s = this.s;
+    s.gradeSettings ??= [];
+    const next = { ...row, updated_at: nowIso() };
+    s.gradeSettings = [...s.gradeSettings.filter((x) => x.user_id !== row.user_id), next];
+    persist();
+    return structuredClone(next);
+  }
+
+  async uploadGradeImage(userId: string, path: string, bytes: Uint8Array, contentType: string) {
+    if (!path.startsWith(`${userId}/`)) throw new StoreError("Photo path must be inside your own folder.");
+    const s = this.s;
+    s.gradeImages ??= {};
+    s.gradeImages[path] = `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
+    persist();
+  }
+
+  async gradeImageUrls(paths: string[]) {
+    const out: Record<string, string> = {};
+    for (const p of paths) {
+      const url = demoImageUrl(p) ?? this.s.gradeImages?.[p];
+      if (url) out[p] = url;
+    }
+    return out;
+  }
+
+  async deleteAllGradeData(userId: string) {
+    const s = this.s;
+    s.gradeChecks = this.gc.filter((g) => g.user_id !== userId);
+    s.gradeSettings = (s.gradeSettings ?? []).filter((x) => x.user_id !== userId);
+    for (const k of Object.keys(s.gradeImages ?? {})) if (k.startsWith(`${userId}/`)) delete s.gradeImages![k];
     persist();
   }
 }
