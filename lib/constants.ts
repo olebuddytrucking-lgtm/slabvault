@@ -55,14 +55,14 @@ export const DEFAULT_FEE_RULES: VaultFeeRule[] = [
 ];
 
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
-  free: { maxSlabs: 25, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3 },
-  pro: { maxSlabs: Infinity, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25 },
-  flipper: { maxSlabs: Infinity, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity },
+  free: { maxSlabs: 25, insuranceReport: false, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3 },
+  pro: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25 },
+  flipper: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity },
 };
 
 export const TIER_PRICING: Record<Tier, { label: string; short: string; price: string; blurb: string }> = {
   free: { label: "Free", short: "Free", price: "$0", blurb: "25 slabs · 2 vaults · manual refresh" },
-  pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vaults · exit optimizer · CSV export" },
+  pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vaults · exit optimizer · CSV export · insurance PDF" },
   flipper: { label: "Flipper / Dealer", short: "Flipper", price: "$49/mo", blurb: "Arbitrage scanner · bulk import · instant spread alerts" },
 };
 

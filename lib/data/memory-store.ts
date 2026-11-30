@@ -11,6 +11,7 @@ import type {
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
+  PortfolioSnapshot,
   Profile,
   Tier,
   UserSlab,
@@ -29,6 +30,7 @@ interface MemoryState {
   feeRules: VaultFeeRule[];
   tokens?: (ExtensionToken & { token_hash: string })[];
   locks?: Record<string, { until: number; owner: string }>;
+  snapshots?: PortfolioSnapshot[];
 }
 
 const FILE = path.join(process.cwd(), ".data", "memory-store.json");
@@ -320,5 +322,29 @@ export class MemoryStore implements DataStore {
     const set = new Set(watchIds);
     for (const w of this.s.watch) if (set.has(w.id)) w.last_triggered_at = atIso;
     persist();
+  }
+
+  async listAllUserSlabs() {
+    return this.s.slabs.map((x) => ({ ...x }));
+  }
+
+  async listPortfolioSnapshots(userId: string, sinceDate: string) {
+    const rows = (this.s.snapshots ?? []).filter((r) => r.user_id === userId && r.snapshot_date >= sinceDate).map((r) => ({ ...r, by_vault: { ...r.by_vault } }));
+    return { available: true, rows };
+  }
+
+  async upsertPortfolioSnapshots(rows: PortfolioSnapshot[]) {
+    const list = (this.s.snapshots ??= []);
+    for (const r of rows) {
+      const i = list.findIndex((x) => x.user_id === r.user_id && x.snapshot_date === r.snapshot_date);
+      const row = { ...r, by_vault: { ...r.by_vault }, created_at: nowIso() };
+      if (i >= 0) list[i] = row;
+      else list.push(row);
+    }
+    // Keep memory bounded: ~2 years per user.
+    const cutoff = new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10);
+    this.s.snapshots = list.filter((x) => x.snapshot_date >= cutoff);
+    persist();
+    return { available: true, written: rows.length };
   }
 }

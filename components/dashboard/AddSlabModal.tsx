@@ -10,10 +10,11 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { CategoryBadge, GradeBadge, SlabThumb } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { CertEntryPanel } from "@/components/dashboard/CertEntryPanel";
 import { BULK_IMPORT_MAX, VAULT_LABELS } from "@/lib/constants";
 import { GRADERS, VAULT_CODES, type CertLookupResult, type TierLimits, type VaultCode } from "@/types/database";
 
-type Mode = "single" | "manual" | "csv" | "bulk";
+type Mode = "cert" | "single" | "manual" | "csv" | "bulk";
 
 function parseCerts(raw: string) {
   return [...new Set(raw.split(/[\s,;|]+/).map((t) => t.replace(/[^0-9]/g, "")).filter((t) => t.length > 0))];
@@ -41,7 +42,7 @@ export function AddSlabModal({
   slabCount: number;
   onUpgrade: () => void;
 }) {
-  const [mode, setMode] = useState<Mode>("single");
+  const [mode, setMode] = useState<Mode>("cert");
   const [cert, setCert] = useState("");
   const [vault, setVault] = useState<VaultCode>(usedVaults[0] ?? "psa_vault");
   const [cost, setCost] = useState("");
@@ -194,7 +195,7 @@ export function AddSlabModal({
   );
 
   return (
-    <Dialog open={open} onClose={close} title="Add slabs" description="Look up a PSA cert, or type in any PSA, BGS, SGC or CGC slab by hand.">
+    <Dialog open={open} onClose={close} title="Add slabs" description="Type a cert number from any PSA, BGS, SGC or CGC slab, or enter one by hand.">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <Tabs<Mode>
@@ -202,7 +203,7 @@ export function AddSlabModal({
             onChange={setMode}
             size="sm"
             items={[
-              { value: "single", label: <><Search className="size-3.5" />Single cert</> },
+              { value: "cert", label: <><Search className="size-3.5" />Cert number</> },
               { value: "manual", label: <><PencilLine className="size-3.5" />Manual entry</> },
               { value: "csv", label: <><FileSpreadsheet className="size-3.5" />Spreadsheet</> },
               { value: "bulk", label: <><Layers className="size-3.5" />Bulk paste{!limits.bulkImport && <Lock className="size-3 text-amber-400" />}</> },
@@ -218,7 +219,9 @@ export function AddSlabModal({
           </div>
         )}
 
-        {mode === "csv" ? (
+        {mode === "cert" ? (
+          <CertEntryPanel vault={vault} vaultField={vaultField} vaultBlocked={vaultBlocked} atSlabCap={atSlabCap} onDone={close} onCancel={close} />
+        ) : mode === "csv" ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
               <p>Upload a CSV (export from Excel or Google Sheets). Up to 500 rows. Any grader. Required: grader, grade, card_name.</p>

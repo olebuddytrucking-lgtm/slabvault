@@ -4,9 +4,21 @@
     {
       "path": "/api/cron/sync-quotes",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/portfolio-snapshots",
+      "schedule": "30 7 * * *"
     }
   ],
   "functions": {
-    "app/api/cron/sync-quotes/route.ts": { "maxDuration": 60 }
+    "app/api/cron/sync-quotes/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/cron/portfolio-snapshots/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/reports/insurance/route.ts": {
+      "maxDuration": 30
+    }
   }
 }

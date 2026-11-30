@@ -9,6 +9,7 @@ import type {
   CardSpecInsert,
   MarketQuote,
   MarketQuoteInsert,
+  PortfolioSnapshot,
   Profile,
   Tier,
   UserSlab,
@@ -46,6 +47,23 @@ const withoutMyValue = <T extends { my_value?: unknown }>(r: T) => {
   void _drop;
   return rest;
 };
+/** True when migration 005 (portfolio_snapshots) hasn't been applied yet. */
+export const missingSnapshotsTable = (err: Pick<PostgrestError, "code" | "message"> | null) =>
+  Boolean(
+    err &&
+      (err.code === "42P01" ||
+        err.code === "PGRST205" ||
+        (/portfolio_snapshots/.test(err.message ?? "") && /does not exist|could not find|schema cache/i.test(err.message ?? ""))),
+  );
+const toSnapshot = (r: Record<string, unknown>): PortfolioSnapshot => ({
+  user_id: String(r.user_id),
+  snapshot_date: String(r.snapshot_date).slice(0, 10),
+  total_value: Number(r.total_value ?? 0),
+  total_cost: Number(r.total_cost ?? 0),
+  slab_count: Number(r.slab_count ?? 0),
+  by_vault: (r.by_vault && typeof r.by_vault === "object" ? r.by_vault : {}) as PortfolioSnapshot["by_vault"],
+  created_at: r.created_at == null ? undefined : String(r.created_at),
+});
 const toQuote = (r: Record<string, unknown>): MarketQuote => ({ ...(r as unknown as MarketQuote), price: Number(r.price), shipping_cost: Number(r.shipping_cost ?? 0) });
 const toWatch = (r: Record<string, unknown>): WatchlistAlert => ({ ...(r as unknown as WatchlistAlert), target_max_buy_price: num(r.target_max_buy_price), min_arbitrage_spread: num(r.min_arbitrage_spread) });
 const toRule = (r: Record<string, unknown>): VaultFeeRule => ({
@@ -353,5 +371,48 @@ export class SupabaseStore implements DataStore {
     if (!watchIds.length) return;
     const { error } = await this.admin.from("watchlist_alerts").update({ last_triggered_at: atIso }).in("id", watchIds);
     fail(error, "Mark watches triggered");
+  }
+
+  async listAllUserSlabs() {
+    const out: UserSlab[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await this.admin.from("user_slabs").select("*").order("id").range(from, from + PAGE - 1);
+      fail(error, "Load all slabs");
+      out.push(...(data ?? []).map(toSlab));
+      if (!data || data.length < PAGE) break;
+    }
+    return out;
+  }
+
+  async listPortfolioSnapshots(userId: string, sinceDate: string) {
+    const { data, error } = await this.user
+      .from("portfolio_snapshots")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("snapshot_date", sinceDate)
+      .order("snapshot_date", { ascending: true })
+      .limit(1000);
+    if (missingSnapshotsTable(error)) return { available: false, rows: [] };
+    fail(error, "Load portfolio snapshots");
+    return { available: true, rows: (data ?? []).map(toSnapshot) };
+  }
+
+  async upsertPortfolioSnapshots(rows: PortfolioSnapshot[]) {
+    let written = 0;
+    for (const part of chunk(rows)) {
+      const { error } = await this.admin
+        .from("portfolio_snapshots")
+        .upsert(part.map(({ created_at: _c, ...r }) => { void _c; return r; }), { onConflict: "user_id,snapshot_date" });
+      if (missingSnapshotsTable(error)) return { available: false, written };
+      fail(error, "Save portfolio snapshots");
+      written += part.length;
+    }
+    if (rows.length === 0) {
+      // Probe so the caller still learns whether migration 005 has run.
+      const { error } = await this.admin.from("portfolio_snapshots").select("user_id", { head: true, count: "exact" }).limit(1);
+      if (missingSnapshotsTable(error)) return { available: false, written: 0 };
+      fail(error, "Probe portfolio snapshots");
+    }
+    return { available: true, written };
   }
 }
