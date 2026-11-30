@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BellRing, Boxes, Calculator, Database, Download, Loader2, LogOut, Plus, Puzzle, Sparkles, Vault, Zap } from "lucide-react";
+import { BellRing, Boxes, Calculator, Database, Download, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Vault, Zap } from "lucide-react";
 import Link from "next/link";
 import { exportPortfolioCsv, loadDemoPortfolio } from "@/app/actions/slabs";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +28,7 @@ function IntegrationChip({ label, live }: { label: string; live: boolean }) {
   return (
     <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${live ? "border-emerald-500/30 text-emerald-300" : "border-slate-700 text-slate-400"}`}>
       <span className={`size-1.5 rounded-full ${live ? "bg-emerald-400" : "bg-slate-500"}`} />
-      {label} {live ? "live" : "mock"}
+      {label} {live ? "live" : "coming soon"}
     </span>
   );
 }
@@ -129,7 +129,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
             <Button variant="secondary" size="sm" onClick={() => setExtOpen(true)} title="Chrome extension">
               <Puzzle /><span className="hidden md:inline">Extension</span>
             </Button>
-            <Button variant="secondary" size="sm" onClick={doExport} disabled={exporter.pending} title="CSV tax / basis export">
+            <Button variant="secondary" size="sm" onClick={doExport} disabled={exporter.pending} title="CSV tax / cost-basis export: one row per slab with cert, grade, vault, acquired date, holding days and short/long-term, cost basis, value and its source, fees, net payout, unrealized P&L and best place to sell">
               {exporter.pending ? <Loader2 className="animate-spin" /> : <Download />}
               <span className="hidden md:inline">CSV</span>
             </Button>
@@ -142,6 +142,9 @@ export function DashboardShell({ data }: { data: DashboardData }) {
             {data.profile.tier !== "flipper" && (
               <Button size="sm" variant="amber" onClick={() => setUpgradeOpen(true)}>Upgrade</Button>
             )}
+            <Link href="/settings" aria-label="Settings">
+              <Button size="icon" variant="ghost" title="Settings"><Settings /></Button>
+            </Link>
             {data.mode === "supabase" && (
               <Button size="icon" variant="ghost" onClick={signOut} title="Sign out"><LogOut /></Button>
             )}
@@ -162,7 +165,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
           <div>
             <h2 className="text-lg font-semibold text-slate-50">Your cross-vault portfolio starts here</h2>
             <p className="mx-auto mt-1 max-w-lg text-sm text-slate-400">
-              Add a PSA cert to see gross value, true net liquidation after every vault&apos;s fees, and live arbitrage spreads
+              Add a slab by hand or upload a spreadsheet to see your portfolio value, P&amp;L and what you&apos;d take home after every vault&apos;s fees. Values are the ones you enter (or what you paid) until live eBay comps arrive
               {data.mode === "memory" ? " — or load the demo portfolio to explore every feature in one click." : "."}
             </p>
           </div>
@@ -175,6 +178,10 @@ export function DashboardShell({ data }: { data: DashboardData }) {
         </section>
       ) : (
         <div className="space-y-5">
+          <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-3 py-2 text-xs leading-5 text-sky-100">
+            <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
+            <span>Values here are the ones you enter for each slab (or what you paid, if you haven&apos;t set one) until live eBay comps arrive. Tap any slab and set &ldquo;My value&rdquo; to update it.</span>
+          </p>
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} onOpenArbitrage={() => setTab("arbitrage")} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
 

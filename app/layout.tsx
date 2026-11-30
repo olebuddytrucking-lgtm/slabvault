@@ -4,8 +4,8 @@ import { ToastProvider } from "@/components/ui/toast";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: "SlabVault — Cross-Vault Card Portfolio & Arbitrage Tracker",
-  description: "Track graded sports cards and Pokémon/TCG slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. True net-liquidation value and live arbitrage spreads.",
+  title: "SlabVault — Graded Card Portfolio Tracker for Every Vault",
+  description: "Track graded sports cards and Pokémon / TCG slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Portfolio value, P&L and net payout after fees.",
   authors: [{ name: "Trever Guilbeau" }],
   creator: "Trever Guilbeau",
 };

@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 
-export const metadata: Metadata = { title: "Privacy Policy — SlabVault" };
+export const metadata: Metadata = {
+  title: "Privacy Policy — SlabVault",
+  description: "What SlabVault collects, why, who processes it, and how to delete your account and data yourself.",
+  alternates: { canonical: "/privacy" },
+};
 
 const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
 
 export default function PrivacyPage() {
   return (
     <LegalShell title="Privacy Policy" updated="November 29, 2026">
-      <p>SlabVault is a graded-card portfolio app. SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
+      <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Account:</strong> the email address you sign in with. If you use a password, it is stored only as a secure hash by our sign-in provider.</li>
-        <li><strong>Your collection:</strong> the cert numbers and card details you add or look up, vault location, cost basis, acquired date, notes, and your watchlist.</li>
+        <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, cost basis, your own value, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
         <li><strong>Browser extension (optional):</strong> if you connect it, an access token and the slabs you choose to import.</li>
         <li><strong>Basic technical logs:</strong> standard server logs (such as IP address and error details) kept briefly for security and debugging.</li>
@@ -31,23 +36,27 @@ export default function PrivacyPage() {
         <li><strong>Card and market data:</strong> card details and public market prices may be looked up from PSA and eBay using the card details only. We never log into your vault or marketplace accounts and never hold your cards.</li>
         <li><strong>eBay member data:</strong> SlabVault searches public eBay listings with an application token and does not store eBay member accounts or personal data. We honor eBay Marketplace Account Deletion notifications.</li>
         <li><strong>Service providers:</strong> hosting (Vercel), database and sign-in (Supabase), payments (Stripe) and email delivery (Resend). They process data only to provide their service to us.</li>
-        <li><strong>Crash reports:</strong> We use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info.</li>
+        <li><strong>Crash reports:</strong> we use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info.</li>
       </ul>
 
-      <h2>What we don’t do</h2>
+      <h2>What we don&apos;t do</h2>
       <ul>
         <li>We do not sell or rent your personal information.</li>
-        <li>We do not show ads or use your data to track you across other companies’ apps or websites.</li>
+        <li>We do not show ads or use your data to track you across other companies&apos; apps or websites.</li>
       </ul>
 
       <h2>Keeping and deleting your data</h2>
-      <p>We keep your data while your account is active. You can delete any slab yourself in the app at any time. To delete your account and all remaining data, email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=Delete%20my%20SlabVault%20account`}>{CONTACT}</a> from the address on your account. We complete deletion within 30 days, except records we must keep for tax or payment law.</p>
+      <p>We keep your data while your account is active. You can delete any slab yourself at any time.</p>
+      <p>
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, slabs, values and notes, watchlist alerts, portfolio history and extension tokens. This can&apos;t be undone. Short-lived server logs and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+      </p>
+      <p>If you can&apos;t sign in, email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=Delete%20my%20SlabVault%20account`}>{CONTACT}</a> from the address on your account and we&apos;ll delete it within 30 days.</p>
 
       <h2>Age</h2>
       <p>SlabVault is for adults 18 and older. It is not directed at children, and we do not knowingly collect information from anyone under 13.</p>
 
       <h2>Changes and contact</h2>
-      <p>If we change this policy we will update the date above. Questions: <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+      <p>If we make material changes to this policy we&apos;ll email account holders and update the date above. Questions: <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
     </LegalShell>
   );
 }

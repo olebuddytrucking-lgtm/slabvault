@@ -63,7 +63,7 @@ export const TIER_LIMITS: Record<Tier, TierLimits> = {
 export const TIER_PRICING: Record<Tier, { label: string; short: string; price: string; blurb: string }> = {
   free: { label: "Free", short: "Free", price: "$0", blurb: "25 slabs · 2 vaults · manual refresh" },
   pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vaults · exit optimizer · CSV export · insurance PDF" },
-  flipper: { label: "Flipper / Dealer", short: "Flipper", price: "$49/mo", blurb: "Arbitrage scanner · bulk import · instant spread alerts" },
+  flipper: { label: "Flipper / Dealer", short: "Flipper", price: "$49/mo", blurb: "Everything in Pro · unlimited watchlist · flipper tools as they ship" },
 };
 
 /** Founding Member Pass: early subscribers keep their launch price while subscribed. */

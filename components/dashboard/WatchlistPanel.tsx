@@ -37,6 +37,13 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
     );
 
   return (
+    <div className="space-y-3">
+    <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs leading-5 text-slate-400">
+      <strong className="text-slate-200">What the watchlist tracks:</strong> each alert follows one card (a specific card and grade) that you don&apos;t own yet. Set a
+      target buy price and the alert fires when the lowest eBay Buy-It-Now price plus shipping is at or below it. On Flipper you can also alert on a minimum net
+      arbitrage spread. Prices are checked once a day and you get an email when an alert fires. <span className="text-sky-300">Coming soon:</span> alerts start
+      firing once live eBay comps are switched on; until then you can set them up and they&apos;ll be ready.
+    </p>
     <div className="grid gap-3 lg:grid-cols-3">
       <Card className="lg:col-span-1">
         <CardHeader>
@@ -108,6 +115,7 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
           ))
         )}
       </div>
+    </div>
     </div>
   );
 }

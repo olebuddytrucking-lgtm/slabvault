@@ -1,0 +1,50 @@
+import "server-only";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { getStripe } from "@/lib/stripe";
+
+/** Per-user tables, deleted child-first. All are keyed by user_id except profiles (id). No schema changes. */
+const USER_TABLES = ["watchlist_alerts", "extension_tokens", "portfolio_snapshots", "user_slabs"] as const;
+
+export interface DeletionResult {
+  cancelledSubscriptions: number;
+}
+
+/**
+ * Self-serve "Delete my account":
+ * 1. Cancels any live Stripe subscription so the person isn't billed again.
+ * 2. Deletes the user's rows (watchlist, extension tokens, snapshots, slabs, profile) with the service role.
+ * 3. Deletes the Supabase auth user.
+ * Shared catalog rows (card_specs, market_quotes) hold no personal data and are kept.
+ * Stripe keeps its own payment records, which we're required to retain for tax and payment law.
+ */
+export async function deleteAccountAndData(userId: string): Promise<DeletionResult> {
+  const admin = createSupabaseAdminClient();
+
+  const { data: profile, error: profileErr } = await admin.from("profiles").select("stripe_customer_id").eq("id", userId).maybeSingle();
+  if (profileErr) throw new Error(`Couldn't read the account: ${profileErr.message}`);
+
+  let cancelledSubscriptions = 0;
+  const customer = (profile?.stripe_customer_id as string | null | undefined) ?? null;
+  const stripe = getStripe();
+  if (stripe && customer) {
+    const subs = await stripe.subscriptions.list({ customer, status: "all", limit: 20 });
+    for (const sub of subs.data) {
+      if (["active", "trialing", "past_due", "unpaid", "incomplete"].includes(sub.status)) {
+        await stripe.subscriptions.cancel(sub.id);
+        cancelledSubscriptions++;
+      }
+    }
+  }
+
+  for (const table of USER_TABLES) {
+    const { error } = await admin.from(table).delete().eq("user_id", userId);
+    if (error) throw new Error(`Couldn't delete ${table.replace(/_/g, " ")}: ${error.message}`);
+  }
+  const { error: pErr } = await admin.from("profiles").delete().eq("id", userId);
+  if (pErr) throw new Error(`Couldn't delete the profile: ${pErr.message}`);
+
+  const { error: authErr } = await admin.auth.admin.deleteUser(userId);
+  if (authErr) throw new Error(`Couldn't delete the login: ${authErr.message}`);
+
+  return { cancelledSubscriptions };
+}

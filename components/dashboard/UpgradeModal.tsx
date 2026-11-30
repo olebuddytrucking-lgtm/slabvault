@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Award, Check, CreditCard, Loader2, Sparkles } from "lucide-react";
+import { Award, CreditCard, Loader2, Sparkles } from "lucide-react";
 import { createBillingPortalSession, createCheckoutSession } from "@/app/actions/billing";
 import { setDemoTier } from "@/app/actions/watchlist";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,11 @@ import { useToast } from "@/components/ui/toast";
 import { useAction } from "@/components/dashboard/use-action";
 import { FOUNDING_MEMBER_SEATS, TIER_PRICING } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { PLAN_FEATURES } from "@/lib/plan-features";
+import { PlanFeatureList } from "@/components/ui/plan-features";
 import { TIERS, type DashboardData, type Profile, type Tier } from "@/types/database";
 
-const FEATURES: Record<Tier, string[]> = {
-  free: ["Up to 25 slabs", "2 vault locations", "Manual and spreadsheet entry", "Net payout after fees", "3 watchlist alerts"],
-  pro: ["Unlimited slabs", "All 5 vaults: PSA, Courtyard, eBay, Fanatics, safe", "Exit-vault optimizer", "CSV tax / cost-basis export", "Insurance PDF report", "25 watchlist alerts"],
-  flipper: ["Everything in Collector Pro", "Unlimited watchlist", "Arbitrage scanner (with eBay comps, coming soon)", "Bulk cert import (with PSA lookup, coming soon)", "Instant spread alerts (coming soon)"],
-};
+
 
 export function UpgradeModal({
   open,
@@ -82,7 +80,7 @@ export function UpgradeModal({
         <div className="text-sm">
           <p className="font-semibold text-amber-200">Founding Member Pass</p>
           <p className="text-xs text-slate-300">
-            The first {FOUNDING_MEMBER_SEATS} paid members keep today&apos;s price for as long as they stay subscribed, and get a direct line to the founder for feature requests.
+            The first {FOUNDING_MEMBER_SEATS} paid members keep today&apos;s price for as long as they stay subscribed, and get a direct line to the founder for feature requests. PSA cert lookup, live eBay comps, the arbitrage scanner and bulk cert import are coming soon and are included in your plan when they ship.
           </p>
         </div>
       </div>
@@ -110,14 +108,7 @@ export function UpgradeModal({
                 {t !== "free" && <span className="text-sm text-slate-400"> /month</span>}
               </p>
               <p className="mt-1 text-xs text-slate-400">{TIER_PRICING[t].blurb}</p>
-              <ul className="mt-4 flex-1 space-y-2 text-xs text-slate-300">
-                {FEATURES[t].map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-400" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
+              <PlanFeatureList features={PLAN_FEATURES[t]} compact className="mt-4 flex-1" />
               <Button
                 className="mt-5"
                 variant={isCurrent ? "secondary" : highlight ? "amber" : "default"}

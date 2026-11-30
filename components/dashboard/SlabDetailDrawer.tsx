@@ -97,7 +97,7 @@ export function SlabDetailDrawer({
             </a>
           </div>
           <div className="grid grid-cols-2 content-start gap-2">
-            <Stat label="Market value" value={formatUsd(v.grossValue)} />
+            <Stat label={slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Market value"} value={formatUsd(v.grossValue)} />
             <Stat label="Net here" value={formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
             <Stat label="Cost basis" value={formatUsd(slab.cost_basis)} />
             <Stat label="P&L (net)" value={<PnlBadge value={v.unrealizedPnl} pct={v.unrealizedPnlPct} />} />

@@ -3,7 +3,7 @@ import Link from "next/link";
 export function LegalShell({ title, updated, children }: { title: string; updated?: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-2xl px-6 py-16 text-slate-200">
-      <Link href="/login" className="text-sm text-emerald-400 hover:underline">← SlabVault</Link>
+      <Link href="/" className="text-sm text-emerald-400 hover:underline">← SlabVault</Link>
       <h1 className="mt-2 text-3xl font-semibold text-white">{title}</h1>
       {updated && <p className="mt-2 text-sm text-slate-400">Last updated {updated}.</p>}
       <div className="mt-8 space-y-4 text-[15px] leading-7 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
