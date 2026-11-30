@@ -55,3 +55,49 @@ body {
 .animate-slide-in-right { animation: slide-in-right 0.22s ease-out; }
 .animate-fade-in { animation: fade-in 0.15s ease-out; }
 .animate-pop-in { animation: pop-in 0.18s ease-out; }
+
+/* ─── Homepage v2 "vault" theme (scoped to .vh so the app/dashboard look is unchanged) ─── */
+.vh {
+  --vh-page: #0a0d12;
+  --vh-section: #0d1117;
+  --vh-card: #11161d;
+  --vh-card-2: #161b22;
+  --vh-border: #2a313c;
+  --vh-text: #e6edf3;
+  --vh-muted: #9ba7b4;
+  --vh-muted-2: #aeb8c4;
+  --vh-gold: #f2b544;
+  --vh-gold-hover: #ffd27a;
+  --vh-gain: #6fdd8b;
+  background: var(--vh-page);
+  color: var(--vh-text);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+.vh .font-display { font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif; }
+.vh :focus-visible { outline: 2px solid var(--vh-gold); outline-offset: 3px; border-radius: 8px; }
+.vh a, .vh button, .vh summary { -webkit-tap-highlight-color: transparent; }
+
+@keyframes vh-float {
+  0%, 100% { transform: translateY(0) rotate(var(--vh-rot, 0deg)); }
+  50% { transform: translateY(-12px) rotate(calc(var(--vh-rot, 0deg) + 1.5deg)); }
+}
+@keyframes vh-shine {
+  0% { transform: translateX(-160%) skewX(-18deg); }
+  55%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes vh-draw { to { stroke-dashoffset: 0; } }
+.vh-float { animation: vh-float 6s ease-in-out infinite; will-change: transform; }
+.vh-shine { animation: vh-shine 4.5s ease-in-out infinite; }
+.vh-draw { stroke-dasharray: 420; stroke-dashoffset: 420; animation: vh-draw 1.8s 0.4s ease-out forwards; }
+
+.vh details > summary { list-style: none; }
+.vh details > summary::-webkit-details-marker { display: none; }
+.vh details[open] .vh-chev { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-float, .vh-shine { animation: none !important; }
+  .vh-draw { animation: none !important; stroke-dashoffset: 0 !important; }
+  .vh * { scroll-behavior: auto !important; transition: none !important; }
+}
+html:has(.vh) { scroll-behavior: smooth; scroll-padding-top: 80px; }
+@media (prefers-reduced-motion: reduce) { html:has(.vh) { scroll-behavior: auto; } }

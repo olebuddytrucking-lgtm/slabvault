@@ -22,7 +22,10 @@ export default function PrivacyPage() {
         <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, cost basis, your own value, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
         <li><strong>Browser extension (optional):</strong> if you connect it, an access token and the slabs you choose to import.</li>
-        <li><strong>Basic technical logs:</strong> standard server logs (such as IP address and error details) kept briefly for security and debugging.</li>
+        <li><strong>Grade Check photos (when Grade Check launches):</strong> the card photos you take and the condition estimate made from them. See &ldquo;Photos and AI analysis&rdquo; below.</li>
+        <li><strong>Grade Check waitlist:</strong> if you ask to be notified, the email address you enter. We use it once, to tell you Grade Check launched.</li>
+        <li><strong>Deal link clicks:</strong> when you click a deal, we record which deal, which part of the site it was on, the time, and your account id if you&apos;re signed in. We do <em>not</em> record your IP address or browser details for clicks.</li>
+        <li><strong>Basic technical logs:</strong> standard server logs (such as IP address, the page requested and error details) used for security and debugging, kept for 30 days and then deleted.</li>
       </ul>
 
       <h2>How we use it</h2>
@@ -40,6 +43,19 @@ export default function PrivacyPage() {
         <li><strong>Crash reports:</strong> we use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info.</li>
       </ul>
 
+      <h2>Photos and AI analysis</h2>
+      <p>When Grade Check is available, the photos you take are used only to estimate your card&apos;s condition (centering, corners, edges and surface). Photos are stored privately in your account, never made public unless you choose to share a result. We don&apos;t use your photos to train AI models. The analysis is done by an AI model through our hosting provider&apos;s AI gateway, which processes the image only to return the estimate. You can delete any check and its photos at any time, and deleting your account deletes all of them.</p>
+
+      <h2>Affiliate links</h2>
+      <p>Some deal links are paid links. They go through a SlabVault address (/go/…) that records the click as described above and then sends you to the marketplace. The marketplace (for example eBay through the eBay Partner Network) may set its own cookies once you arrive there, under its own privacy policy. We don&apos;t share your email or collection with marketplaces.</p>
+
+      <h2>Cookies</h2>
+      <ul>
+        <li><strong>Sign-in cookies</strong> (set by Supabase): keep you signed in. Required for the app to work.</li>
+        <li><strong>Checkout:</strong> Stripe sets its own cookies on its checkout and billing pages to process payments and prevent fraud.</li>
+        <li>We don&apos;t use advertising or cross-site tracking cookies, and we don&apos;t run third-party analytics on SlabVault pages.</li>
+      </ul>
+
       <h2>What we don&apos;t do</h2>
       <ul>
         <li>We do not sell or rent your personal information.</li>
@@ -49,7 +65,7 @@ export default function PrivacyPage() {
       <h2>Keeping and deleting your data</h2>
       <p>We keep your data while your account is active. You can delete any slab yourself at any time.</p>
       <p>
-        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, slabs, values and notes, watchlist alerts, portfolio history and extension tokens. This can&apos;t be undone. Short-lived server logs and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, slabs, values and notes, watchlist alerts, portfolio history, extension tokens and any Grade Check waitlist entry; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. Server logs are deleted after 30 days and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
       <p>If you can&apos;t sign in, email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=Delete%20my%20SlabVault%20account`}>{CONTACT}</a> from the address on your account and we&apos;ll delete it within 30 days.</p>
 

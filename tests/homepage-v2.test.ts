@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { buildEpnLink, normalizeEbayItemUrl } from "../lib/affiliate/ebay";
+import { asSection, buildAffiliateUrl, validPastedLink } from "../lib/affiliate";
+import { discountPct } from "../lib/deals/discount";
+import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
+import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
+import { FEATURE_CARDS } from "../config/features";
+import { PLAN_FEATURES } from "../lib/plan-features";
+import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
+
+describe("EPN link builder", () => {
+  it("normalizes ebay item URLs and rejects others", () => {
+    assert.equal(normalizeEbayItemUrl("https://www.ebay.com/itm/Some-Card-Title/123456789012?hash=x"), "https://www.ebay.com/itm/123456789012");
+    assert.equal(normalizeEbayItemUrl("https://ebay.com/itm/123456789012"), "https://www.ebay.com/itm/123456789012");
+    assert.equal(normalizeEbayItemUrl("https://evil.com/itm/123456789012"), null);
+    assert.equal(normalizeEbayItemUrl("https://www.ebay.com/sch/i.html?_nkw=psa"), null);
+  });
+  it("adds EPN params with section custom id", () => {
+    const url = new URL(buildEpnLink("https://www.ebay.com/itm/123456789012", { campaignId: "5338000000", customIdPrefix: "slabvault", section: "home" })!);
+    assert.equal(url.origin + url.pathname, "https://www.ebay.com/itm/123456789012");
+    assert.equal(url.searchParams.get("mkevt"), "1");
+    assert.equal(url.searchParams.get("mkcid"), "1");
+    assert.equal(url.searchParams.get("mkrid"), "711-53200-19255-0");
+    assert.equal(url.searchParams.get("campid"), "5338000000");
+    assert.equal(url.searchParams.get("toolid"), "10001");
+    assert.equal(url.searchParams.get("customid"), "slabvault-home");
+  });
+  it("returns null without a campaign id (eBay deals stay hidden)", () => {
+    assert.equal(buildEpnLink("https://www.ebay.com/itm/123456789012", { campaignId: undefined }), null);
+    assert.equal(buildAffiliateUrl("ebay", "https://www.ebay.com/itm/123456789012", null, { campaignId: "" }), null);
+  });
+  it("stores pasted Impact links as-is (https only)", () => {
+    const impact = "https://fanatics.example.com/c/123/456/789?u=https%3A%2F%2Fexample.com";
+    assert.equal(buildAffiliateUrl("fanatics_collect", "https://example.com/item", impact, { campaignId: undefined }), new URL(impact).toString());
+    assert.equal(validPastedLink("http://insecure.example.com"), null);
+    assert.equal(asSection("home"), "home");
+    assert.equal(asSection("<script>"), "other");
+  });
+});
+
+describe("deal discount", () => {
+  it("never invents a discount", () => {
+    assert.equal(discountPct({ price: 800, recent_sales_median: 1000, median_source: null }), null);
+    assert.equal(discountPct({ price: 800, recent_sales_median: null, median_source: "ebay sold 90d" }), null);
+    assert.equal(discountPct({ price: 1200, recent_sales_median: 1000, median_source: "ebay sold 90d" }), null);
+    assert.equal(discountPct({ price: 800, recent_sales_median: 1000, median_source: "ebay sold 90d" }), 20);
+  });
+});
+
+describe("founding seats", () => {
+  const base = { created: Date.parse("2026-12-05") / 1000, priceIds: ["price_pro"] };
+  it("counts flagged live subscriptions only; a cancel reopens the spot", () => {
+    assert.equal(holdsFoundingSeat({ ...base, status: "active", metadata: { founding_member: "true" } }), true);
+    assert.equal(holdsFoundingSeat({ ...base, status: "past_due", metadata: { founding_member: "true" } }), true);
+    assert.equal(holdsFoundingSeat({ ...base, status: "canceled", metadata: { founding_member: "true" } }), false);
+    assert.equal(holdsFoundingSeat({ ...base, status: "active", metadata: {} }), false);
+  });
+  it("counts legacy subscribers and the founding price", () => {
+    assert.equal(holdsFoundingSeat({ ...base, status: "active", metadata: {} }, { legacyBefore: new Date("2026-12-10") }), true);
+    assert.equal(holdsFoundingSeat({ ...base, status: "active", metadata: {}, priceIds: ["price_f"] }, { foundingPriceId: "price_f" }), true);
+  });
+  it("never goes below zero", () => {
+    assert.equal(seatsLeftFrom(0), 25);
+    assert.equal(seatsLeftFrom(26), 0);
+  });
+});
+
+describe("fees config", () => {
+  it("matches the DB schedule and uses per-platform move-in costs", () => {
+    assert.equal(CONFIG_FEE_RULES.length, 5);
+    assert.equal(PLATFORM_FEES.fanatics.sellerFeePct, 0.1);
+    assert.equal(PLATFORM_FEES.fanatics.highValueFeePct, 0.08);
+    assert.equal(tierRuleText("fanatics"), "10% under $1,000 · 8% at $1,000+");
+    assert.equal(PLATFORM_FEES.physical.moveInCost, 0);
+    assert.equal(ESTIMATED_MOVE_IN_COST, 12);
+    assert.match(MOVE_IN_ESTIMATE_LABEL, /not published by platform/);
+    assert.equal(transferCost("physical", "courtyard"), 12);
+    assert.equal(transferCost("psa_vault", "physical"), 5);
+  });
+  it("homepage sell section = calculator math", () => {
+    const rec = findOptimalExitVault(1000, "physical");
+    assert.equal(rec.best.vaultCode, "courtyard");
+    assert.equal(rec.best.netAfterTransfer, 938); // 1000 − 5% − $12 move
+  });
+});
+
+describe("honesty rules", () => {
+  it("only 3 feature cards are marked available", () => {
+    assert.deepEqual(FEATURE_CARDS.filter((f) => f.status === "available").map((f) => f.id), ["portfolio", "net-payout", "insurance"]);
+  });
+  it("watchlist alerts are coming soon on every plan", () => {
+    for (const plan of ["free", "pro", "flipper"] as const) {
+      const w = PLAN_FEATURES[plan].find((f) => /watchlist/i.test(f.text));
+      assert.ok(w?.soon, `${plan} watchlist should be soon`);
+    }
+  });
+});

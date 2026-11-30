@@ -2,23 +2,31 @@ import type { Metadata } from "next";
 import { getSessionContext } from "@/lib/data";
 import { buildDashboardData } from "@/lib/services/portfolio";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { Landing } from "@/components/landing/Landing";
+import { Home } from "@/components/home/Home";
+import { listPublicDeals } from "@/lib/deals/store";
+import { isGradeCheckLive } from "@/lib/env";
 import { getPublicPricing } from "@/lib/pricing";
 import { errorMessage } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+const TITLE = "SlabVault: Every slab. Every vault. One number.";
+const DESCRIPTION =
+  "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you'd net the most if you sold today.";
+
 export const metadata: Metadata = {
-  title: "SlabVault — Graded Card Portfolio Tracker for Every Vault",
-  description:
-    "Track graded sports cards and Pokémon / TCG slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Manual and spreadsheet entry, portfolio value, P&L and net payout after fees.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/" },
+  openGraph: { type: "website", url: "/", siteName: "SlabVault", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default async function HomePage() {
   const ctx = await getSessionContext();
   if (!ctx.authenticated || process.env.SLABVAULT_FORCE_LANDING === "1") {
-    return <Landing pricing={await getPublicPricing()} />;
+    const [pricing, deals] = await Promise.all([getPublicPricing(), listPublicDeals(6)]);
+    return <Home pricing={pricing} deals={deals} gradeCheckLive={isGradeCheckLive()} />;
   }
 
   try {

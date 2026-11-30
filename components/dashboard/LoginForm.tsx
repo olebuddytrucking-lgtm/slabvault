@@ -67,7 +67,7 @@ export function LoginForm({ initialError, plan = null }: { initialError: string 
         </div>
         {plan && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-200">
-            Sign in or create a free account, then you&apos;ll go straight to secure checkout for {plan === "pro" ? "Collector Pro" : "Flipper / Dealer"}.
+            Sign in or create a free account, then you&apos;ll go straight to secure checkout for {plan === "pro" ? "Collector Pro" : "Flipper"}.
           </p>
         )}
         <form onSubmit={submit} className="space-y-3">

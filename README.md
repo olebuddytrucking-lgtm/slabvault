@@ -108,7 +108,7 @@ All three Supabase vars must be set. Otherwise the app stays in demo mode. Once 
 6. Courtyard, PSA Vault and Fanatics have no public quote APIs. Their quotes are simulated in demo mode. In production, insert `courtyard_buyback` / `psa_offer` / `fanatics_comp` rows into `market_quotes` from whatever feed you have.
 
 ### 5. Stripe billing
-1. In **https://dashboard.stripe.com/products**, create **Collector Pro** ($14.99/month recurring) and **Flipper / Dealer** ($49/month recurring). Copy each `price_…` ID into `STRIPE_PRICE_PRO` / `STRIPE_PRICE_FLIPPER`.
+1. In **https://dashboard.stripe.com/products**, create **Collector Pro** ($14.99/month recurring) and **Flipper** ($49/month recurring). Copy each `price_…` ID into `STRIPE_PRICE_PRO` / `STRIPE_PRICE_FLIPPER`.
 2. **Developers → API keys** → secret key → `STRIPE_SECRET_KEY`.
 3. **Developers → Webhooks → Add endpoint** `https://YOUR-APP.vercel.app/api/webhooks/stripe`, with the events `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy the signing secret → `STRIPE_WEBHOOK_SECRET`.
 4. **Settings → Billing → Customer portal** → activate it. This powers "Manage billing" and downgrades.

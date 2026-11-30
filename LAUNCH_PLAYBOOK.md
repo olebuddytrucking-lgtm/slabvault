@@ -4,7 +4,7 @@ Goal for the first 30 days: **25 Founding Members** on a paid plan, plus a few d
 
 Before posting anything:
 - [ ] Production deploy is live, and sign-up, demo load and checkout all work on your phone.
-- [ ] Stripe is in **live mode** (not test) and a $14.99 Collector Pro and a $49 Flipper / Dealer price exist.
+- [ ] Stripe is in **live mode** (not test) and a $14.99 Collector Pro and a $49 Flipper price exist.
 - [ ] Every fee in `vault_fee_rules` has been checked against each platform's **current** seller terms. Collectors will check your math. One wrong fee costs you credibility.
 - [ ] You've recorded a 30–45 second screen capture: paste a cert → see the net payout by vault → open the Arbitrage tab.
 - [ ] You've read each community's self-promotion rules. Many subs only allow promo in a weekly thread or with mod approval. Message the mods first, because a removed post is worse than a late one.
