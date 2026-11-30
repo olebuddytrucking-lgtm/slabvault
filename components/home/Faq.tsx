@@ -14,14 +14,22 @@ export const FAQ_ITEMS = [
   { q: "Who is it for?", a: "Adult collectors (18+) of graded sports cards and Pokémon / TCG slabs. It's a tracking tool, not financial advice." },
 ];
 
-export function Faq() {
+export function Faq({ twa = false }: { twa?: boolean } = {}) {
+  const items = FAQ_ITEMS.flatMap((f) => {
+    if (!twa) return [f];
+    if (f.q === "What does Founding Member mean?") return [];
+    if (f.q === "Can I cancel?") {
+      return [{ q: f.q, a: `Email ${SUPPORT_EMAIL} to cancel or ask about a subscription. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law.` }];
+    }
+    return [f];
+  });
   return (
     <section id="faq" className={`${section} scroll-mt-20`}>
       <div className={`${container} max-w-[880px]`}>
         <p className={eyebrow}>FAQ</p>
         <h2 className={h2}>Questions</h2>
         <div className="mt-8 space-y-3">
-          {FAQ_ITEMS.map((f) => (
+          {items.map((f) => (
             <details key={f.q} className="rounded-2xl border border-[#2A313C] bg-[#11161D]">
               <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-5 py-3 text-left text-[16px] font-semibold text-[#E6EDF3]">
                 {f.q}

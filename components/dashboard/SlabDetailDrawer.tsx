@@ -9,6 +9,7 @@ import { Sheet } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
 import { CategoryBadge, GradeBadge, PnlBadge, VaultBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { useTwa } from "@/components/twa-provider";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { cn, formatPct, formatUsd } from "@/lib/utils";
 import { VAULT_CODES, type EnrichedSlab, type MarketQuote, type TierLimits, type VaultCode } from "@/types/database";
@@ -35,6 +36,7 @@ export function SlabDetailDrawer({
   onClose: () => void;
   onUpgrade: () => void;
 }) {
+  const twa = useTwa();
   const [side, setSide] = useState<"front" | "back">("front");
   const [vault, setVault] = useState<VaultCode>("physical");
   const [cost, setCost] = useState("");
@@ -147,7 +149,7 @@ export function SlabDetailDrawer({
                       </td>
                       {locked ? (
                         <td colSpan={4} className="p-2 text-right text-slate-500">
-                          <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>
+                          {twa ? <span className="inline-flex items-center gap-1"><Lock className="size-3" /> Pro</span> : <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>}
                         </td>
                       ) : (
                         <>

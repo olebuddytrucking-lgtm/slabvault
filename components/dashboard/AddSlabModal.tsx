@@ -10,6 +10,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { CategoryBadge, GradeBadge, SlabThumb } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { useTwa } from "@/components/twa-provider";
 import { CertEntryPanel } from "@/components/dashboard/CertEntryPanel";
 import { BULK_IMPORT_MAX, VAULT_LABELS } from "@/lib/constants";
 import { GRADERS, VAULT_CODES, type CertLookupResult, type TierLimits, type VaultCode } from "@/types/database";
@@ -42,6 +43,7 @@ export function AddSlabModal({
   slabCount: number;
   onUpgrade: () => void;
 }) {
+  const twa = useTwa();
   const [mode, setMode] = useState<Mode>("cert");
   const [cert, setCert] = useState("");
   const [vault, setVault] = useState<VaultCode>(usedVaults[0] ?? "psa_vault");
@@ -215,7 +217,7 @@ export function AddSlabModal({
         {atSlabCap && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
             <span>You&apos;ve reached the {limits.maxSlabs}-slab limit on the Free plan.</span>
-            <Button size="sm" variant="amber" onClick={onUpgrade}>Upgrade</Button>
+            {!twa && <Button size="sm" variant="amber" onClick={onUpgrade}>Upgrade</Button>}
           </div>
         )}
 
@@ -433,7 +435,7 @@ export function AddSlabModal({
             <Lock className="mx-auto size-5 text-amber-400" />
             <p className="mt-2 font-semibold text-slate-100">Bulk cert import is a Flipper feature</p>
             <p className="mt-1 text-sm text-slate-400">Paste up to {BULK_IMPORT_MAX} certs at once with automatic PSA quota management.</p>
-            <Button className="mt-3" size="sm" variant="amber" onClick={onUpgrade}>See plans</Button>
+            {!twa && <Button className="mt-3" size="sm" variant="amber" onClick={onUpgrade}>See plans</Button>}
           </div>
         ) : (
           <div className="space-y-4">

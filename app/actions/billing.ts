@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/data";
 import { buildPaymentLinkUrl, getStripe, paymentLinkForTier, priceIdForTier, tierForPriceId } from "@/lib/stripe";
 import { errorMessage } from "@/lib/utils";
 import type { ActionResult } from "@/types/database";
+import { TWA_PURCHASE_UNAVAILABLE, isTwaFromCookies } from "@/lib/twa";
 
 const CheckoutSchema = z.object({
   priceId: z.string().min(2).max(100),
@@ -42,6 +43,7 @@ export async function createCheckoutSession(
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid checkout request" };
 
   try {
+    if (await isTwaFromCookies()) return { ok: false, error: TWA_PURCHASE_UNAVAILABLE };
     const session = await requireSession();
     if (session.userId !== parsed.data.userId) return { ok: false, error: "You can only start checkout for your own account." };
 
@@ -97,6 +99,7 @@ export async function createCheckoutSession(
 /** Stripe Customer Portal: change plan, update card, cancel. */
 export async function createBillingPortalSession(): Promise<ActionResult<{ url: string }>> {
   try {
+    if (await isTwaFromCookies()) return { ok: false, error: TWA_PURCHASE_UNAVAILABLE };
     const session = await requireSession();
     const stripe = getStripe();
     if (!stripe) return { ok: false, error: "Billing isn't configured." };

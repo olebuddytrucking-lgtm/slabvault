@@ -54,6 +54,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Sign-in cookies</strong> (set by Supabase): keep you signed in. Required for the app to work.</li>
         <li><strong>Checkout:</strong> Stripe sets its own cookies on its checkout and billing pages to process payments and prevent fraud.</li>
+        <li><strong>Play app:</strong> if you open SlabVault from the Google Play Android app, a cookie remembers that so we can hide purchasing in the app. It is not used for advertising.</li>
         <li>We don&apos;t use advertising or cross-site tracking cookies, and we don&apos;t run third-party analytics on SlabVault pages.</li>
       </ul>
 

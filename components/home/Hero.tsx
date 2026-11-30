@@ -27,15 +27,17 @@ function MiniChart() {
   );
 }
 
-export function Hero() {
+export function Hero({ twa = false }: { twa?: boolean } = {}) {
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_10%,rgba(242,181,68,0.10),transparent_55%)]" />
       <div className={`${container} relative grid grid-cols-1 items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr]`}>
         <div>
+          {!twa && (
           <p className="inline-flex items-center gap-2 rounded-full border border-[#F2B544]/40 bg-[#F2B544]/10 px-3.5 py-1.5 text-[13px] font-medium text-[#FFD27A]">
             <Sparkles className="size-4" aria-hidden /> Founding Member pricing is open
           </p>
+          )}
           <h1 className="font-display mt-5 text-[40px] font-bold leading-[1.05] tracking-tight sm:text-[52px] lg:text-[60px]">
             Every slab.
             <br />

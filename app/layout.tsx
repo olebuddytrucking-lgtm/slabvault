@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { TwaProvider } from "@/components/twa-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
+import { isTwaServer } from "@/lib/twa";
 
 export const metadata: Metadata = {
   // Canonical, Open Graph and Twitter URLs resolve against NEXT_PUBLIC_SITE_URL (https://getslabvault.com).
@@ -35,11 +37,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0A0D12", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const twa = await isTwaServer();
   return (
     <html lang="en" className="dark">
       <body className="bg-terminal min-h-screen font-sans antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <TwaProvider serverTwa={twa}>
+          <ToastProvider>{children}</ToastProvider>
+        </TwaProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

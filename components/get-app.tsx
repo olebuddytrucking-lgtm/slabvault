@@ -8,10 +8,12 @@ import { Nav } from "@/components/home/Nav";
 import { btnGold, card, container, eyebrow } from "@/components/home/ui";
 import { APP_RELEASE, formatSha256 } from "@/config/app-release";
 import { detectKind, type DeviceKind } from "@/lib/device";
+import { useTwa } from "@/components/twa-provider";
 
 const APK_HREF = APP_RELEASE.href;
 
 export function GetApp({ initialKind }: { initialKind: DeviceKind }) {
+  const twa = useTwa();
   const [kind, setKind] = useState<DeviceKind>(initialKind);
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function GetApp({ initialKind }: { initialKind: DeviceKind }) {
 
   return (
     <div className={`vh ${homeFontClass} min-h-screen bg-[#0A0D12] text-[#E6EDF3]`}>
-      <Nav showDeals={false} />
+      <Nav showDeals={false} twa={twa} />
       <main className={`${container} max-w-3xl pb-16 pt-10`}>
         <p className={eyebrow}>The app</p>
         <h1 className="font-display mt-3 text-4xl font-semibold tracking-tight text-[#E6EDF3] sm:text-5xl">
@@ -30,8 +32,14 @@ export function GetApp({ initialKind }: { initialKind: DeviceKind }) {
           Your portfolio and net payout, in one number, on your home screen. Android phones can install the app from
           this page. On iPhone, add it to the Home Screen in Safari.
         </p>
+
+        <div className={`${card} mt-8 p-4 text-[15px] leading-6 text-[#E6EDF3]`}>
+          If you already installed SlabVault from this page, uninstall that copy before you install from Google Play. The Play version is signed with a different key, so it will not replace the current app.
+        </div>
         <PhoneShots />
-        {kind === "android" ? (
+        {twa ? (
+          <p className="mt-10 text-[16px] leading-7 text-[#AEB8C4]">You&apos;re already in the Android app.</p>
+        ) : kind === "android" ? (
           <AndroidPanel />
         ) : kind === "ios" ? (
           <>
@@ -41,10 +49,10 @@ export function GetApp({ initialKind }: { initialKind: DeviceKind }) {
         ) : (
           <DesktopPanel />
         )}
-        {kind === "android" && <ComingToPlay />}
+        {(twa || kind === "android") && <ComingToPlay />}
         <Changelog />
       </main>
-      <Footer />
+      <Footer twa={twa} />
     </div>
   );
 }

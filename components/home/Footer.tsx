@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import { VaultDial } from "@/components/home/Logo";
 import { container } from "@/components/home/ui";
+import { useTwa } from "@/components/twa-provider";
 
-export function Footer() {
+export function Footer({ twa = false }: { twa?: boolean } = {}) {
+  const hidePurchase = twa || useTwa();
   return (
     <footer className="border-t border-[#2A313C] bg-[#0A0D12]">
       <div className={`${container} grid grid-cols-1 gap-8 py-12 md:grid-cols-[1.4fr_1fr]`}>
@@ -20,7 +24,17 @@ export function Footer() {
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap content-start gap-x-6 gap-y-1 text-sm md:justify-end">
-          {([["/get", "Get the app"], ["/privacy", "Privacy"], ["/terms", "Terms"], ["/support", "Support"], ["/calculator", "Fee calculator"]] as const).map(([href, label]) => (
+          {(
+            (
+              [
+                ...((!hidePurchase ? [["/get", "Get the app"] as const] : [])),
+                ["/privacy", "Privacy"],
+                ["/terms", "Terms"],
+                ["/support", "Support"],
+                ["/calculator", "Fee calculator"],
+              ] as const
+            )
+          ).map(([href, label]) => (
             <Link key={href} href={href} className="inline-flex min-h-12 items-center text-[#AEB8C4] hover:text-[#E6EDF3]">{label}</Link>
           ))}
         </nav>

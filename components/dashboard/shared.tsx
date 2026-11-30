@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { VAULT_LABELS } from "@/lib/constants";
 import { cn, formatGrade, formatPct, formatSignedUsd } from "@/lib/utils";
 import type { ArbitrageConfidence, CardSpec, VaultCode } from "@/types/database";
+import { useTwa } from "@/components/twa-provider";
 
 export function GradeBadge({ spec }: { spec: Pick<CardSpec, "grader" | "grade"> }) {
   return <Badge variant="grade">{spec.grader} {formatGrade(spec.grade)}</Badge>;
@@ -46,6 +47,7 @@ export function SlabThumb({ src, alt, className }: { src: string | null; alt: st
 }
 
 export function LockedPanel({ title, body, onUpgrade }: { title: string; body: string; onUpgrade: () => void }) {
+  const twa = useTwa();
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-8 text-center">
       <Lock className="size-6 text-amber-400" />
@@ -53,9 +55,11 @@ export function LockedPanel({ title, body, onUpgrade }: { title: string; body: s
         <p className="font-semibold text-slate-100">{title}</p>
         <p className="mt-1 max-w-md text-sm text-slate-400">{body}</p>
       </div>
+      {!twa && (
       <Button variant="amber" size="sm" onClick={onUpgrade}>
         See plans
       </Button>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { ExtensionTokenModal } from "@/components/dashboard/ExtensionTokenModal"
 import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
 import { useAction } from "@/components/dashboard/use-action";
 import { SUPPORT_EMAIL, TIER_PRICING } from "@/lib/constants";
+import { useTwa } from "@/components/twa-provider";
 import type { DashboardData, VaultCode } from "@/types/database";
 
 type Tab = "inventory" | "arbitrage" | "watchlist";
@@ -33,7 +34,8 @@ function IntegrationChip({ label, live }: { label: string; live: boolean }) {
   );
 }
 
-export function DashboardShell({ data }: { data: DashboardData }) {
+export function DashboardShell({ data, twa = false }: { data: DashboardData; twa?: boolean }) {
+  const twaSession = useTwa() || twa;
   const [tab, setTab] = useState<Tab>("inventory");
   const [addOpen, setAddOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -64,9 +66,17 @@ export function DashboardShell({ data }: { data: DashboardData }) {
       success: (d) => `Loaded ${d.slabs} demo slabs across 5 vaults`,
     });
 
+  const requestUpgrade = () => {
+    if (twaSession) {
+      toast("info", "This feature isn't on your current plan.");
+      return;
+    }
+    setUpgradeOpen(true);
+  };
+
   const doExport = () => {
     if (!data.limits.csvExport) {
-      setUpgradeOpen(true);
+      requestUpgrade();
       return;
     }
     exporter.run(() => exportPortfolioCsv(), {
@@ -104,9 +114,13 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-slate-50">SlabVault</h1>
                 <span className="text-xs text-slate-500">VaultPulse</span>
-                <button onClick={() => setUpgradeOpen(true)}>
+                {twaSession ? (
+                  <Badge variant={data.profile.tier === "free" ? "muted" : "vault"}>{TIER_PRICING[data.profile.tier].short}</Badge>
+                ) : (
+                <button onClick={requestUpgrade}>
                   <Badge variant={data.profile.tier === "free" ? "muted" : "vault"}>{TIER_PRICING[data.profile.tier].short}</Badge>
                 </button>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap gap-1">
                 {data.mode === "memory" && <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"><Database className="size-2.5" />Demo store</span>}
@@ -134,13 +148,13 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               <span className="hidden md:inline">CSV</span>
             </Button>
             {data.slabs.length > 0 && (
-              <InsuranceReportButton allowed={data.limits.insuranceReport} email={data.profile.email} onUpgrade={() => setUpgradeOpen(true)} />
+              <InsuranceReportButton allowed={data.limits.insuranceReport} email={data.profile.email} onUpgrade={requestUpgrade} />
             )}
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus />Add slab
             </Button>
-            {data.profile.tier !== "flipper" && (
-              <Button size="sm" variant="amber" onClick={() => setUpgradeOpen(true)}>Upgrade</Button>
+            {data.profile.tier !== "flipper" && !twaSession && (
+              <Button size="sm" variant="amber" onClick={requestUpgrade}>Upgrade</Button>
             )}
             <Link href="/settings" aria-label="Settings">
               <Button size="icon" variant="ghost" title="Settings"><Settings /></Button>
@@ -154,8 +168,8 @@ export function DashboardShell({ data }: { data: DashboardData }) {
 
       {overLimit && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
-          <span>You&apos;re over the {TIER_PRICING[data.profile.tier].label} plan limits ({data.limits.maxSlabs} slabs / {data.limits.maxVaults} vaults). Existing slabs stay visible; adding new ones needs an upgrade.</span>
-          <Button size="sm" variant="amber" onClick={() => setUpgradeOpen(true)}>See plans</Button>
+          <span>You&apos;re over the {TIER_PRICING[data.profile.tier].label} plan limits ({data.limits.maxSlabs} slabs / {data.limits.maxVaults} vaults). Existing slabs stay visible{twaSession ? "." : "; adding new ones needs an upgrade."}</span>
+          {!twaSession && <Button size="sm" variant="amber" onClick={requestUpgrade}>See plans</Button>}
         </div>
       )}
 
@@ -196,7 +210,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
               ]}
             />
             {tab === "inventory" && <SlabInventoryTable slabs={data.slabs} limits={data.limits} onSelect={setSelectedId} />}
-            {tab === "arbitrage" && <ArbitrageFeed opportunities={data.arbitrage} limits={data.limits} onUpgrade={() => setUpgradeOpen(true)} />}
+            {tab === "arbitrage" && <ArbitrageFeed opportunities={data.arbitrage} limits={data.limits} onUpgrade={requestUpgrade} />}
             {tab === "watchlist" && <WatchlistPanel items={data.watchlist} specs={data.specsForWatch} limits={data.limits} />}
           </section>
         </div>
@@ -212,10 +226,10 @@ export function DashboardShell({ data }: { data: DashboardData }) {
         </nav>
       </footer>
 
-      <AddSlabModal open={addOpen} onClose={() => setAddOpen(false)} limits={data.limits} usedVaults={usedVaults} slabCount={data.slabs.length} onUpgrade={() => { setAddOpen(false); setUpgradeOpen(true); }} />
+      <AddSlabModal open={addOpen} onClose={() => setAddOpen(false)} limits={data.limits} usedVaults={usedVaults} slabCount={data.slabs.length} onUpgrade={() => { setAddOpen(false); requestUpgrade(); }} />
       <ExtensionTokenModal open={extOpen} onClose={() => setExtOpen(false)} />
-      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} profile={data.profile} billing={data.billing} demoMode={data.mode === "memory"} />
-      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} onClose={() => setSelectedId(null)} onUpgrade={() => setUpgradeOpen(true)} />
+      {!twaSession && <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} profile={data.profile} billing={data.billing} demoMode={data.mode === "memory"} />}
+      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} onClose={() => setSelectedId(null)} onUpgrade={requestUpgrade} />
     </div>
   );
 }

@@ -2,14 +2,17 @@ import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getSessionContext } from "@/lib/data";
 import { LoginForm } from "@/components/dashboard/LoginForm";
+import { isTwaServer } from "@/lib/twa";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; plan?: string; deleted?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; plan?: string; deleted?: string; store?: string }> }) {
   if (!isSupabaseConfigured()) redirect("/");
   const ctx = await getSessionContext();
-  const { error, plan, deleted } = await searchParams;
-  const pickedPlan = plan === "pro" || plan === "flipper" ? plan : null;
+  const params = await searchParams;
+  const { error, plan, deleted } = params;
+  const twa = await isTwaServer({ store: params.store });
+  const pickedPlan = !twa && (plan === "pro" || plan === "flipper") ? plan : null;
   if (ctx.authenticated) redirect(pickedPlan ? `/checkout?plan=${pickedPlan}` : "/");
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">

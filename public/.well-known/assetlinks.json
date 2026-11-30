@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.slabvault.app",
+      "sha256_cert_fingerprints": [
+        "D5:13:44:8F:F9:1A:C1:93:9E:1A:36:F7:14:07:00:6F:40:8D:65:33:34:26:61:E1:2B:43:4D:CE:5C:73:65:DC"
+      ]
+    }
+  }
+]

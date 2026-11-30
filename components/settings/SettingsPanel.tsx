@@ -3,10 +3,12 @@ import { useState } from "react";
 import { CreditCard, Loader2, Trash2 } from "lucide-react";
 import { createBillingPortalSession } from "@/app/actions/billing";
 import { Button } from "@/components/ui/button";
+import { useTwa } from "@/components/twa-provider";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Label } from "@/components/ui/input";
 
 export function SettingsPanel({ hasBilling, demo, paid }: { hasBilling: boolean; demo: boolean; paid: boolean }) {
+  const twa = useTwa();
   const [busy, setBusy] = useState<"portal" | "delete" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -46,7 +48,7 @@ export function SettingsPanel({ hasBilling, demo, paid }: { hasBilling: boolean;
 
   return (
     <div className="mt-8 space-y-5">
-      {hasBilling && (
+      {hasBilling && !twa && (
         <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
           <h2 className="text-lg font-semibold text-white">Subscription</h2>
           <p className="text-sm text-slate-400">Change plan, update your card, or cancel in the secure Stripe billing portal. If you cancel, you keep access until the end of the period you paid for.</p>
