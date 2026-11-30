@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { ToastProvider } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 
@@ -17,6 +18,19 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: "SlabVault: Every slab. Every vault. One number.", description: "One portfolio for graded slabs across every vault, with net payout after fees." },
   authors: [{ name: "Trever Guilbeau" }],
   creator: "Trever Guilbeau",
+  applicationName: "SlabVault",
+  appleWebApp: {
+    capable: true,
+    title: "SlabVault",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#0A0D12", width: "device-width", initialScale: 1 };
@@ -26,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="dark">
       <body className="bg-terminal min-h-screen font-sans antialiased">
         <ToastProvider>{children}</ToastProvider>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

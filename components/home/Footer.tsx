@@ -20,7 +20,7 @@ export function Footer() {
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap content-start gap-x-6 gap-y-1 text-sm md:justify-end">
-          {([["/privacy", "Privacy"], ["/terms", "Terms"], ["/support", "Support"], ["/calculator", "Fee calculator"]] as const).map(([href, label]) => (
+          {([["/get", "Get the app"], ["/privacy", "Privacy"], ["/terms", "Terms"], ["/support", "Support"], ["/calculator", "Fee calculator"]] as const).map(([href, label]) => (
             <Link key={href} href={href} className="inline-flex min-h-12 items-center text-[#AEB8C4] hover:text-[#E6EDF3]">{label}</Link>
           ))}
         </nav>
