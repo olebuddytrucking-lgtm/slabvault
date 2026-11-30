@@ -1,3 +1,4 @@
+import { authBaseUrl } from "@/lib/site";
 import "server-only";
 import { Resend } from "resend";
 import { env, isSupabaseConfigured } from "@/lib/env";
@@ -52,7 +53,7 @@ export async function requestPasswordReset(rawEmail: string, headers: Headers): 
 }
 
 function appUrl() {
-  return appUrlFrom(env().NEXT_PUBLIC_APP_URL);
+  return appUrlFrom(authBaseUrl());
 }
 
 function resendConfigured() {

@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import { env } from "@/lib/env";
+import { siteUrl } from "@/lib/site";
 import type { Tier } from "@/types/database";
 
 export type PaidTier = Exclude<Tier, "free">;
@@ -14,7 +15,7 @@ let client: Stripe | null = null;
 export function getStripe(): Stripe | null {
   const key = env().STRIPE_SECRET_KEY;
   if (!key) return null;
-  return (client ??= new Stripe(key, { appInfo: { name: "SlabVault", url: env().NEXT_PUBLIC_APP_URL } }));
+  return (client ??= new Stripe(key, { appInfo: { name: "SlabVault", url: siteUrl() } }));
 }
 
 export function priceIdForTier(tier: PaidTier): string | undefined {

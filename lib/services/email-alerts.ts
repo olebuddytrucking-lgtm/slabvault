@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import "server-only";
 import { Resend } from "resend";
 import { QUOTE_SOURCE_LABELS } from "@/lib/constants";
@@ -28,7 +29,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const safeUrl = (u: string | null | undefined) => (u && /^https:\/\//.test(u) ? u : null);
 
 function appUrl() {
-  return (env().NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return siteUrl();
 }
 
 interface AlertLine {

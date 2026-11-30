@@ -9,6 +9,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Inlined at build into server AND client bundles so the contact address renders identically everywhere.
+  env: {
+    SUPPORT_EMAIL: process.env.SUPPORT_EMAIL ?? "",
+    PRIVACY_EMAIL: process.env.PRIVACY_EMAIL ?? "",
+  },
   images: {
     // Slab images come from PSA's CDN, eBay, and placeholder SVGs; we render with <img> so no loader config is required.
     unoptimized: true,

@@ -21,6 +21,7 @@ function allowedOrigin(origin: string | null): string | null {
   const extra = (process.env.EXTENSION_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (extra.includes(origin)) return origin;
   if (process.env.NEXT_PUBLIC_APP_URL && origin === new URL(process.env.NEXT_PUBLIC_APP_URL).origin) return origin;
+  if (process.env.NEXT_PUBLIC_SITE_URL && origin === new URL(process.env.NEXT_PUBLIC_SITE_URL).origin) return origin;
   return null;
 }
 

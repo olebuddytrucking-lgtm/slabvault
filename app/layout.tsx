@@ -1,16 +1,25 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/toast";
+import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: "SlabVault — Graded Card Portfolio Tracker for Every Vault",
-  description: "Track graded sports cards and Pokémon / TCG slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Portfolio value, P&L and net payout after fees.",
+  // Canonical, Open Graph and Twitter URLs resolve against NEXT_PUBLIC_SITE_URL (https://getslabvault.com).
+  metadataBase: new URL(siteUrl()),
+  title: "SlabVault: Every slab. Every vault. One number.",
+  description: "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your safe. Portfolio value, profit and net payout after fees.",
+  openGraph: {
+    type: "website",
+    siteName: "SlabVault",
+    title: "SlabVault: Every slab. Every vault. One number.",
+    description: "One portfolio for graded slabs across every vault, with net payout after fees.",
+  },
+  twitter: { card: "summary_large_image", title: "SlabVault: Every slab. Every vault. One number.", description: "One portfolio for graded slabs across every vault, with net payout after fees." },
   authors: [{ name: "Trever Guilbeau" }],
   creator: "Trever Guilbeau",
 };
 
-export const viewport: Viewport = { themeColor: "#020617", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0A0D12", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

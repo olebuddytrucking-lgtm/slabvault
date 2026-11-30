@@ -29,6 +29,25 @@ const intWithDefault = (def: number) =>
 
 const EnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: optional,
+  /** Canonical site address, e.g. https://getslabvault.com (see lib/site.ts). */
+  NEXT_PUBLIC_SITE_URL: optional,
+  SUPPORT_EMAIL: optional,
+  PRIVACY_EMAIL: optional,
+  /** Comma-separated Supabase auth user ids allowed into /admin. */
+  ADMIN_USER_IDS: optional,
+  /** "true" switches the homepage Grade Check panel from "Get notified" to a live link. */
+  GRADE_CHECK_LIVE: optional,
+  /** Phase B: "true" lets lib/deals/ebaySource.ts auto-create deals (stub today). */
+  DEALS_AUTO_EBAY: optional,
+  DEALS_MIN_DISCOUNT_PCT: intWithDefault(15),
+  /** "true" shows Fanatics Collect deals (only after Impact affiliate approval). */
+  FANATICS_DEALS_ENABLED: optional,
+  /** EPN custom-id prefix; the page section is appended per click (e.g. slabvault-home). */
+  EPN_CUSTOM_ID: optional,
+  /** ISO date: paid subscriptions created before this count as Founding Members even without the metadata flag. */
+  FOUNDING_LEGACY_BEFORE: optional,
+  /** Optional dedicated Founding Member price (Grade Check branch). */
+  FOUNDING_PRICE_ID: optional,
   NEXT_PUBLIC_SUPABASE_URL: optional.pipe(z.string().url().optional()),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optional,
   SUPABASE_SERVICE_ROLE_KEY: optional,
@@ -85,3 +104,18 @@ export const isEbayConfigured = () => Boolean(env().EBAY_CLIENT_ID && env().EBAY
 export const isStripeConfigured = () => Boolean(env().STRIPE_SECRET_KEY);
 export const isBillingConfigured = () =>
   Boolean((env().STRIPE_SECRET_KEY && (env().STRIPE_PRICE_PRO || env().STRIPE_PRICE_FLIPPER)) || env().STRIPE_PAYMENT_LINK_PRO || env().STRIPE_PAYMENT_LINK_FLIPPER);
+
+const isTrue = (v: string | undefined) => (v ?? "").toLowerCase() === "true" || v === "1";
+export const isGradeCheckLive = () => isTrue(env().GRADE_CHECK_LIVE);
+export const isDealsAutoEbay = () => isTrue(env().DEALS_AUTO_EBAY);
+/** eBay deals stay hidden until an EPN campaign id is configured. */
+export const isEbayDealsEnabled = () => Boolean(env().EPN_CAMPAIGN_ID);
+/** Fanatics Collect deals stay off until Impact approval + FANATICS_DEALS_ENABLED=true. */
+export const isFanaticsDealsEnabled = () => isTrue(env().FANATICS_DEALS_ENABLED);
+export const adminUserIds = () =>
+  new Set(
+    (env().ADMIN_USER_IDS ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => /^[0-9a-f-]{36}$/.test(s)),
+  );

@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
-
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+import { siteUrl } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const base = siteUrl();
   return [
-    { url: `${APP_URL}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${APP_URL}/calculator`, changeFrequency: "weekly", priority: 1 },
-    { url: `${APP_URL}/login`, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${APP_URL}/forgot-password`, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/calculator`, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/login`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/support`, changeFrequency: "yearly", priority: 0.3 },
   ];
 }
