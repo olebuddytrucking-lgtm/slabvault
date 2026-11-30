@@ -8,7 +8,7 @@ const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
 export default function PrivacyPage() {
   return (
     <LegalShell title="Privacy Policy" updated="November 29, 2026">
-      <p>SlabVault is a graded-card portfolio app made by Trever Guilbeau. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
+      <p>SlabVault is a graded-card portfolio app. SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
       <ul>

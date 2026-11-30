@@ -240,7 +240,8 @@ export function Landing({ pricing }: { pricing: PublicPricing }) {
       <footer className="border-t border-slate-800/80">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <p className="flex items-center gap-2"><ShieldCheck className="size-4" />SlabVault · by Trever Guilbeau · For adults 18+ · Not financial advice</p>
+            <p className="flex items-center gap-2"><ShieldCheck className="size-4" />SlabVault · For adults 18+ · Not financial advice</p>
+            <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company.</p>
             <p className="text-xs">SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics.</p>
           </div>
           <nav className="flex gap-5" aria-label="Legal">

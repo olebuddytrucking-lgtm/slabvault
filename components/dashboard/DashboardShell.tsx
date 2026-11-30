@@ -184,7 +184,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
       )}
 
       <footer className="mt-12 text-center text-[11px] text-slate-600">
-        <p>SlabVault · created by Trever Guilbeau · Market data is informational, not financial advice. Prices in demo mode are illustrative.</p>
+        <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Market data is informational, not financial advice. Prices in demo mode are illustrative.</p>
         <p className="mt-1">SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics.</p>
         <nav className="mt-2 flex justify-center gap-4 text-slate-500" aria-label="Legal">
           <a href="/privacy" className="hover:text-slate-300">Privacy</a>

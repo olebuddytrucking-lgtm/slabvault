@@ -8,7 +8,7 @@ const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
 export default function TermsPage() {
   return (
     <LegalShell title="Terms of Use" updated="November 29, 2026">
-      <p>By using SlabVault you agree to these terms.</p>
+      <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;). By using SlabVault you agree to these terms with Trever Guilbeau Consulting LLC.</p>
       <h2>What SlabVault is</h2>
       <p>SlabVault is a portfolio and fee-math tool. Values, comps, fee estimates and arbitrage spreads are informational. They are not an offer to buy or sell cards, financial or tax advice, or a guarantee of what you will receive if you sell. Always check current fees and listings yourself before you trade.</p>
       <h2>Grade Check estimates</h2>

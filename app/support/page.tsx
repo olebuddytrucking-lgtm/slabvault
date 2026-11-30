@@ -8,6 +8,7 @@ const CONTACT = "yqpg594g+slabvault@mail.grokbot.com";
 export default function SupportPage() {
   return (
     <LegalShell title="Support">
+      <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company.</p>
       <p>Need help with SlabVault? Email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=SlabVault%20help`}>{CONTACT}</a> and we’ll get back to you within two business days.</p>
       <h2>Common questions</h2>
       <ul>
