@@ -20,7 +20,7 @@ export interface DeletionResult {
 export async function deleteAccountAndData(userId: string): Promise<DeletionResult> {
   const admin = createSupabaseAdminClient();
 
-  const { data: profile, error: profileErr } = await admin.from("profiles").select("stripe_customer_id").eq("id", userId).maybeSingle();
+  const { data: profile, error: profileErr } = await admin.from("profiles").select("stripe_customer_id, email").eq("id", userId).maybeSingle();
   if (profileErr) throw new Error(`Couldn't read the account: ${profileErr.message}`);
 
   let cancelledSubscriptions = 0;
@@ -39,6 +39,17 @@ export async function deleteAccountAndData(userId: string): Promise<DeletionResu
   for (const table of USER_TABLES) {
     const { error } = await admin.from(table).delete().eq("user_id", userId);
     if (error) throw new Error(`Couldn't delete ${table.replace(/_/g, " ")}: ${error.message}`);
+  }
+  // Grade Check waitlist (migration 006): by account id and by the account's email.
+  // deal_clicks.user_id is cleared automatically (on delete set null) when the login is deleted.
+  {
+    const { error } = await admin.from("grade_check_waitlist").delete().eq("user_id", userId);
+    if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(`Couldn't delete waitlist entry: ${error.message}`);
+    const email = (profile?.email as string | null | undefined)?.trim().toLowerCase();
+    if (email) {
+      const { error: e2 } = await admin.from("grade_check_waitlist").delete().eq("email", email);
+      if (e2 && !/does not exist|schema cache/i.test(e2.message)) throw new Error(`Couldn't delete waitlist entry: ${e2.message}`);
+    }
   }
   const { error: pErr } = await admin.from("profiles").delete().eq("id", userId);
   if (pErr) throw new Error(`Couldn't delete the profile: ${pErr.message}`);
