@@ -2,14 +2,14 @@
   "name": "slabvault",
   "version": "1.0.0",
   "private": true,
-  "description": "SlabVault / VaultPulse — cross-vault trading card portfolio & arbitrage tracker",
+  "description": "SlabVault / VaultPulse \u2014 cross-vault trading card portfolio & arbitrage tracker",
   "author": "Trever Guilbeau",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts tests/csv-import.test.ts"
+    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts tests/csv-import.test.ts tests/grade-centering.test.ts tests/grade-combine.test.ts tests/grade-money.test.ts tests/grade-quota.test.ts tests/grade-vision-parse.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
