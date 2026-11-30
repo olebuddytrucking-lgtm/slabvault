@@ -46,7 +46,7 @@ export function ResultView({ check, imageUrl, demo = false, onCheckAnother }: { 
     <div className="space-y-4">
       {demo && (
         <p role="status" className="rounded-xl border border-gc-gold/40 bg-gc-gold/10 p-3 text-sm text-gc-gold">
-          Demo result: corners, edges and surface are sample scores, not a real grading model. Centering and the money math use your photo and numbers.
+          Demo result: corners, edges and surface are sample scores, not from a real grading model. Nothing is saved.
         </p>
       )}
       <div className="flex items-center gap-3">
