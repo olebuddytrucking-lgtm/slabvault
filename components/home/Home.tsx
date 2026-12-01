@@ -17,7 +17,7 @@ export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing:
   return (
     <div className={`vh ${homeFontClass} min-h-screen`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#F2B544] focus:px-4 focus:py-2 focus:text-[#0A0D12]">Skip to content</a>
-      <Nav showDeals={deals.length > 0} twa={twa} />
+      <Nav showDeals={!twa && deals.length > 0} twa={twa} />
       <main id="main">
         <Hero twa={twa} />
         <VaultStrip />
@@ -33,7 +33,7 @@ export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing:
           </div>
         </section>
         <GradeCheckPanel live={gradeCheckLive} />
-        <DealsRadar deals={deals} />
+        {!twa && <DealsRadar deals={deals} />}
         <FeatureGrid />
         {!twa && <Pricing pricing={pricing} />}
         <Faq twa={twa} />

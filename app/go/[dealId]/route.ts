@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { TWA_COOKIE, TWA_QUERY_PARAM, isTwaRequest } from "@/lib/twa";
 import { asSection } from "@/lib/affiliate";
 import { buildEpnLink } from "@/lib/affiliate/ebay";
 import { getLiveDeal, isPlatformEnabled } from "@/lib/deals/store";
@@ -12,7 +13,26 @@ export const dynamic = "force-dynamic";
  * GET /go/[dealId]?s=home → log the click (deal, signed-in user id or null, section;
  * NO IP, NO user agent) → 302 to the affiliate link. Unknown/expired deals go back to /#deals.
  */
+function isPlayRequest(req: NextRequest): boolean {
+  return isTwaRequest({
+    storeParam: req.nextUrl.searchParams.get(TWA_QUERY_PARAM),
+    referer: req.headers.get("referer"),
+    cookie: req.cookies.get(TWA_COOKIE)?.value,
+  });
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ dealId: string }> }) {
+  // Play mode must never hop to an affiliate URL, even if middleware is skipped.
+  if (isPlayRequest(req)) {
+    const dest = req.nextUrl.clone();
+    dest.pathname = "/purchase-unavailable";
+    dest.search = "";
+    const blocked = NextResponse.redirect(dest, 303);
+    blocked.headers.set("Cache-Control", "no-store");
+    blocked.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return blocked;
+  }
+
   const { dealId } = await params;
   const section = asSection(req.nextUrl.searchParams.get("s"));
   const fallback = NextResponse.redirect(new URL("/#deals", req.url), 302);

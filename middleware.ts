@@ -16,8 +16,8 @@ import {
  *    by the matcher below and /api/* is never redirected, so Stripe/eBay/extension calls to the old URL keep working.
  * 2. Refreshes the Supabase auth cookie on each request (no-op in demo mode).
  * 3. Marks Google Play TWA sessions (`?store=play` or android-app referrer) and
- *    blocks checkout routes for those sessions. Website checkout is unchanged
- *    when the TWA cookie is not set.
+ *    blocks checkout and /go/* affiliate redirects for those sessions. Website
+ *    checkout and deal links are unchanged when the TWA cookie is not set.
  */
 
 function applyTwa(request: NextRequest, response: NextResponse): NextResponse {

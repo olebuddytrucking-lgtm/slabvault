@@ -10,6 +10,7 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { CategoryBadge, GradeBadge, PnlBadge, VaultBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
+import { playSafeHref } from "@/lib/affiliate";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { cn, formatPct, formatUsd } from "@/lib/utils";
 import { VAULT_CODES, type EnrichedSlab, type MarketQuote, type TierLimits, type VaultCode } from "@/types/database";
@@ -195,7 +196,9 @@ export function SlabDetailDrawer({
           <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-800">
             <table className="w-full text-xs">
               <tbody className="divide-y divide-slate-800">
-                {quotes.slice(0, 40).map((q) => (
+                {quotes.slice(0, 40).map((q) => {
+                  const listingHref = playSafeHref(q.listing_url, twa);
+                  return (
                   <tr key={q.id}>
                     <td className="p-2 text-slate-400">{new Date(q.recorded_at).toLocaleDateString()}</td>
                     <td className="p-2 text-slate-300">{QUOTE_SOURCE_LABELS[q.source]}</td>
@@ -204,12 +207,13 @@ export function SlabDetailDrawer({
                       {q.shipping_cost > 0 && <span className="text-slate-500"> +{formatUsd(q.shipping_cost)}</span>}
                     </td>
                     <td className="w-6 p-2">
-                      {q.listing_url && (
-                        <a href={q.listing_url} target="_blank" rel="noopener noreferrer sponsored" className="text-sky-400"><ExternalLink className="size-3" /></a>
+                      {listingHref && (
+                        <a href={listingHref} target="_blank" rel={twa ? "noopener noreferrer" : "noopener noreferrer sponsored"} className="text-sky-400"><ExternalLink className="size-3" /></a>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {quotes.length === 0 && (
                   <tr><td className="p-4 text-center text-slate-500">No quotes yet — tap refresh.</td></tr>
                 )}

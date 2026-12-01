@@ -14,15 +14,26 @@ export const FAQ_ITEMS = [
   { q: "Who is it for?", a: "Adult collectors (18+) of graded sports cards and Pokémon / TCG slabs. It's a tracking tool, not financial advice." },
 ];
 
-export function Faq({ twa = false }: { twa?: boolean } = {}) {
-  const items = FAQ_ITEMS.flatMap((f) => {
-    if (!twa) return [f];
-    if (f.q === "What does Founding Member mean?") return [];
-    if (f.q === "Can I cancel?") {
-      return [{ q: f.q, a: `Email ${SUPPORT_EMAIL} to cancel or ask about a subscription. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law.` }];
-    }
-    return [f];
+const PLAY_FAQ_SKIP = new Set(["What does Founding Member mean?", "Does SlabVault earn money from links?", "Can I cancel?"]);
+
+const PLAY_FAQ_ANSWERS: Record<string, string> = {
+  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
+  "Can I delete my account?": "Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data.",
+  "How do I reach you?": `Email ${SUPPORT_EMAIL} for help or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.`,
+};
+
+/** Homepage FAQ rows. Play mode drops billing, plan-tier and affiliate-commission copy. */
+export function faqItemsFor(twa: boolean): { q: string; a: string }[] {
+  if (!twa) return FAQ_ITEMS;
+  return FAQ_ITEMS.flatMap((f) => {
+    if (PLAY_FAQ_SKIP.has(f.q)) return [];
+    const a = PLAY_FAQ_ANSWERS[f.q];
+    return [{ q: f.q, a: a ?? f.a }];
   });
+}
+
+export function Faq({ twa = false }: { twa?: boolean } = {}) {
+  const items = faqItemsFor(twa);
   return (
     <section id="faq" className={`${section} scroll-mt-20`}>
       <div className={`${container} max-w-[880px]`}>

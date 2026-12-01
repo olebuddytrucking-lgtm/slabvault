@@ -15,7 +15,7 @@ export function Nav({ showDeals, twa = false }: { showDeals: boolean; twa?: bool
   const links = [
     { href: "/#sell", label: "Where to sell" },
     { href: "/#grade", label: "Grade Check" },
-    ...(showDeals ? [{ href: "/#deals", label: "Deals" }] : []),
+    ...(showDeals && !hidePurchase ? [{ href: "/#deals", label: "Deals" }] : []),
     ...(!hidePurchase ? [{ href: "/#pricing", label: "Pricing" }] : []),
     { href: "/#faq", label: "FAQ" },
     ...(!hidePurchase ? [{ href: "/get", label: "Get the app" }] : []),

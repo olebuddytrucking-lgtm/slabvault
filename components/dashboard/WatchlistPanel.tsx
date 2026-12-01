@@ -9,6 +9,7 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { GradeBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
+import { playSafeHref } from "@/lib/affiliate";
 import { formatUsd } from "@/lib/utils";
 import type { TierLimits, WatchlistItem } from "@/types/database";
 
@@ -104,8 +105,8 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
                   <p className="text-slate-500">Net spread</p>
                   <p className={`tabular font-semibold ${w.currentSpread && w.currentSpread > 0 ? "text-emerald-400" : "text-slate-400"}`}>{w.currentSpread != null ? formatUsd(w.currentSpread) : "—"}</p>
                 </div>
-                {w.lowestAskUrl && (
-                  <a href={w.lowestAskUrl} target="_blank" rel="noopener noreferrer sponsored">
+                {playSafeHref(w.lowestAskUrl, twa) && (
+                  <a href={playSafeHref(w.lowestAskUrl, twa)!} target="_blank" rel={twa ? "noopener noreferrer" : "noopener noreferrer sponsored"}>
                     <Button size="icon" variant="ghost" title="Open listing"><ExternalLink /></Button>
                   </a>
                 )}

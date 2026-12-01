@@ -50,7 +50,7 @@ export function isTwaRequest(input: {
 
 export function isTwaPurchasePath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return path === "/checkout";
+  return path === "/checkout" || path === "/go" || path.startsWith("/go/");
 }
 
 function firstParam(value: string | string[] | undefined): string | null {

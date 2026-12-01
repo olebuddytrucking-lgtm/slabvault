@@ -20,7 +20,8 @@ export function Footer({ twa = false }: { twa?: boolean } = {}) {
             Privacy: <a href={`mailto:${PRIVACY_EMAIL}`} className="text-[#E6EDF3] underline-offset-4 hover:underline">{PRIVACY_EMAIL}</a>
           </p>
           <p className="max-w-xl text-xs leading-5">
-            SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics. Some links are paid links: SlabVault may earn a commission at no extra cost to you.
+            SlabVault isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics.
+            {!hidePurchase && " Some links are paid links: SlabVault may earn a commission at no extra cost to you."}
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap content-start gap-x-6 gap-y-1 text-sm md:justify-end">

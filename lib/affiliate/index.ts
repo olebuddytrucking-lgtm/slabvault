@@ -30,3 +30,51 @@ export function buildAffiliateUrl(
   if (platform === "ebay") return buildEpnLink(listingUrl, { ...epn, section });
   return validPastedLink(pastedAffiliateUrl || listingUrl);
 }
+
+
+/** Query params used by eBay Partner Network and similar click-tracking links. */
+const AFFILIATE_PARAMS = /^(mkevt|mkcid|mkrid|campid|toolid|customid|affiliate(?:campaign|reference)?id)$/i;
+
+/** Hosts that exist only to hop through an affiliate or paid click. */
+const AFFILIATE_HOSTS =
+  /(^|\.)(rover\.ebay\.|ebayadvertising\.|(?:[^.]+=?click\.)?impact\.com|impactradius\.|rstyle\.me|sjv\.io|anrdoezrs\.net|dpbolvw\.net|jdoqocy\.com|tkqlhce\.com|gopage2\.fanatics|click\.linksynergy)/i;
+
+/** True for /go/ deal redirects and paid/affiliate-tagged marketplace URLs. */
+export function isAffiliateUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (/^\/go\b|\/go\//i.test(trimmed)) return true;
+  try {
+    const u = new URL(trimmed, "https://getslabvault.com");
+    if (u.pathname === "/go" || u.pathname.startsWith("/go/")) return true;
+    if (AFFILIATE_HOSTS.test(u.hostname)) return true;
+    for (const key of u.searchParams.keys()) if (AFFILIATE_PARAMS.test(key)) return true;
+    return false;
+  } catch {
+    return /campid=|mkevt=|mkcid=|\/go\//i.test(trimmed);
+  }
+}
+
+/**
+ * In Play mode, never return a paid or /go/ href. Plain eBay item URLs with EPN
+ * params have the tracking stripped; hop hosts that cannot be unwrapped are dropped.
+ * The website (play=false) gets the original href unchanged.
+ */
+export function playSafeHref(raw: string | null | undefined, play: boolean): string | null {
+  if (!raw) return null;
+  if (!play) return raw;
+  if (!isAffiliateUrl(raw)) return raw;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase();
+    const ebayItem = /(?:^|\.)ebay\.(com|ca|com\.au|co\.uk|co\.jp)$/i.test(host) && !host.startsWith("rover.");
+    if (ebayItem) {
+      for (const key of [...u.searchParams.keys()]) if (AFFILIATE_PARAMS.test(key)) u.searchParams.delete(key);
+      const cleaned = u.toString();
+      if (!isAffiliateUrl(cleaned)) return cleaned;
+    }
+  } catch {
+    /* drop the href */
+  }
+  return null;
+}

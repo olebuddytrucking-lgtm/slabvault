@@ -38,12 +38,17 @@ describe("TWA detection", () => {
     assert.equal(isTwaRequest({ cookie: "", storeParam: "", referer: "" }), false);
   });
 
-  it("only blocks the checkout route, not the website homepage or settings", () => {
+  it("blocks checkout and /go affiliate redirects, not the website homepage or settings", () => {
     assert.equal(isTwaPurchasePath("/checkout"), true);
     assert.equal(isTwaPurchasePath("/checkout/"), true);
+    assert.equal(isTwaPurchasePath("/go"), true);
+    assert.equal(isTwaPurchasePath("/go/"), true);
+    assert.equal(isTwaPurchasePath("/go/abc-123"), true);
+    assert.equal(isTwaPurchasePath("/golden"), false);
     assert.equal(isTwaPurchasePath("/"), false);
     assert.equal(isTwaPurchasePath("/settings"), false);
     assert.equal(isTwaPurchasePath("/login"), false);
+    assert.equal(isTwaPurchasePath("/#deals"), false);
     assert.equal(TWA_PURCHASE_UNAVAILABLE.includes("website"), false);
     assert.equal(/upgrade|stripe|checkout\.com/i.test(TWA_PURCHASE_UNAVAILABLE), false);
   });

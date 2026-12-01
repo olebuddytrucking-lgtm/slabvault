@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildEpnLink, normalizeEbayItemUrl } from "../lib/affiliate/ebay";
-import { asSection, buildAffiliateUrl, validPastedLink } from "../lib/affiliate";
+import { asSection, buildAffiliateUrl, isAffiliateUrl, playSafeHref, validPastedLink } from "../lib/affiliate";
+import { FAQ_ITEMS, faqItemsFor } from "../components/home/Faq";
 import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
@@ -167,5 +168,54 @@ describe("homepage polish (t339u)", async () => {
     for (const h of HERO_SLABS) assert.ok(EXAMPLE_SLABS.includes(h));
     assert.equal(EXAMPLE_TOTAL_VALUE, 5400);
     assert.equal(EXAMPLE_TOTAL_GAIN, 1415);
+  });
+});
+
+describe("affiliate URL detection", () => {
+  it("flags /go/ redirects and EPN-tagged eBay links, not plain listings", () => {
+    assert.equal(isAffiliateUrl("/go/abc"), true);
+    assert.equal(isAffiliateUrl("https://getslabvault.com/go/abc?s=home"), true);
+    assert.equal(isAffiliateUrl("https://www.ebay.com/itm/123456789012?mkevt=1&mkcid=1&campid=5338000000&toolid=10001"), true);
+    assert.equal(isAffiliateUrl("https://rover.ebay.com/rover/1/711-53200-19255-0/1?ff3=4&toolid=10001&campid=5338000000"), true);
+    assert.equal(isAffiliateUrl("https://www.ebay.com/itm/123456789012"), false);
+    assert.equal(isAffiliateUrl("https://courtyard.io"), false);
+    assert.equal(isAffiliateUrl("https://www.psacard.com/cert/123"), false);
+    assert.equal(isAffiliateUrl(null), false);
+  });
+
+  it("leaves website hrefs alone, and strips or drops affiliate hrefs in Play mode", () => {
+    const tagged = "https://www.ebay.com/itm/123456789012?mkevt=1&mkcid=1&campid=5338000000&toolid=10001";
+    assert.equal(playSafeHref(tagged, false), tagged);
+    const cleaned = playSafeHref(tagged, true);
+    assert.ok(cleaned);
+    assert.equal(isAffiliateUrl(cleaned), false);
+    assert.match(cleaned, /ebay\.com\/itm\/123456789012/);
+    assert.equal(playSafeHref("/go/abc", true), null);
+    assert.equal(playSafeHref("https://getslabvault.com/go/abc", true), null);
+    assert.equal(playSafeHref("https://rover.ebay.com/rover/1/711-53200-19255-0/1?campid=5338000000", true), null);
+    assert.equal(playSafeHref("https://courtyard.io", true), "https://courtyard.io");
+  });
+});
+
+describe("Play-mode FAQ copy", () => {
+  it("keeps billing, plan-tier and affiliate-commission copy on the website", () => {
+    const web = faqItemsFor(false);
+    assert.deepEqual(web, FAQ_ITEMS);
+    assert.ok(web.some((f) => /Manage billing/.test(f.a)));
+    assert.ok(web.some((f) => /Collector Pro and Flipper/.test(f.a)));
+    assert.ok(web.some((f) => f.q === "Does SlabVault earn money from links?"));
+    assert.ok(web.some((f) => f.q === "What does Founding Member mean?"));
+  });
+
+  it("drops Manage billing, plan tiers, founding offers and paid-link copy in Play mode", () => {
+    const play = faqItemsFor(true);
+    const blob = play.map((f) => `${f.q}\n${f.a}`).join("\n");
+    assert.doesNotMatch(blob, /Manage billing/);
+    assert.doesNotMatch(blob, /Collector Pro|Flipper|Founding Member|paid members/);
+    assert.doesNotMatch(blob, /earn money from links|paid links|commission/i);
+    assert.ok(!play.some((f) => f.q === "Can I cancel?" || f.q === "Does SlabVault earn money from links?" || f.q === "What does Founding Member mean?"));
+    assert.ok(play.some((f) => f.q === "Do I need PSA or eBay accounts?"));
+    assert.ok(play.some((f) => f.q === "Can I delete my account?"));
+    assert.match(play.find((f) => f.q === "Can I delete my account?")!.a, /Delete my account/);
   });
 });

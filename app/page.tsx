@@ -27,8 +27,8 @@ export default async function HomePage() {
   const ctx = await getSessionContext();
   const twa = await isTwaServer();
   if (!ctx.authenticated || process.env.SLABVAULT_FORCE_LANDING === "1") {
-    const [pricing, deals] = await Promise.all([getPublicPricing(), listPublicDeals(6)]);
-    return <Home pricing={pricing} deals={deals} gradeCheckLive={isGradeCheckLive()} twa={twa} />;
+    const [pricing, deals] = await Promise.all([getPublicPricing(), twa ? Promise.resolve([]) : listPublicDeals(6)]);
+    return <Home pricing={pricing} deals={twa ? [] : deals} gradeCheckLive={isGradeCheckLive()} twa={twa} />;
   }
 
   try {
