@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Vault } from "lucide-react";
+import { VaultDial } from "@/components/home/Logo";
 import { PublicFeeCalculator } from "@/components/calculator/PublicFeeCalculator";
 import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
 import { DEFAULT_FEE_RULES, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
@@ -120,7 +120,7 @@ export default async function CalculatorPage() {
 
       <nav className="mb-8 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2 font-semibold text-slate-50">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"><Vault className="size-4" /></span>
+          <VaultDial className="size-8" />
           SlabVault
         </Link>
         <Link href="/?ref=calculator-nav" className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800">Track my slabs free</Link>
