@@ -27,7 +27,12 @@ export default function PrivacyPage() {
         <li><strong>Grade Check waitlist:</strong> if you ask to be notified, we store the email address you enter, when you joined, the page you signed up from, and your account id if you were signed in. A &ldquo;notified at&rdquo; time is stored if we have already sent the launch email. We use this only to email you once when Grade Check launches. We keep the entry until the program ends or you ask us to delete it (including when you delete your account).</li>
         <li><strong>Play tester waitlist:</strong> if you join the testers list on the <Link className="text-emerald-400 underline" href="/get">Get the app</Link> page, we store the email address you enter, when you joined, and that you signed up from that page. We use it only to email you an invite when Android closed testing is open. We keep the entry until the testing program ends or you ask us to delete it (including when you delete your account).</li>
         <li><strong>Deal link clicks:</strong> when you click a deal, we record which deal, which part of the site it was on, the time, and your account id if you&apos;re signed in. We do <em>not</em> record your IP address or browser details for clicks.</li>
-        <li><strong>Basic technical logs:</strong> standard server logs (such as IP address, the page requested and error details) used for security and debugging, kept for 30 days and then deleted.</li>
+        <li><strong>Basic technical logs and sign-in session data:</strong> our hosting and sign-in providers record limited technical data, which can include your IP address, for security and debugging. We do not write IP addresses into our own application tables. On our current plans the retention is:
+          <ul>
+            <li><strong>Vercel</strong> (hosting): runtime and request logs can include your IP address (Vercel can match logs to a request by IP address and browser). On our current Hobby plan, runtime logs are kept for 1 hour. We have not enabled Observability Plus (which would keep them for 30 days) and we have not configured any log drains that would keep them longer.</li>
+            <li><strong>Supabase</strong> (database and sign-in): API/edge (API Gateway) logs record the client IP (the <code>cf-connecting-ip</code> header) and are kept for 1 day on our current Free plan. Auth audit logs are kept for 24 hours; they can include an IP address for some events (for example MFA), though most sign-in events do not. In addition, when you sign in, Supabase stores the IP address on your login session and keeps it until that session ends (you sign out, the session expires, or your account is deleted).</li>
+          </ul>
+        </li>
       </ul>
 
       <h2>How we use it</h2>
@@ -42,7 +47,7 @@ export default function PrivacyPage() {
         <li><strong>Card and market data:</strong> card details and public market prices may be looked up from PSA and eBay using the card details only. We never log into your vault or marketplace accounts and never hold your cards.</li>
         <li><strong>eBay member data:</strong> SlabVault searches public eBay listings with an application token and does not store eBay member accounts or personal data. We honor eBay Marketplace Account Deletion notifications.</li>
         <li><strong>Service providers:</strong> hosting (Vercel), database and sign-in (Supabase), payments (Stripe) and email delivery (Resend). They process data only to provide their service to us.</li>
-        <li><strong>Crash reports:</strong> we use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info.</li>
+        <li><strong>Crash reports:</strong> we use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info. The app is configured not to send default personal information (<code>sendDefaultPii</code> is off), and we strip cookies, auth headers, query strings, and user fields other than a user id before a report is sent. Sentry may still infer an IP address from the request that delivers a report unless their project setting &ldquo;Prevent storing of IP addresses&rdquo; is on. Crash reports expire on Sentry&apos;s normal schedule.</li>
       </ul>
 
       <h2>Photos and AI analysis</h2>
@@ -68,7 +73,7 @@ export default function PrivacyPage() {
       <h2>Keeping and deleting your data</h2>
       <p>We keep your data while your account is active. You can delete any slab yourself at any time.</p>
       <p>
-        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history, extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. Server logs are deleted after 30 days and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history, extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
       <p>
         You can also delete your account without the app. Instructions, including what we keep and for how long, are on the{" "}

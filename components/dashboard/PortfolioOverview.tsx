@@ -4,6 +4,8 @@ import { ArrowDownRight, ArrowUpRight, Landmark, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CATEGORY_COLORS, VAULT_COLORS } from "@/lib/constants";
 import { cn, formatPct, formatSignedUsd, formatUsd, round2 } from "@/lib/utils";
+import { useTwa } from "@/components/twa-provider";
+import { hideLockedExitUi } from "@/lib/play-exit-ui";
 import type { AllocationSlice, PortfolioHistoryPoint, PortfolioKpis, VaultCode } from "@/types/database";
 
 function Kpi({ label, value, sub, icon: Icon, tone = "default", onClick }: { label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: "default" | "gain" | "loss" | "vault"; onClick?: () => void }) {
@@ -28,12 +30,15 @@ export function PortfolioOverview({
   history,
   byVault,
   byCategory,
+  exitOptimizer = false,
 }: {
   kpis: PortfolioKpis;
   history: PortfolioHistoryPoint[];
   byVault: AllocationSlice[];
   byCategory: AllocationSlice[];
+  exitOptimizer?: boolean;
 }) {
+  const hideLocked = hideLockedExitUi(useTwa(), exitOptimizer);
   const pnlTone = kpis.unrealizedPnl >= 0 ? "gain" : "loss";
   const first = history[0];
   const last = history[history.length - 1];
@@ -47,9 +52,9 @@ export function PortfolioOverview({
     <section className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Gross Market Value" value={formatUsd(kpis.totalGross, { compact: true })} icon={Wallet} sub={<span>{kpis.slabCount} slabs · <span className={change30 >= 0 ? "text-emerald-400" : "text-rose-400"}>{formatPct(change30)} 30d</span></span>} />
-        <Kpi label="If you sold today" value={formatUsd(kpis.totalNet, { compact: true })} icon={Landmark} tone="vault" sub={<span>−{formatUsd(feeDrag, { whole: true })} vault fees{kpis.optimizerUpliftTotal > 0 && <><br /><span className="text-emerald-400">+{formatUsd(kpis.optimizerUpliftTotal, { whole: true })} if you sell where it nets the most</span></>}</span>} />
+        <Kpi label="If you sold today" value={formatUsd(kpis.totalNet, { compact: true })} icon={Landmark} tone="vault" sub={<span>−{formatUsd(feeDrag, { whole: true })} vault fees{!hideLocked && kpis.optimizerUpliftTotal > 0 && <><br /><span className="text-emerald-400">+{formatUsd(kpis.optimizerUpliftTotal, { whole: true })} if you sell where it nets the most</span></>}</span>} />
         <Kpi label="Unrealized P&L" value={formatSignedUsd(kpis.unrealizedPnl)} icon={kpis.unrealizedPnl >= 0 ? ArrowUpRight : ArrowDownRight} tone={pnlTone} sub={<span>{formatPct(kpis.unrealizedPnlPct)} on {formatUsd(kpis.totalCost, { whole: true })} basis (net of fees)</span>} />
-        <Kpi label="Best place to sell" value={formatUsd(displayedBestExit, { compact: true })} icon={Landmark} tone="gain" sub={kpis.optimizerUpliftTotal > 0 ? (kpis.bestExitLabel ? `Nets the most at ${kpis.bestExitLabel}` : "If you sell where it nets the most") : "Your current vaults already net the most"} />
+        {!hideLocked && <Kpi label="Best place to sell" value={formatUsd(displayedBestExit, { compact: true })} icon={Landmark} tone="gain" sub={kpis.optimizerUpliftTotal > 0 ? (kpis.bestExitLabel ? `Nets the most at ${kpis.bestExitLabel}` : "If you sell where it nets the most") : "Your current vaults already net the most"} />}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">

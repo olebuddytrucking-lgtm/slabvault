@@ -10,6 +10,7 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { CategoryBadge, GradeBadge, PnlBadge, VaultBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
+import { hideLockedExitUi, visibleExitOptions } from "@/lib/play-exit-ui";
 import { playSafeHref } from "@/lib/affiliate";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { cn, formatPct, formatUsd } from "@/lib/utils";
@@ -139,8 +140,9 @@ export function SlabDetailDrawer({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
-                {v.exit.options.map((o, i) => {
+                {visibleExitOptions(v.exit.options, twa, limits.exitOptimizer).map((o, i) => {
                   const locked = !limits.exitOptimizer && !o.isCurrent;
+                  if (hideLockedExitUi(twa, limits.exitOptimizer) && locked) return null;
                   return (
                     <tr key={o.vaultCode} className={cn(o.isCurrent && "bg-amber-500/5", i === 0 && !locked && "bg-emerald-500/5")}>
                       <td className="p-2 text-slate-200">

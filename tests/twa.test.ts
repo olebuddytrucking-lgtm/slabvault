@@ -9,6 +9,9 @@ import {
   isTwaStoreParam,
 } from "../lib/twa";
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   assertCanAddSlabs,
   assertFeature,
@@ -125,3 +128,47 @@ describe("Play-mode plan names", () => {
     assert.match(web, /upgrade/i);
   });
 });
+
+import { hideLockedExitUi, visibleExitOptions } from "../lib/play-exit-ui";
+
+describe("Play-mode locked exit-optimizer UI", () => {
+  const options = [
+    { vault: "physical", isCurrent: true },
+    { vault: "courtyard", isCurrent: false },
+    { vault: "psa_vault", isCurrent: false },
+    { vault: "ebay_vault", isCurrent: false },
+    { vault: "fanatics", isCurrent: false },
+  ];
+
+  it("hides locked other-vault rows only in Play mode for accounts without the optimizer", () => {
+    assert.equal(hideLockedExitUi(true, false), true);
+    assert.equal(hideLockedExitUi(false, false), false);
+    assert.equal(hideLockedExitUi(true, true), false);
+    assert.equal(hideLockedExitUi(false, true), false);
+
+    const playFree = visibleExitOptions(options, true, false);
+    assert.deepEqual(playFree.map((o) => o.vault), ["physical"]);
+    assert.equal(playFree.every((o) => o.isCurrent), true);
+
+    const websiteFree = visibleExitOptions(options, false, false);
+    assert.equal(websiteFree.length, 5);
+    assert.deepEqual(websiteFree, options);
+
+    const playPro = visibleExitOptions(options, true, true);
+    assert.equal(playPro.length, 5);
+  });
+
+  it("is wired into the drawer, inventory Move / Sell column, and Best place to sell KPI", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const drawer = readFileSync(join(root, "components/dashboard/SlabDetailDrawer.tsx"), "utf8");
+    const inventory = readFileSync(join(root, "components/dashboard/SlabInventoryTable.tsx"), "utf8");
+    const overview = readFileSync(join(root, "components/dashboard/PortfolioOverview.tsx"), "utf8");
+    assert.match(drawer, /visibleExitOptions\(v\.exit\.options, twa, limits\.exitOptimizer\)/);
+    assert.match(inventory, /hideLockedExitUi\(twa, limits\.exitOptimizer\)/);
+    assert.match(inventory, /!hideLocked && <th className="p-3">Move \/ Sell<\/th>/);
+    assert.match(overview, /hideLockedExitUi\(useTwa\(\), exitOptimizer\)/);
+    assert.match(overview, /!hideLocked && <Kpi label="Best place to sell"/);
+    assert.match(overview, /!hideLocked && kpis\.optimizerUpliftTotal > 0/);
+  });
+});
+

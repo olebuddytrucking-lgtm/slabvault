@@ -11,6 +11,7 @@ import { CategoryBadge, GradeBadge, PnlBadge, SlabThumb, VaultBadge } from "@/co
 import { useAction } from "@/components/dashboard/use-action";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { useTwa } from "@/components/twa-provider";
+import { hideLockedExitUi } from "@/lib/play-exit-ui";
 import { formatUsd } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type EnrichedSlab, type TierLimits } from "@/types/database";
 
@@ -70,6 +71,8 @@ function OptimizerCell({ s, enabled }: { s: EnrichedSlab; enabled: boolean }) {
 }
 
 export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: EnrichedSlab[]; limits: TierLimits; onSelect: (id: string) => void }) {
+  const twa = useTwa();
+  const hideLocked = hideLockedExitUi(twa, limits.exitOptimizer);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<CatFilter>("all");
   const [vault, setVault] = useState<string>("all");
@@ -141,7 +144,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
           <Select value={arb} onChange={(e) => setArb(e.target.value as ArbFilter)} className="sm:w-40" aria-label="Arbitrage filter">
             <option value="all">Any status</option>
             <option value="spread">Has arb spread</option>
-            <option value="move">Move recommended</option>
+            {!hideLocked && <option value="move">Move recommended</option>}
           </Select>
           <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="sm:w-36" aria-label="Sort">
             <option value="value">Sort: Value</option>
@@ -167,7 +170,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
                   <th className="p-3 text-right">Market</th>
                   <th className="p-3 text-right">Net payout</th>
                   <th className="p-3 text-right">P&amp;L</th>
-                  <th className="p-3">Move / Sell</th>
+                  {!hideLocked && <th className="p-3">Move / Sell</th>}
                   <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -193,7 +196,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
                     <td className="tabular p-3 text-right text-slate-100">{formatUsd(s.valuation.grossValue)}</td>
                     <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}><NetCell s={s} /></td>
                     <td className="p-3 text-right"><PnlBadge value={s.valuation.unrealizedPnl} pct={s.valuation.unrealizedPnlPct} /></td>
-                    <td className="p-3" onClick={(e) => e.stopPropagation()}><OptimizerCell s={s} enabled={limits.exitOptimizer} /></td>
+                    {!hideLocked && <td className="p-3" onClick={(e) => e.stopPropagation()}><OptimizerCell s={s} enabled={limits.exitOptimizer} /></td>}
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" title="Refresh prices" disabled={pending && busyId === s.id} onClick={() => refresh(s)}>

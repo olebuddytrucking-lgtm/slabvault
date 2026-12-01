@@ -194,7 +194,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
             <span>Values here are the ones you enter for each slab (or what you paid, if you haven&apos;t set one) until live eBay comps arrive. Tap any slab and set &ldquo;My value&rdquo; to update it.</span>
           </p>
-          <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} />
+          <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} exitOptimizer={data.limits.exitOptimizer} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
 
           <section className="space-y-3">
