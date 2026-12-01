@@ -46,7 +46,9 @@ export function Hero({ twa = false }: { twa?: boolean } = {}) {
             <span className="text-[#F2B544]">One number.</span>
           </h1>
           <p className="mt-5 max-w-xl text-[17px] leading-7 text-[#AEB8C4]">
-            Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you&apos;d net the most if you sold today.
+            {twa
+              ? "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and what you'd take home after fees."
+              : "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you'd net the most if you sold today."}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/login" className={btnGold}>{twa ? "Sign in" : "Start free, no card needed"}</Link>

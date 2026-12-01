@@ -33,7 +33,7 @@ export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing:
           </div>
         </section>
         <GradeCheckPanel live={gradeCheckLive} />
-        {!twa && <DealsRadar deals={deals} />}
+        {!twa && deals.length > 0 && <DealsRadar deals={deals} />}
         <FeatureGrid twa={twa} />
         {!twa && <Pricing pricing={pricing} />}
         <Faq twa={twa} />

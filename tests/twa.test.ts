@@ -187,3 +187,16 @@ describe("Play-mode marketing pages", () => {
     assert.doesNotMatch(shell, /title=\{twaSession \? "[^"]*best place to sell/i);
   });
 });
+
+describe("Play-mode landing lede", () => {
+  it("uses take-home-after-fees wording in Play and keeps the website net-the-most phrase", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const hero = readFileSync(join(root, "components/home/Hero.tsx"), "utf8");
+    const playLede = hero.match(/\?\s*"([^"]*take home after fees\.)"/)?.[1] ?? "";
+    const webLede = hero.match(/:\s*"([^"]*net the most if you sold today\.)"/)?.[1] ?? "";
+    assert.match(playLede, /See your value, your profit, and what you'd take home after fees\./);
+    assert.doesNotMatch(playLede, /net the most if you sold today/);
+    assert.match(webLede, /See your value, your profit, and where you'd net the most if you sold today\./);
+    assert.doesNotMatch(webLede, /take home after fees/);
+  });
+});

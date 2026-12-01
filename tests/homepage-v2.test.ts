@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildEpnLink, normalizeEbayItemUrl } from "../lib/affiliate/ebay";
 import { asSection, buildAffiliateUrl, isAffiliateUrl, playSafeHref, validPastedLink } from "../lib/affiliate";
 import { FAQ_ITEMS, faqItemsFor } from "../components/home/Faq";
@@ -233,5 +236,30 @@ describe("Play-mode feature blurbs", () => {
       assert.doesNotMatch(line, banned, card.id);
     }
     assert.match(featureCardLine(FEATURE_CARDS.find((f) => f.id === "insurance")!, true), /printable PDF inventory/);
+  });
+});
+
+describe("Deals radar visibility", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const home = readFileSync(join(root, "components/home/Home.tsx"), "utf8");
+  const radar = readFileSync(join(root, "components/home/DealsRadar.tsx"), "utf8");
+  const nav = readFileSync(join(root, "components/home/Nav.tsx"), "utf8");
+
+  it("hides the section, nav link and any deals CTA when there are no active deals", () => {
+    assert.match(radar, /if \(!deals\.length\) return null;/);
+    assert.match(home, /showDeals=\{!twa && deals\.length > 0\}/);
+    assert.match(home, /\{!twa && deals\.length > 0 && <DealsRadar deals=\{deals\} \/>\}/);
+    assert.match(nav, /showDeals && !hidePurchase \? \[\{ href: "\/#deals", label: "Deals" \}\]/);
+    // No leftover always-on #deals CTA in the homepage shell.
+    assert.doesNotMatch(home, /href=\{"\/#deals"\}/);
+    assert.doesNotMatch(home, /\{!twa && <DealsRadar deals=\{deals\} \/>\}/);
+  });
+
+  it("still shows the section and Deals nav link when deals exist", () => {
+    assert.match(radar, /id="deals"/);
+    assert.match(radar, /Deals radar/);
+    assert.match(radar, /href=\{\`\/go\/\$\{deal\.id\}/);
+    assert.match(home, /deals\.length > 0 && <DealsRadar deals=\{deals\} \/>/);
+    assert.match(nav, /href: "\/#deals", label: "Deals"/);
   });
 });
