@@ -44,7 +44,9 @@ export function Nav({ showDeals, twa = false }: { showDeals: boolean; twa?: bool
               </a>
             ))}
             <Link href="/login" className={linkCls}>Sign in</Link>
+            {!hidePurchase && (
             <Link href="/login" className={`${btnGold} mt-1 w-full lg:ml-2 lg:mt-0 lg:min-h-10 lg:w-auto lg:px-4 lg:text-sm`}>Start free</Link>
+            )}
           </div>
         </nav>
         <NavAutoClose toggleId="vh-nav-toggle" />

@@ -21,6 +21,7 @@ import { ExtensionTokenModal } from "@/components/dashboard/ExtensionTokenModal"
 import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
 import { useAction } from "@/components/dashboard/use-action";
 import { SUPPORT_EMAIL, TIER_PRICING } from "@/lib/constants";
+import { overLimitMessage } from "@/lib/tiers";
 import { useTwa } from "@/components/twa-provider";
 import type { DashboardData, VaultCode } from "@/types/database";
 
@@ -113,9 +114,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-slate-50">SlabVault</h1>
                 <span className="text-xs text-slate-500">VaultPulse</span>
-                {twaSession ? (
-                  <Badge variant={data.profile.tier === "free" ? "muted" : "vault"}>{TIER_PRICING[data.profile.tier].short}</Badge>
-                ) : (
+                {!twaSession && (
                 <button onClick={requestUpgrade}>
                   <Badge variant={data.profile.tier === "free" ? "muted" : "vault"}>{TIER_PRICING[data.profile.tier].short}</Badge>
                 </button>
@@ -167,7 +166,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
 
       {overLimit && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
-          <span>You&apos;re over the {TIER_PRICING[data.profile.tier].label} plan limits ({data.limits.maxSlabs} slabs / {data.limits.maxVaults} vaults). Existing slabs stay visible{twaSession ? "." : "; adding new ones needs an upgrade."}</span>
+          <span>{overLimitMessage(data.limits.maxSlabs, data.limits.maxVaults, TIER_PRICING[data.profile.tier].label, twaSession ? "play" : "web")}</span>
           {!twaSession && <Button size="sm" variant="amber" onClick={requestUpgrade}>See plans</Button>}
         </div>
       )}

@@ -13,6 +13,27 @@ export class TierLimitError extends Error {
 /** "play" copy is for the Google Play TWA: no upgrade, plan, price, or website wording. */
 export type LimitAudience = "web" | "play";
 
+/**
+ * Settings subtitle in Play mode: only the Free plan name is allowed.
+ * Paid tiers must not be named (no Collector Pro / Flipper / Founding).
+ */
+export function playSettingsPlanLabel(tier: Tier): string | null {
+  return tier === "free" ? "Free plan" : null;
+}
+
+export function overLimitMessage(
+  maxSlabs: number,
+  maxVaults: number,
+  planLabel: string,
+  audience: LimitAudience = "web",
+): string {
+  if (audience === "play") {
+    return `This account can track ${maxSlabs} slabs and ${maxVaults} vault locations. Existing slabs stay visible.`;
+  }
+  return `You're over the ${planLabel} plan limits (${maxSlabs} slabs / ${maxVaults} vaults). Existing slabs stay visible; adding new ones needs an upgrade.`;
+}
+
+
 export function slabCapMessage(tier: Tier, maxSlabs: number, room: number, audience: LimitAudience = "web"): string {
   if (audience === "play") {
     return `You can keep up to ${maxSlabs} slabs on this account (room for ${room} more).`;

@@ -6,7 +6,7 @@ import { FAQ_ITEMS, faqItemsFor } from "../components/home/Faq";
 import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
-import { FEATURE_CARDS } from "../config/features";
+import { FEATURE_CARDS, featureCardLine } from "../config/features";
 import { PLAN_FEATURES } from "../lib/plan-features";
 import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
 
@@ -217,5 +217,21 @@ describe("Play-mode FAQ copy", () => {
     assert.ok(play.some((f) => f.q === "Do I need PSA or eBay accounts?"));
     assert.ok(play.some((f) => f.q === "Can I delete my account?"));
     assert.match(play.find((f) => f.q === "Can I delete my account?")!.a, /Delete my account/);
+  });
+});
+
+describe("Play-mode feature blurbs", () => {
+  it("keeps Collector Pro and Flipper on the website insurance card", () => {
+    const insurance = FEATURE_CARDS.find((f) => f.id === "insurance")!;
+    assert.match(featureCardLine(insurance, false), /Collector Pro and Flipper/);
+  });
+
+  it("strips plan-tier names from every feature blurb in Play mode", () => {
+    const banned = /Collector Pro|Flipper|Founding|\bPro\b|Free plan|\$\d+\/(mo|yr)/;
+    for (const card of FEATURE_CARDS) {
+      const line = featureCardLine(card, true);
+      assert.doesNotMatch(line, banned, card.id);
+    }
+    assert.match(featureCardLine(FEATURE_CARDS.find((f) => f.id === "insurance")!, true), /printable PDF inventory/);
   });
 });

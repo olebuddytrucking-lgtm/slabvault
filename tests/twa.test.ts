@@ -15,6 +15,8 @@ import {
   featureGateMessage,
   insuranceReportMessage,
   moveVaultCapMessage,
+  overLimitMessage,
+  playSettingsPlanLabel,
   slabCapMessage,
   spreadAlertMessage,
   vaultCapMessage,
@@ -104,5 +106,22 @@ describe("Play-mode limit messages", () => {
       assert.equal((err as Error).name, "TierLimitError");
       assert.doesNotMatch((err as Error).message, FORBIDDEN);
     }
+  });
+});
+
+describe("Play-mode plan names", () => {
+  it("allows only the Free plan name in Settings, and never names paid tiers", () => {
+    assert.equal(playSettingsPlanLabel("free"), "Free plan");
+    assert.equal(playSettingsPlanLabel("pro"), null);
+    assert.equal(playSettingsPlanLabel("flipper"), null);
+  });
+
+  it("describes over-limit accounts without plan names or upgrade copy in Play mode", () => {
+    const play = overLimitMessage(25, 2, "Free", "play");
+    assert.doesNotMatch(play, /Collector Pro|Flipper|Founding|Free plan|Upgrade|See plans/);
+    assert.match(play, /25 slabs/);
+    const web = overLimitMessage(25, 2, "Free", "web");
+    assert.match(web, /Free plan limits/);
+    assert.match(web, /upgrade/i);
   });
 });

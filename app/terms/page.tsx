@@ -35,7 +35,7 @@ export default async function TermsPage() {
         <li>Paid plans are billed in advance through Stripe and renew automatically each billing period until you cancel.</li>
         <li>{twa ? `You can cancel anytime by emailing ${CONTACT}. Cancellation stops the next renewal; you keep access until the end of the period you already paid for.` : "You can cancel anytime in Settings → Manage billing. Cancellation stops the next renewal; you keep access until the end of the period you already paid for."}</li>
         <li><strong>Refunds:</strong> no refunds or credits for partial periods, except where required by law.</li>
-        <li>Founding Member pricing stays the same for as long as you stay subscribed. If your subscription ends, your Founding spot opens up for someone else and the current price applies if you subscribe again.</li>
+        {!twa && <li>Founding Member pricing stays the same for as long as you stay subscribed. If your subscription ends, your Founding spot opens up for someone else and the current price applies if you subscribe again.</li>}
         <li>Features marked &ldquo;Coming soon&rdquo; are not available yet. They are included in your plan when they ship, but we can&apos;t promise a date, and a coming-soon feature is not a reason for a refund unless the law requires one.</li>
         <li>If we change a plan&apos;s price, we&apos;ll tell you by email at least 30 days before it applies to your next renewal, and you can cancel before then.</li>
         <li>If a plan is bought through an app store, that store&apos;s purchase and refund terms apply.</li>

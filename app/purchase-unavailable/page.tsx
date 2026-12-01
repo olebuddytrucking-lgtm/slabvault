@@ -16,7 +16,7 @@ export default function PurchaseUnavailablePage() {
       <main className="mx-auto max-w-lg px-5 py-16">
         <h1 className="font-display text-3xl font-bold tracking-tight">Purchases aren&apos;t available here</h1>
         <p className="mt-4 text-[16px] leading-7 text-[#AEB8C4]">{TWA_PURCHASE_UNAVAILABLE}</p>
-        <p className="mt-3 text-[16px] leading-7 text-[#AEB8C4]">You can still sign in and use whatever plan your account already has.</p>
+        <p className="mt-3 text-[16px] leading-7 text-[#AEB8C4]">You can still sign in and use the tools already on your account.</p>
         <Link href="/" className="mt-8 inline-flex min-h-12 items-center rounded-xl bg-[#F2B544] px-5 text-sm font-semibold text-[#0A0D12]">
           Back to SlabVault
         </Link>

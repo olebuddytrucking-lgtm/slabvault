@@ -216,7 +216,7 @@ export function AddSlabModal({
 
         {atSlabCap && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <span>You&apos;ve reached the {limits.maxSlabs}-slab limit on the Free plan.</span>
+            <span>{twa ? `You've reached the ${limits.maxSlabs}-slab limit on this account.` : `You've reached the ${limits.maxSlabs}-slab limit on the Free plan.`}</span>
             {!twa && <Button size="sm" variant="amber" onClick={onUpgrade}>Upgrade</Button>}
           </div>
         )}
@@ -433,7 +433,7 @@ export function AddSlabModal({
         ) : !limits.bulkImport ? (
           <div className="rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-6 text-center">
             <Lock className="mx-auto size-5 text-amber-400" />
-            <p className="mt-2 font-semibold text-slate-100">Bulk cert import is a Flipper feature</p>
+            <p className="mt-2 font-semibold text-slate-100">{twa ? "Bulk cert import isn't available on this account." : "Bulk cert import is a Flipper feature"}</p>
             <p className="mt-1 text-sm text-slate-400">Paste up to {BULK_IMPORT_MAX} certs at once with automatic PSA quota management.</p>
             {!twa && <Button className="mt-3" size="sm" variant="amber" onClick={onUpgrade}>See plans</Button>}
           </div>

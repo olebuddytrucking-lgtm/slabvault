@@ -27,3 +27,10 @@ export const FEATURE_CARDS: FeatureCard[] = [
 ];
 
 export const FEATURE_STATUS_LABEL: Record<FeatureStatus, string> = { available: "Available now", soon: "Coming soon" };
+
+/** Play mode drops plan-tier names from feature blurbs. Website copy is unchanged. */
+export function featureCardLine(card: FeatureCard, play: boolean): string {
+  if (!play) return card.line;
+  if (card.id === "insurance") return "A printable PDF inventory with values, certs and locations.";
+  return card.line;
+}

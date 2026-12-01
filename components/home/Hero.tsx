@@ -49,7 +49,7 @@ export function Hero({ twa = false }: { twa?: boolean } = {}) {
             Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you&apos;d net the most if you sold today.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/login" className={btnGold}>Start free, no card needed</Link>
+            <Link href="/login" className={btnGold}>{twa ? "Sign in" : "Start free, no card needed"}</Link>
             <Link href="/calculator" className={btnOutline}>Try the fee calculator</Link>
           </div>
           <p className="mt-6 text-[13px] leading-6 text-[#9BA7B4]">

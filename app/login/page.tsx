@@ -23,9 +23,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section aria-labelledby="data-heading" className="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs leading-5 text-slate-400">
         <h2 id="data-heading" className="mb-1 font-semibold text-slate-200">How SlabVault handles your data</h2>
         <ul className="list-disc space-y-1 pl-4">
-          <li>We store your sign-in email, the slabs you add (cert, card details, vault, cost, notes) and your plan status.</li>
+          <li>We store your sign-in email and the slabs you add (cert, card details, vault, cost, notes){twa ? "." : ", and your plan status."}</li>
           <li>We never ask for vault passwords, never log into PSA, eBay, Courtyard or Fanatics for you, and never hold your cards.</li>
-          <li>Payments are handled by Stripe. We never see or store your card number.</li>
+          {!twa && <li>Payments are handled by Stripe. We never see or store your card number.</li>}
           <li>No ads, no selling data, no cross-app tracking. Delete slabs any time, or delete your whole account yourself in Settings.</li>
         </ul>
         <nav className="mt-3 flex gap-4 text-slate-300" aria-label="Legal">
