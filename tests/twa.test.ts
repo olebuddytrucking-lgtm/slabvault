@@ -174,3 +174,16 @@ describe("Play-mode locked exit-optimizer UI", () => {
   });
 });
 
+
+describe("Play-mode marketing pages", () => {
+  it("hides the landing Best place to sell section, Where to sell nav, and the CSV tooltip phrase in Play mode", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const home = readFileSync(join(root, "components/home/Home.tsx"), "utf8");
+    const nav = readFileSync(join(root, "components/home/Nav.tsx"), "utf8");
+    const shell = readFileSync(join(root, "components/dashboard/DashboardShell.tsx"), "utf8");
+    assert.match(home, /\{!twa && <SellSection \/>\}/);
+    assert.match(nav, /!hidePurchase \? \[\{ href: "\/#sell", label: "Where to sell" \}\]/);
+    assert.match(shell, /title=\{twaSession \? "/);
+    assert.doesNotMatch(shell, /title=\{twaSession \? "[^"]*best place to sell/i);
+  });
+});

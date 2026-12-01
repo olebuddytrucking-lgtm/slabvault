@@ -21,7 +21,7 @@ export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing:
       <main id="main">
         <Hero twa={twa} />
         <VaultStrip />
-        <SellSection />
+        {!twa && <SellSection />}
         <section aria-labelledby="preview-h" className={`${section} bg-[#0D1117]`}>
           <div className={`${container} grid grid-cols-1 gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-center`}>
             <div>

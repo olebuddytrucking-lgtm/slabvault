@@ -141,7 +141,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
             <Button variant="secondary" size="sm" onClick={() => setExtOpen(true)} title="Chrome extension">
               <Puzzle /><span className="hidden md:inline">Extension</span>
             </Button>
-            <Button variant="secondary" size="sm" onClick={doExport} disabled={exporter.pending} title="CSV tax / cost-basis export: one row per slab with cert, grade, vault, acquired date, holding days and short/long-term, cost basis, value and its source, fees, net payout, unrealized P&L and best place to sell">
+            <Button variant="secondary" size="sm" onClick={doExport} disabled={exporter.pending} title={twaSession ? "CSV tax / cost-basis export: one row per slab with cert, grade, vault, acquired date, holding days and short/long-term, cost basis, value and its source, fees, net payout and unrealized P&L" : "CSV tax / cost-basis export: one row per slab with cert, grade, vault, acquired date, holding days and short/long-term, cost basis, value and its source, fees, net payout, unrealized P&L and best place to sell"}>
               {exporter.pending ? <Loader2 className="animate-spin" /> : <Download />}
               <span className="hidden md:inline">CSV</span>
             </Button>

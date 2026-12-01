@@ -13,7 +13,7 @@ const linkCls =
 export function Nav({ showDeals, twa = false }: { showDeals: boolean; twa?: boolean }) {
   const hidePurchase = twa || useTwa();
   const links = [
-    { href: "/#sell", label: "Where to sell" },
+    ...(!hidePurchase ? [{ href: "/#sell", label: "Where to sell" }] : []),
     { href: "/#grade", label: "Grade Check" },
     ...(showDeals && !hidePurchase ? [{ href: "/#deals", label: "Deals" }] : []),
     ...(!hidePurchase ? [{ href: "/#pricing", label: "Pricing" }] : []),
