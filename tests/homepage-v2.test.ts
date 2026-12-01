@@ -10,7 +10,8 @@ import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
 import { FEATURE_CARDS, featureCardLine } from "../config/features";
-import { PLAN_FEATURES } from "../lib/plan-features";
+import { PLAN_FEATURES, soonSuffix } from "../lib/plan-features";
+import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, formatPlanPriceLabel, foundingPriceLockSentence } from "../lib/price-copy";
 import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
 
 describe("EPN link builder", () => {
@@ -208,6 +209,9 @@ describe("Play-mode FAQ copy", () => {
     assert.ok(web.some((f) => /Collector Pro and Flipper/.test(f.a)));
     assert.ok(web.some((f) => f.q === "Does SlabVault earn money from links?"));
     assert.ok(web.some((f) => f.q === "What does Founding Member mean?"));
+    const founding = web.find((f) => f.q === "What does Founding Member mean?")!.a;
+    assert.match(founding, /Collector Pro at \$14\.99\/mo/);
+    assert.match(founding, /Flipper at \$49\/mo/);
   });
 
   it("drops Manage billing, plan tiers, founding offers and paid-link copy in Play mode", () => {
@@ -261,5 +265,38 @@ describe("Deals radar visibility", () => {
     assert.match(radar, /href=\{\`\/go\/\$\{deal\.id\}/);
     assert.match(home, /deals\.length > 0 && <DealsRadar deals=\{deals\} \/>/);
     assert.match(nav, /href: "\/#deals", label: "Deals"/);
+  });
+});
+
+describe("website review copy (pricing punctuation and founding price)", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+  it("adds a period after (coming soon) when a note follows, so the note does not run into the feature name", () => {
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts")!;
+    assert.equal(soonSuffix(free), "(coming soon).");
+    const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 watchlist alerts")!;
+    assert.equal(soonSuffix(pro), "(coming soon, included when it ships).");
+    const noNote = PLAN_FEATURES.flipper.find((f) => f.text === "Instant spread alerts")!;
+    assert.equal(soonSuffix(noNote), "(coming soon, included when it ships)");
+    assert.equal(soonSuffix({ text: "Up to 25 slabs" }), null);
+  });
+
+  it("names the plan prices founding members lock in, from code/Stripe labels, not a made-up founding SKU", () => {
+    assert.equal(DEFAULT_PRO_PRICE_LABEL, "$14.99/mo");
+    assert.equal(DEFAULT_FLIPPER_PRICE_LABEL, "$49/mo");
+    assert.equal(formatPlanPriceLabel("$14.99", "month"), "$14.99/mo");
+    assert.equal(formatPlanPriceLabel("$49", "month"), "$49/mo");
+    const sentence = foundingPriceLockSentence("$14.99/mo", "$49/mo");
+    assert.match(sentence, /Collector Pro at \$14\.99\/mo/);
+    assert.match(sentence, /Flipper at \$49\/mo/);
+    assert.doesNotMatch(sentence, /today's price(?! of the plan)/);
+  });
+
+  it("puts a period and a line break between the founding seat count and the live-count note", () => {
+    const pricing = readFileSync(join(root, "components/home/Pricing.tsx"), "utf8");
+    assert.match(pricing, /spots left\./);
+    assert.match(pricing, /mt-1 block[^>]*>Live count\. A spot reopens if a Founding Member cancels\./);
+    assert.doesNotMatch(pricing, /spots left\s*\n\s*<span className="ml-2/);
+    assert.match(pricing, /foundingPriceLockSentence\(proPrice, flipperPrice\)/);
   });
 });

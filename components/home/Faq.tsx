@@ -1,12 +1,17 @@
 import { ChevronDown } from "lucide-react";
 import { FOUNDING_MEMBER_SEATS, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
+import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, foundingPriceLockSentence } from "@/lib/price-copy";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
+
+export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flipperLabel = DEFAULT_FLIPPER_PRICE_LABEL): string {
+  return `${foundingPriceLockSentence(proLabel, flipperLabel)} The first ${FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.`;
+}
 
 export const FAQ_ITEMS = [
   { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand or by spreadsheet today (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
   { q: "Do you hold my cards or log into my vaults?", a: "Never. You type in or upload what you own. SlabVault never asks for vault passwords and never touches your cards." },
   { q: "How is my collection valued right now?", a: "You can enter your own value for each slab. If you don't, we use your cost basis. Live market prices arrive with eBay comps, so today's numbers are what your slabs are worth to you, not a market quote." },
-  { q: "What does Founding Member mean?", a: `The first ${FOUNDING_MEMBER_SEATS} paid members keep today's price for as long as their subscription stays active, and get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.` },
+  { q: "What does Founding Member mean?", a: foundingMemberFaqAnswer() },
   { q: "Does SlabVault earn money from links?", a: "Yes. Some deal links are paid links: if you buy through them, SlabVault may earn a commission. It never changes the price you pay, and SlabVault never sells, holds or ships cards." },
   { q: "Can I cancel?", a: "Yes, anytime from Settings → Manage billing in the app. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law." },
   { q: "Can I delete my account?", a: `Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data, and cancels any subscription. You can also use the Delete your account page (getslabvault.com/delete-account) or email ${PRIVACY_EMAIL} from the account address with the subject "Delete my account".` },
@@ -23,17 +28,23 @@ const PLAY_FAQ_ANSWERS: Record<string, string> = {
 };
 
 /** Homepage FAQ rows. Play mode drops billing, plan-tier and affiliate-commission copy. */
-export function faqItemsFor(twa: boolean): { q: string; a: string }[] {
-  if (!twa) return FAQ_ITEMS;
-  return FAQ_ITEMS.flatMap((f) => {
+export function faqItemsFor(
+  twa: boolean,
+  prices?: { pro: string; flipper: string },
+): { q: string; a: string }[] {
+  const items = prices
+    ? FAQ_ITEMS.map((f) => (f.q === "What does Founding Member mean?" ? { ...f, a: foundingMemberFaqAnswer(prices.pro, prices.flipper) } : f))
+    : FAQ_ITEMS;
+  if (!twa) return items;
+  return items.flatMap((f) => {
     if (PLAY_FAQ_SKIP.has(f.q)) return [];
     const a = PLAY_FAQ_ANSWERS[f.q];
     return [{ q: f.q, a: a ?? f.a }];
   });
 }
 
-export function Faq({ twa = false }: { twa?: boolean } = {}) {
-  const items = faqItemsFor(twa);
+export function Faq({ twa = false, prices }: { twa?: boolean; prices?: { pro: string; flipper: string } } = {}) {
+  const items = faqItemsFor(twa, prices);
   return (
     <section id="faq" className={`${section} scroll-mt-20`}>
       <div className={`${container} max-w-[880px]`}>

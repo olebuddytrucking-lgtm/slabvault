@@ -25,6 +25,14 @@ export interface PlanFeature {
   soonInline?: string;
 }
 
+/** Inline "coming soon" tag, with a period when a note follows so the two don't run together. */
+export function soonSuffix(feature: PlanFeature): string | null {
+  if (!feature.soon) return null;
+  const tag = feature.soonInline ?? SOON_INLINE;
+  if (feature.note && !/[.!?]$/.test(tag)) return `${tag}.`;
+  return tag;
+}
+
 export type PlanId = "free" | "pro" | "flipper";
 
 const PSA_LOOKUP: PlanFeature = { text: "PSA cert lookup", soon: true, note: "Pending PSA's API approval. Paste a cert and the card details fill in." };
