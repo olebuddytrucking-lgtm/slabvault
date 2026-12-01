@@ -35,10 +35,8 @@ export default function DeleteAccountPage() {
           You can also remove a slab from the inventory list. This can&apos;t be undone, and it also deletes any notes on that slab.
         </li>
         <li>
-          <strong>Notes:</strong> notes are stored on each slab. Removing that slab also deletes its notes.
-          There is no in-app way today to clear a note while keeping the slab. Email{" "}
-          <a className="text-emerald-400 underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>{" "}
-          if you want a note removed without removing the slab.
+          <strong>Notes:</strong> sign in, open the slab, and choose <em>Delete note</em>.
+          This removes the note and keeps the slab. Removing a slab also deletes its notes.
         </li>
         <li>
           <strong>Waitlist emails:</strong> to leave the Play tester waitlist (from the{" "}

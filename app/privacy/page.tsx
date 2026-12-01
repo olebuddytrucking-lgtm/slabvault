@@ -72,7 +72,7 @@ export default function PrivacyPage() {
 
       <h2>Keeping and deleting your data</h2>
       <p>
-        We keep your data while your account is active. You can delete any slab yourself at any time: sign in, open the slab, and choose <em>Remove</em>, or remove it from the inventory list. Notes are stored on each slab and are deleted when you remove that slab; there is no in-app way today to clear a note while keeping the slab. To leave the Play tester waitlist or the Grade Check waitlist without deleting your account, or to ask us to remove a note without removing the slab, email{" "}
+        We keep your data while your account is active. You can delete any slab yourself at any time: sign in, open the slab, and choose <em>Remove</em>, or remove it from the inventory list. You can delete a note without removing the slab: open the slab and choose <em>Delete note</em>. Removing a slab also deletes its notes. To leave the Play tester waitlist or the Grade Check waitlist without deleting your account, email{" "}
         <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       <p>

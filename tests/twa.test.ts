@@ -169,6 +169,8 @@ describe("Play-mode locked exit-optimizer UI", () => {
     assert.match(overview, /hideLockedExitUi\(useTwa\(\), exitOptimizer\)/);
     assert.match(overview, /!hideLocked && <Kpi label="Best place to sell"/);
     assert.match(overview, /!hideLocked && kpis\.optimizerUpliftTotal > 0/);
+    assert.match(overview, /className=\{hideLocked \? "col-span-2" : undefined\}/);
+    assert.match(overview, /label="Unrealized P&L"[\s\S]*className=\{hideLocked \? "col-span-2" : undefined\}/);
   });
 });
 

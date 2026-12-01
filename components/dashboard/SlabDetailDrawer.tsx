@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Check, ExternalLink, Lock, RefreshCw, Save, Trash2 } from "lucide-react";
-import { deleteSlab, refreshCardQuotes, updateSlab } from "@/app/actions/slabs";
+import { deleteSlab, deleteSlabNote, refreshCardQuotes, updateSlab } from "@/app/actions/slabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/dialog";
@@ -261,7 +261,24 @@ export function SlabDetailDrawer({
               <Trash2 />Remove
             </Button>
           </div>
-          {slab.notes && <p className="mt-3 text-xs text-slate-400">Notes: {slab.notes}</p>}
+          {slab.notes && (
+            <div className="mt-3 flex items-start justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
+              <p className="min-w-0 text-xs text-slate-400"><span className="font-medium text-slate-300">Notes: </span>{slab.notes}</p>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={pending}
+                aria-label="Delete note"
+                onClick={() => {
+                  if (confirm("Delete this note? The slab will stay in your collection. This can't be undone.")) {
+                    run(() => deleteSlabNote(slab.id), { success: "Note deleted" });
+                  }
+                }}
+              >
+                <Trash2 />Delete note
+              </Button>
+            </div>
+          )}
         </section>
       </div>
     </Sheet>

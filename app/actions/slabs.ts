@@ -18,6 +18,7 @@ import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "
 import { buildManualLookup } from "@/lib/services/manual-slab";
 import { analyzeCsv, CSV_MAX_BYTES, CSV_MAX_ROWS } from "@/lib/csv-import";
 import { classifyCategory } from "@/lib/services/psa-api";
+import { clearUserSlabNote } from "@/lib/services/slab-notes";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
@@ -405,6 +406,21 @@ export async function loadDemoPortfolio(): Promise<ActionResult<DemoSeedResult>>
     const result = await seedDemoPortfolio(store, userId);
     revalidatePath("/");
     return { ok: true, data: result };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Clears the notes field on one of the signed-in user's slabs. The slab itself is kept. */
+export async function deleteSlabNote(slabId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  const parsed = IdSchema.safeParse(slabId);
+  if (!parsed.success) return { ok: false, error: "Invalid slab id" };
+  try {
+    const { store, userId } = await requireSession();
+    const { cleared } = await clearUserSlabNote(store, userId, parsed.data);
+    if (!cleared) return { ok: false, error: "Slab not found" };
+    revalidatePath("/");
+    return { ok: true, data: { deleted: true } };
   } catch (err) {
     return fail(err);
   }
