@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { gradeText, HERO_SLABS } from "@/components/home/example-portfolio";
+import { OG_MARK_DATA_URI } from "@/app/og-mark-data";
 
 const OG_LAYOUT: [number, number, number][] = [[-7, 690, 110], [6, 930, 70], [-1, 820, 300]];
 
@@ -40,9 +41,8 @@ export default function OgImage() {
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 80% 10%, rgba(242,181,68,0.22), transparent 55%)", display: "flex" }} />
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 0 0 80px", width: 640 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 34, fontWeight: 700 }}>
-            <div style={{ width: 46, height: 46, borderRadius: 12, border: "3px solid #F2B544", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <div style={{ width: 22, height: 22, borderRadius: 11, border: "3px solid #F2B544", display: "flex" }} />
-            </div>
+            {/* Official Option C vault-door icon (file on disk, no rounded-square glyph). */}
+            <img src={OG_MARK_DATA_URI} width={52} height={52} alt="" style={{ width: 52, height: 52 }} />
             SlabVault
           </div>
           <div style={{ display: "flex", flexDirection: "column", marginTop: 36, fontSize: 70, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.5 }}>

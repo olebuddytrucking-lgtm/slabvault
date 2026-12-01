@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BellRing, Boxes, Calculator, Database, Download, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Vault, Zap } from "lucide-react";
+import { BellRing, Boxes, Calculator, Database, Download, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Zap } from "lucide-react";
+import { VaultDial } from "@/components/home/Logo";
 import Link from "next/link";
 import { exportPortfolioCsv, loadDemoPortfolio } from "@/app/actions/slabs";
 import { Badge } from "@/components/ui/badge";
@@ -98,7 +99,7 @@ export function DashboardShell({ data }: { data: DashboardData }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
-              <Vault className="size-5" />
+              <VaultDial className="size-8" />
             </div>
             <div>
               <div className="flex items-center gap-2">

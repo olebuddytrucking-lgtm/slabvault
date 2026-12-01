@@ -9,11 +9,12 @@ const linkCls =
 
 export function Nav({ showDeals }: { showDeals: boolean }) {
   const links = [
-    { href: "#sell", label: "Where to sell" },
-    { href: "#grade", label: "Grade Check" },
-    ...(showDeals ? [{ href: "#deals", label: "Deals" }] : []),
-    { href: "#pricing", label: "Pricing" },
-    { href: "#faq", label: "FAQ" },
+    { href: "/#sell", label: "Where to sell" },
+    { href: "/#grade", label: "Grade Check" },
+    ...(showDeals ? [{ href: "/#deals", label: "Deals" }] : []),
+    { href: "/#pricing", label: "Pricing" },
+    { href: "/#faq", label: "FAQ" },
+    { href: "/get", label: "Get the app" },
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A313C]/70 bg-[#0A0D12]/90 backdrop-blur">

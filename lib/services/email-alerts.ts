@@ -87,7 +87,7 @@ export function renderAlertEmail(lines: AlertLine[]) {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#020617;padding:24px 12px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-        <tr><td style="padding:0 0 16px 0;font-size:18px;font-weight:700;color:#10b981">SlabVault</td></tr>
+        <tr><td style="padding:0 0 16px 0;font-size:18px;font-weight:700;color:#10b981;line-height:32px"><img src="${esc(siteUrl())}/icon-192.png" width="32" height="32" alt="" style="width:32px;height:32px;vertical-align:middle;margin-right:8px;border:0"/> <span style="vertical-align:middle">SlabVault</span></td></tr>
         <tr><td style="padding:0 0 16px 0;font-size:14px;color:#94a3b8">${n === 1 ? "A card on your watchlist hit your alert." : `${n} cards on your watchlist hit your alerts.`} Prices move fast, so check the listing before you buy.</td></tr>
         ${cards}
         <tr><td style="padding:8px 0 0 0;font-size:11px;color:#64748b;line-height:1.6">
