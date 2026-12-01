@@ -31,6 +31,8 @@ app/api/cron/sync-quotes/route.ts    protected batch refresh of stale card_specs
 app/actions/billing.ts               createCheckoutSession (+ Payment Link fallback), createBillingPortalSession
 app/api/webhooks/stripe/route.ts     Stripe → profiles.tier / stripe_customer_id sync
 app/api/ebay/account-deletion/route.ts  eBay Marketplace Account Deletion endpoint (challenge + signed POST)
+lib/services/account-deletion.ts     self-serve + privacy@ account deletion (also clears waitlists)
+app/delete-account/page.tsx          public how-to-delete page (works signed out)
 LAUNCH_PLAYBOOK.md                   landing copy, community posts, Founding Member DM script
 components/dashboard/*               PortfolioOverview, AddSlabModal, SlabInventoryTable, ArbitrageFeed, SlabDetailDrawer, WatchlistPanel, UpgradeModal
 components/ui/*                      shadcn-style primitives (Button, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Toast)
@@ -132,6 +134,13 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://YOUR-APP.vercel.app/api/cro
 ```
 
 ---
+
+
+## Account deletion
+
+Self-serve: a signed-in user can open Settings → Delete my account. That cancels any Stripe subscription, deletes their rows (slabs, watchlist, snapshots, extension tokens, profile, login) and any **Play tester** (`play_testers_waitlist`) or **Grade Check** (`grade_check_waitlist`) waitlist rows matching their email.
+
+Manual `privacy@` requests (the public page at `/delete-account` tells people to email privacy@getslabvault.com from the account address with the subject "Delete my account") should do the same work, including those waitlist rows. There is no separate admin helper; use the same deletions in `lib/services/account-deletion.ts` (via `deleteWaitlistRowsForAccount` for the waitlists). Shared catalog rows are kept. Server logs expire after 30 days, crash reports follow Sentry's schedule, deal clicks stay only as anonymous counts, and Stripe keeps its own legally required payment records.
 
 ## Phase 3 features
 

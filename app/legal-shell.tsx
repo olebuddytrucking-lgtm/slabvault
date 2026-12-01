@@ -13,6 +13,7 @@ export function LegalShell({ title, updated, children }: { title: string; update
       <p className="mt-12 text-sm text-slate-400">Questions? Contact <a className="text-emerald-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> · Privacy requests: <a className="text-emerald-400 hover:underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a></p>
       <nav className="mt-4 flex gap-5 border-t border-slate-800 pt-6 text-sm text-slate-400" aria-label="Legal">
         <Link href="/privacy" className="hover:text-slate-200">Privacy</Link>
+        <Link href="/delete-account" className="hover:text-slate-200">Delete account</Link>
         <Link href="/terms" className="hover:text-slate-200">Terms</Link>
         <Link href="/support" className="hover:text-slate-200">Support</Link>
       </nav>

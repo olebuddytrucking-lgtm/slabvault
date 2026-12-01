@@ -1,4 +1,5 @@
 import "server-only";
+import { deleteWaitlistRowsForAccount } from "@/lib/services/account-deletion-shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 
@@ -12,7 +13,7 @@ export interface DeletionResult {
 /**
  * Self-serve "Delete my account":
  * 1. Cancels any live Stripe subscription so the person isn't billed again.
- * 2. Deletes the user's rows (watchlist, extension tokens, snapshots, slabs, profile) with the service role.
+ * 2. Deletes the user's rows (watchlist, extension tokens, snapshots, slabs, profile, Play tester and Grade Check waitlist entries) with the service role.
  * 3. Deletes the Supabase auth user.
  * Shared catalog rows (card_specs, market_quotes) hold no personal data and are kept.
  * Stripe keeps its own payment records, which we're required to retain for tax and payment law.
@@ -40,17 +41,10 @@ export async function deleteAccountAndData(userId: string): Promise<DeletionResu
     const { error } = await admin.from(table).delete().eq("user_id", userId);
     if (error) throw new Error(`Couldn't delete ${table.replace(/_/g, " ")}: ${error.message}`);
   }
-  // Grade Check waitlist (migration 006): by account id and by the account's email.
-  // deal_clicks.user_id is cleared automatically (on delete set null) when the login is deleted.
-  {
-    const { error } = await admin.from("grade_check_waitlist").delete().eq("user_id", userId);
-    if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(`Couldn't delete waitlist entry: ${error.message}`);
-    const email = (profile?.email as string | null | undefined)?.trim().toLowerCase();
-    if (email) {
-      const { error: e2 } = await admin.from("grade_check_waitlist").delete().eq("email", email);
-      if (e2 && !/does not exist|schema cache/i.test(e2.message)) throw new Error(`Couldn't delete waitlist entry: ${e2.message}`);
-    }
-  }
+  // Waitlists (migrations 006 + 007) and deal_clicks.user_id (on delete set null).
+  // Manual privacy@ requests should call deleteWaitlistRowsForAccount the same way.
+  const email = (profile?.email as string | null | undefined)?.trim().toLowerCase() ?? null;
+  await deleteWaitlistRowsForAccount(admin, { userId, email });
   const { error: pErr } = await admin.from("profiles").delete().eq("id", userId);
   if (pErr) throw new Error(`Couldn't delete the profile: ${pErr.message}`);
 

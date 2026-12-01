@@ -14,17 +14,18 @@ const CONTACT = PRIVACY_EMAIL;
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated="November 29, 2026">
+    <LegalShell title="Privacy Policy" updated="November 30, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Account:</strong> the email address you sign in with. If you use a password, it is stored only as a secure hash by our sign-in provider.</li>
-        <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, cost basis, your own value, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals.</li>
+        <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals. This includes user-entered financial information: cost basis and the values you set (or the market values we estimate) so we can show profit and net payout after fees.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
         <li><strong>Browser extension (optional):</strong> if you connect it, an access token and the slabs you choose to import.</li>
         <li><strong>Grade Check photos (when Grade Check launches):</strong> the card photos you take and the condition estimate made from them. See &ldquo;Photos and AI analysis&rdquo; below.</li>
-        <li><strong>Grade Check waitlist:</strong> if you ask to be notified, the email address you enter. We use it once, to tell you Grade Check launched.</li>
+        <li><strong>Grade Check waitlist:</strong> if you ask to be notified, we store the email address you enter, when you joined, the page you signed up from, and your account id if you were signed in. A &ldquo;notified at&rdquo; time is stored if we have already sent the launch email. We use this only to email you once when Grade Check launches. We keep the entry until the program ends or you ask us to delete it (including when you delete your account).</li>
+        <li><strong>Play tester waitlist:</strong> if you join the testers list on the <Link className="text-emerald-400 underline" href="/get">Get the app</Link> page, we store the email address you enter, when you joined, and that you signed up from that page. We use it only to email you an invite when Android closed testing is open. We keep the entry until the testing program ends or you ask us to delete it (including when you delete your account).</li>
         <li><strong>Deal link clicks:</strong> when you click a deal, we record which deal, which part of the site it was on, the time, and your account id if you&apos;re signed in. We do <em>not</em> record your IP address or browser details for clicks.</li>
         <li><strong>Basic technical logs:</strong> standard server logs (such as IP address, the page requested and error details) used for security and debugging, kept for 30 days and then deleted.</li>
       </ul>
@@ -67,9 +68,13 @@ export default function PrivacyPage() {
       <h2>Keeping and deleting your data</h2>
       <p>We keep your data while your account is active. You can delete any slab yourself at any time.</p>
       <p>
-        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, slabs, values and notes, watchlist alerts, portfolio history, extension tokens and any Grade Check waitlist entry; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. Server logs are deleted after 30 days and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history, extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. Server logs are deleted after 30 days and crash reports expire on their normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
-      <p>If you can&apos;t sign in, email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=Delete%20my%20SlabVault%20account`}>{CONTACT}</a> from the address on your account and we&apos;ll delete it within 30 days.</p>
+      <p>
+        You can also delete your account without the app. Instructions, including what we keep and for how long, are on the{" "}
+        <Link className="text-emerald-400 underline" href="/delete-account">Delete your account</Link> page.
+      </p>
+      <p>If you can&apos;t sign in, email <a className="text-emerald-400 underline" href={`mailto:${CONTACT}?subject=${encodeURIComponent("Delete my account")}`}>{CONTACT}</a> from the address on your account with the subject <em>Delete my account</em> and we&apos;ll delete it within 30 days.</p>
 
       <h2>Age</h2>
       <p>SlabVault is for adults 18 and older. It is not directed at children, and we do not knowingly collect information from anyone under 13.</p>

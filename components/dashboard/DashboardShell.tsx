@@ -218,6 +218,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
         <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Market data is informational, not financial advice. Prices in demo mode are illustrative.</p>
         <nav className="mt-2 flex justify-center gap-4 text-slate-500" aria-label="Legal">
           <a href="/privacy" className="hover:text-slate-300">Privacy</a>
+          <a href="/delete-account" className="hover:text-slate-300">Delete account</a>
           <a href="/terms" className="hover:text-slate-300">Terms</a>
           <a href="/support" className="hover:text-slate-300">Support</a>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-300">{SUPPORT_EMAIL}</a>

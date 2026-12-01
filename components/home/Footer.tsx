@@ -30,6 +30,7 @@ export function Footer({ twa = false }: { twa?: boolean } = {}) {
               [
                 ...((!hidePurchase ? [["/get", "Get the app"] as const] : [])),
                 ["/privacy", "Privacy"],
+                ["/delete-account", "Delete account"],
                 ["/terms", "Terms"],
                 ["/support", "Support"],
                 ["/calculator", "Fee calculator"],
