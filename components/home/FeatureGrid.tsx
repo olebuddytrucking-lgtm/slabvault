@@ -1,10 +1,10 @@
 import { Bell, ClipboardList, Heart, LineChart, Mail, Scale, ShieldCheck, Sparkles } from "lucide-react";
-import { FEATURE_CARDS, FEATURE_STATUS_LABEL, type FeatureIcon } from "@/config/features";
+import { FEATURE_CARDS, FEATURE_STATUS_LABEL, featureCardLine, type FeatureIcon } from "@/config/features";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
 const ICONS: Record<FeatureIcon, typeof Bell> = { chart: LineChart, scale: Scale, shield: ShieldCheck, bell: Bell, mail: Mail, clipboard: ClipboardList, heart: Heart, sparkles: Sparkles };
 
-export function FeatureGrid() {
+export function FeatureGrid({ twa = false }: { twa?: boolean } = {}) {
   return (
     <section aria-labelledby="features-h" className={section}>
       <div className={container}>
@@ -21,7 +21,7 @@ export function FeatureGrid() {
                   <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${live ? "bg-[#6FDD8B]/15 text-[#9BF0B0]" : "border border-[#2A313C] text-[#AEB8C4]"}`}>{FEATURE_STATUS_LABEL[f.status]}</span>
                 </div>{" "}
                 <h3 className="font-display mt-4 text-lg font-semibold text-[#E6EDF3]">{f.title}</h3>{" "}
-                <p className="mt-1.5 text-sm leading-6 text-[#AEB8C4]">{f.line}</p>
+                <p className="mt-1.5 text-sm leading-6 text-[#AEB8C4]">{featureCardLine(f, twa)}</p>
                 {" "}
               </li>
             );

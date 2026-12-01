@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
 import { requireSession } from "@/lib/data";
-import { limitsFor } from "@/lib/tiers";
+import { limitsFor, spreadAlertMessage, watchlistCapMessage, type LimitAudience } from "@/lib/tiers";
+import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage } from "@/lib/utils";
 import { TIERS, type ActionResult } from "@/types/database";
 
@@ -21,15 +22,16 @@ export async function addWatch(input: z.input<typeof AddWatchSchema>): Promise<A
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
     const limits = limitsFor(profile.tier);
     const current = await store.listWatchlist(userId);
     const isUpdate = current.some((w) => w.card_spec_id === parsed.data.cardSpecId);
     if (!isUpdate && current.length >= limits.maxWatchlist) {
-      return { ok: false, error: `Your plan allows ${limits.maxWatchlist} watchlist alerts. Upgrade for more.` };
+      return { ok: false, error: watchlistCapMessage(limits.maxWatchlist, audience) };
     }
     if (parsed.data.minArbitrageSpread != null && !limits.spreadAlerts) {
-      return { ok: false, error: "Instant spread alerts are a Flipper feature. Use a target buy price instead, or upgrade." };
+      return { ok: false, error: spreadAlertMessage(audience) };
     }
     const row = await store.upsertWatch({
       user_id: userId,

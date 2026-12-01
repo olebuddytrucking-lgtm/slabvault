@@ -6,7 +6,7 @@ export const VAULT_LABELS: Record<VaultCode, string> = {
   courtyard: "Courtyard",
   ebay_vault: "eBay Vault",
   fanatics: "Fanatics Collect",
-  physical: "Physical Safe",
+  physical: "Your safe",
 };
 
 export const VAULT_COLORS: Record<VaultCode, string> = {

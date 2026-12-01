@@ -3,7 +3,8 @@ import { z } from "zod";
 import { authenticateExtension, json, preflight } from "@/lib/extension-auth";
 import { resolveCert, saveSlabs } from "@/lib/services/slab-import";
 import { snapshotForSlab } from "@/lib/services/slab-valuation";
-import { assertCanAddSlabs, limitsFor, TierLimitError } from "@/lib/tiers";
+import { assertCanAddSlabs, limitsFor, TierLimitError, type LimitAudience } from "@/lib/tiers";
+import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage } from "@/lib/utils";
 import { normalizeCert } from "@/lib/services/psa-api";
 import { VAULT_CODES } from "@/types/database";
@@ -58,7 +59,8 @@ export async function POST(req: NextRequest) {
       return json(req, { ok: true, alreadyOwned: true, slabId: owned.id, certNumber, ...snapshot });
     }
 
-    assertCanAddSlabs(profile.tier, existing, [vaultLocation]);
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
+    assertCanAddSlabs(profile.tier, existing, [vaultLocation], audience);
     const lookup = await resolveCert(store, certNumber);
     const host = sourceUrl ? new URL(sourceUrl).hostname.replace(/^www\./, "") : null;
     const { inserted, specs } = await saveSlabs(store, userId, [

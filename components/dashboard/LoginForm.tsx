@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Mail, Vault } from "lucide-react";
+import { Loader2, Mail } from "lucide-react";
+import { VaultDial } from "@/components/home/Logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -59,7 +60,7 @@ export function LoginForm({ initialError, plan = null }: { initialError: string 
     <Card className="w-full max-w-sm">
       <CardContent className="space-y-5 p-6">
         <div className="flex items-center gap-2">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><Vault className="size-5" /></div>
+          <VaultDial className="size-9" />
           <div>
             <p className="font-semibold text-slate-50">SlabVault</p>
             <p className="text-xs text-slate-400">Cross-vault portfolio & arbitrage</p>

@@ -27,15 +27,17 @@ function MiniChart() {
   );
 }
 
-export function Hero() {
+export function Hero({ twa = false }: { twa?: boolean } = {}) {
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_10%,rgba(242,181,68,0.10),transparent_55%)]" />
       <div className={`${container} relative grid grid-cols-1 items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr]`}>
         <div>
+          {!twa && (
           <p className="inline-flex items-center gap-2 rounded-full border border-[#F2B544]/40 bg-[#F2B544]/10 px-3.5 py-1.5 text-[13px] font-medium text-[#FFD27A]">
             <Sparkles className="size-4" aria-hidden /> Founding Member pricing is open
           </p>
+          )}
           <h1 className="font-display mt-5 text-[40px] font-bold leading-[1.05] tracking-tight sm:text-[52px] lg:text-[60px]">
             Every slab.
             <br />
@@ -44,10 +46,12 @@ export function Hero() {
             <span className="text-[#F2B544]">One number.</span>
           </h1>
           <p className="mt-5 max-w-xl text-[17px] leading-7 text-[#AEB8C4]">
-            Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you&apos;d net the most if you sold today.
+            {twa
+              ? "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and what you'd take home after fees."
+              : "Track graded sports cards and Pokémon slabs across PSA Vault, Courtyard, eBay Vault, Fanatics Collect and your own safe. See your value, your profit, and where you'd net the most if you sold today."}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/login" className={btnGold}>Start free, no card needed</Link>
+            <Link href="/login" className={btnGold}>{twa ? "Sign in" : "Start free, no card needed"}</Link>
             <Link href="/calculator" className={btnOutline}>Try the fee calculator</Link>
           </div>
           <p className="mt-6 text-[13px] leading-6 text-[#9BA7B4]">

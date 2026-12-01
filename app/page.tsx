@@ -7,6 +7,7 @@ import { listPublicDeals } from "@/lib/deals/store";
 import { isGradeCheckLive } from "@/lib/env";
 import { getPublicPricing } from "@/lib/pricing";
 import { errorMessage } from "@/lib/utils";
+import { isTwaServer } from "@/lib/twa";
 
 export const dynamic = "force-dynamic";
 
@@ -24,14 +25,15 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const ctx = await getSessionContext();
+  const twa = await isTwaServer();
   if (!ctx.authenticated || process.env.SLABVAULT_FORCE_LANDING === "1") {
-    const [pricing, deals] = await Promise.all([getPublicPricing(), listPublicDeals(6)]);
-    return <Home pricing={pricing} deals={deals} gradeCheckLive={isGradeCheckLive()} />;
+    const [pricing, deals] = await Promise.all([getPublicPricing(), twa ? Promise.resolve([]) : listPublicDeals(6)]);
+    return <Home pricing={pricing} deals={twa ? [] : deals} gradeCheckLive={isGradeCheckLive()} twa={twa} />;
   }
 
   try {
     const data = await buildDashboardData(ctx.store, ctx.userId, ctx.email);
-    return <DashboardShell data={data} />;
+    return <DashboardShell data={data} twa={twa} />;
   } catch (err) {
     return (
       <main className="mx-auto max-w-xl p-8">

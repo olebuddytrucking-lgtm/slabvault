@@ -13,15 +13,15 @@ import { Pricing } from "@/components/home/Pricing";
 import { SellSection } from "@/components/home/SellSection";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
-export function Home({ pricing, deals, gradeCheckLive }: { pricing: PublicPricing; deals: Deal[]; gradeCheckLive: boolean }) {
+export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing: PublicPricing; deals: Deal[]; gradeCheckLive: boolean; twa?: boolean }) {
   return (
     <div className={`vh ${homeFontClass} min-h-screen`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#F2B544] focus:px-4 focus:py-2 focus:text-[#0A0D12]">Skip to content</a>
-      <Nav showDeals={deals.length > 0} />
+      <Nav showDeals={!twa && deals.length > 0} twa={twa} />
       <main id="main">
-        <Hero />
+        <Hero twa={twa} />
         <VaultStrip />
-        <SellSection />
+        {!twa && <SellSection />}
         <section aria-labelledby="preview-h" className={`${section} bg-[#0D1117]`}>
           <div className={`${container} grid grid-cols-1 gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-center`}>
             <div>
@@ -33,12 +33,12 @@ export function Home({ pricing, deals, gradeCheckLive }: { pricing: PublicPricin
           </div>
         </section>
         <GradeCheckPanel live={gradeCheckLive} />
-        <DealsRadar deals={deals} />
-        <FeatureGrid />
-        <Pricing pricing={pricing} />
-        <Faq />
+        {!twa && deals.length > 0 && <DealsRadar deals={deals} />}
+        <FeatureGrid twa={twa} />
+        {!twa && <Pricing pricing={pricing} />}
+        <Faq twa={twa} />
       </main>
-      <Footer />
+      <Footer twa={twa} />
     </div>
   );
 }

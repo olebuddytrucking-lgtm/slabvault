@@ -9,19 +9,38 @@ export const FAQ_ITEMS = [
   { q: "What does Founding Member mean?", a: `The first ${FOUNDING_MEMBER_SEATS} paid members keep today's price for as long as their subscription stays active, and get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.` },
   { q: "Does SlabVault earn money from links?", a: "Yes. Some deal links are paid links: if you buy through them, SlabVault may earn a commission. It never changes the price you pay, and SlabVault never sells, holds or ships cards." },
   { q: "Can I cancel?", a: "Yes, anytime from Settings → Manage billing in the app. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law." },
-  { q: "Can I delete my account?", a: "Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data, and cancels any subscription." },
+  { q: "Can I delete my account?", a: `Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data, and cancels any subscription. You can also use the Delete your account page (getslabvault.com/delete-account) or email ${PRIVACY_EMAIL} from the account address with the subject "Delete my account".` },
   { q: "How do I reach you?", a: `Email ${SUPPORT_EMAIL} for help, billing or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.` },
   { q: "Who is it for?", a: "Adult collectors (18+) of graded sports cards and Pokémon / TCG slabs. It's a tracking tool, not financial advice." },
 ];
 
-export function Faq() {
+const PLAY_FAQ_SKIP = new Set(["What does Founding Member mean?", "Does SlabVault earn money from links?", "Can I cancel?"]);
+
+const PLAY_FAQ_ANSWERS: Record<string, string> = {
+  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
+  "Can I delete my account?": `Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data. You can also use the Delete your account page (getslabvault.com/delete-account) or email ${PRIVACY_EMAIL} from the account address with the subject "Delete my account".`,
+  "How do I reach you?": `Email ${SUPPORT_EMAIL} for help or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.`,
+};
+
+/** Homepage FAQ rows. Play mode drops billing, plan-tier and affiliate-commission copy. */
+export function faqItemsFor(twa: boolean): { q: string; a: string }[] {
+  if (!twa) return FAQ_ITEMS;
+  return FAQ_ITEMS.flatMap((f) => {
+    if (PLAY_FAQ_SKIP.has(f.q)) return [];
+    const a = PLAY_FAQ_ANSWERS[f.q];
+    return [{ q: f.q, a: a ?? f.a }];
+  });
+}
+
+export function Faq({ twa = false }: { twa?: boolean } = {}) {
+  const items = faqItemsFor(twa);
   return (
     <section id="faq" className={`${section} scroll-mt-20`}>
       <div className={`${container} max-w-[880px]`}>
         <p className={eyebrow}>FAQ</p>
         <h2 className={h2}>Questions</h2>
         <div className="mt-8 space-y-3">
-          {FAQ_ITEMS.map((f) => (
+          {items.map((f) => (
             <details key={f.q} className="rounded-2xl border border-[#2A313C] bg-[#11161D]">
               <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-5 py-3 text-left text-[16px] font-semibold text-[#E6EDF3]">
                 {f.q}

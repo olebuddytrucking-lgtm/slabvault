@@ -1,19 +1,24 @@
+"use client";
+
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { VaultDial } from "@/components/home/Logo";
 import { NavAutoClose } from "@/components/home/NavAutoClose";
 import { btnGold, container } from "@/components/home/ui";
+import { useTwa } from "@/components/twa-provider";
 
 const linkCls =
   "flex min-h-12 items-center rounded-lg px-3 text-[15px] text-[#E6EDF3] hover:bg-[#161B22] lg:min-h-0 lg:py-2 lg:text-sm lg:text-[#AEB8C4] lg:hover:bg-transparent lg:hover:text-[#E6EDF3]";
 
-export function Nav({ showDeals }: { showDeals: boolean }) {
+export function Nav({ showDeals, twa = false }: { showDeals: boolean; twa?: boolean }) {
+  const hidePurchase = twa || useTwa();
   const links = [
-    { href: "#sell", label: "Where to sell" },
-    { href: "#grade", label: "Grade Check" },
-    ...(showDeals ? [{ href: "#deals", label: "Deals" }] : []),
-    { href: "#pricing", label: "Pricing" },
-    { href: "#faq", label: "FAQ" },
+    ...(!hidePurchase ? [{ href: "/#sell", label: "Where to sell" }] : []),
+    { href: "/#grade", label: "Grade Check" },
+    ...(showDeals && !hidePurchase ? [{ href: "/#deals", label: "Deals" }] : []),
+    ...(!hidePurchase ? [{ href: "/#pricing", label: "Pricing" }] : []),
+    { href: "/#faq", label: "FAQ" },
+    ...(!hidePurchase ? [{ href: "/get", label: "Get the app" }] : []),
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A313C]/70 bg-[#0A0D12]/90 backdrop-blur">
@@ -39,7 +44,9 @@ export function Nav({ showDeals }: { showDeals: boolean }) {
               </a>
             ))}
             <Link href="/login" className={linkCls}>Sign in</Link>
+            {!hidePurchase && (
             <Link href="/login" className={`${btnGold} mt-1 w-full lg:ml-2 lg:mt-0 lg:min-h-10 lg:w-auto lg:px-4 lg:text-sm`}>Start free</Link>
+            )}
           </div>
         </nav>
         <NavAutoClose toggleId="vh-nav-toggle" />

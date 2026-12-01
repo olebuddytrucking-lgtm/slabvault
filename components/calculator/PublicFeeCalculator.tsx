@@ -8,13 +8,13 @@ import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
 
 /** Labels come from config/fees.ts (one source for server and client). */
-export const CUSTODY_LABELS: Record<VaultCode, string> = Object.fromEntries(VAULT_CODES.map((c) => [c, c === "physical" ? "Physical Safe" : PLATFORM_FEES[c].label])) as Record<VaultCode, string>;
+export const CUSTODY_LABELS: Record<VaultCode, string> = Object.fromEntries(VAULT_CODES.map((c) => [c, c === "physical" ? "Your safe" : PLATFORM_FEES[c].label])) as Record<VaultCode, string>;
 const EXIT_LABELS: Record<VaultCode, string> = Object.fromEntries(VAULT_CODES.map((c) => [c, PLATFORM_FEES[c].exitLabel])) as Record<VaultCode, string>;
 const PRESETS = [100, 500, 1000, 2500, 10000];
 
 type Category = "sports" | "tcg";
 
-export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) {
+export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: VaultFeeRule[]; hideCta?: boolean }) {
   const [price, setPrice] = useState("1000");
   const [category, setCategory] = useState<Category>("sports");
   const [from, setFrom] = useState<VaultCode>("physical");
@@ -112,8 +112,32 @@ export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) 
         </div>
       )}
 
-      {/* Comparison table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70">
+      {/* Comparison: stacked cards on a phone, table from md up so nothing clips. */}
+      <ul className="space-y-2 md:hidden">
+        {rec.options.map((o) => {
+          const isBest = o.vaultCode === rec.best.vaultCode;
+          const deductions = round2(o.flatDeductions + o.transferCost);
+          return (
+            <li key={o.vaultCode} className={cn("rounded-xl border p-3", isBest ? "border-emerald-500/40 bg-emerald-500/[0.07]" : "border-slate-800 bg-slate-900/70")}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
+                    {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
+                  </div>
+                </div>
+                <p className={cn("shrink-0 tabular text-base font-semibold", isBest ? "text-emerald-300" : "text-slate-50")}>{formatUsd(o.netAfterTransfer)}</p>
+              </div>
+              <p className="mt-2 text-[11px] leading-snug text-slate-400">
+                Fee −{formatUsd(o.feeAmount)}
+                {deductions ? ` · ship/move −${formatUsd(deductions)}` : ""}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70 md:block">
         <table className="w-full min-w-[720px] text-sm">
           <caption className="sr-only">Net payout by platform for a {formatUsd(gross)} {category === "tcg" ? "Pokémon / TCG" : "sports card"} slab currently in {CUSTODY_LABELS[from]}</caption>
           <thead className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500">
@@ -172,7 +196,7 @@ export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) 
       </p>
 
       {/* Sticky CTA */}
-      <div className="sticky bottom-3 z-20">
+      {!hideCta && <div className="sticky bottom-3 z-20">
         <Link
           href={`/?ref=calculator&cat=${category}`}
           className="group flex flex-col items-start gap-3 rounded-2xl border border-emerald-500/50 bg-slate-950/95 p-4 shadow-2xl shadow-emerald-950/50 backdrop-blur transition-colors hover:border-emerald-400 sm:flex-row sm:items-center sm:justify-between"
@@ -184,7 +208,7 @@ export function PublicFeeCalculator({ feeRules }: { feeRules: VaultFeeRule[] }) 
             Track your first 25 slabs free <ArrowRight className="size-4" />
           </span>
         </Link>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -20,5 +20,20 @@
     "app/api/reports/insurance/route.ts": {
       "maxDuration": 30
     }
-  }
+  },
+  "headers": [
+    {
+      "source": "/downloads/slabvault.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"slabvault.apk\""
+        }
+      ]
+    }
+  ]
 }

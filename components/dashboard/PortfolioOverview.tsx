@@ -1,21 +1,23 @@
 "use client";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, Landmark, Radar, Wallet, Zap } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Landmark, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CATEGORY_COLORS, VAULT_COLORS } from "@/lib/constants";
-import { cn, formatPct, formatSignedUsd, formatUsd } from "@/lib/utils";
+import { cn, formatPct, formatSignedUsd, formatUsd, round2 } from "@/lib/utils";
+import { useTwa } from "@/components/twa-provider";
+import { hideLockedExitUi } from "@/lib/play-exit-ui";
 import type { AllocationSlice, PortfolioHistoryPoint, PortfolioKpis, VaultCode } from "@/types/database";
 
-function Kpi({ label, value, sub, icon: Icon, tone = "default", onClick }: { label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: "default" | "gain" | "loss" | "vault"; onClick?: () => void }) {
+function Kpi({ label, value, sub, icon: Icon, tone = "default", onClick, className }: { label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: "default" | "gain" | "loss" | "vault"; onClick?: () => void; className?: string }) {
   return (
-    <Card className={cn("relative overflow-hidden", onClick && "cursor-pointer transition-colors hover:border-slate-600")} onClick={onClick}>
+    <Card className={cn("relative overflow-hidden", onClick && "cursor-pointer transition-colors hover:border-slate-600", className)} onClick={onClick}>
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">{label}</span>
           <Icon className={cn("size-4", tone === "gain" ? "text-emerald-400" : tone === "loss" ? "text-rose-400" : tone === "vault" ? "text-amber-400" : "text-slate-500")} />
         </div>
         <p className={cn("tabular mt-2 text-2xl font-semibold tracking-tight", tone === "gain" ? "text-emerald-400" : tone === "loss" ? "text-rose-400" : "text-slate-50")}>{value}</p>
-        {sub && <div className="mt-1 text-xs text-slate-400">{sub}</div>}
+        {sub && <div className="mt-1 text-xs leading-snug text-slate-400 break-words">{sub}</div>}
       </CardContent>
     </Card>
   );
@@ -28,35 +30,38 @@ export function PortfolioOverview({
   history,
   byVault,
   byCategory,
-  onOpenArbitrage,
+  exitOptimizer = false,
 }: {
   kpis: PortfolioKpis;
   history: PortfolioHistoryPoint[];
   byVault: AllocationSlice[];
   byCategory: AllocationSlice[];
-  onOpenArbitrage: () => void;
+  exitOptimizer?: boolean;
 }) {
+  const hideLocked = hideLockedExitUi(useTwa(), exitOptimizer);
   const pnlTone = kpis.unrealizedPnl >= 0 ? "gain" : "loss";
   const first = history[0];
   const last = history[history.length - 1];
   const change30 = first && last && first.gross > 0 ? ((last.gross - first.gross) / first.gross) * 100 : 0;
   const feeDrag = kpis.totalGross - kpis.totalNet;
+  // Keep this figure consistent with the whole-dollar uplift shown on "If you sold today" ($4,842.31 + $237 = $5,079.31).
+  const displayedBestExit = round2(kpis.totalNet + Math.round(kpis.optimizerUpliftTotal));
   const catTotal = byCategory.reduce((s, c) => s + c.value, 0);
 
   return (
     <section className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Gross Market Value" value={formatUsd(kpis.totalGross, { compact: true })} icon={Wallet} sub={<span>{kpis.slabCount} slabs · <span className={change30 >= 0 ? "text-emerald-400" : "text-rose-400"}>{formatPct(change30)} 30d</span></span>} />
-        <Kpi label="Net Liquidation" value={formatUsd(kpis.totalNet, { compact: true })} icon={Landmark} tone="vault" sub={<span>−{formatUsd(feeDrag, { whole: true })} vault fees{kpis.optimizerUpliftTotal > 0 && <> · <span className="text-emerald-400">+{formatUsd(kpis.optimizerUpliftTotal, { whole: true })} via optimizer</span></>}</span>} />
-        <Kpi label="Unrealized P&L" value={formatSignedUsd(kpis.unrealizedPnl)} icon={kpis.unrealizedPnl >= 0 ? ArrowUpRight : ArrowDownRight} tone={pnlTone} sub={<span>{formatPct(kpis.unrealizedPnlPct)} on {formatUsd(kpis.totalCost, { whole: true })} basis (net of fees)</span>} />
-        <Kpi label="Arbitrage Spreads" value={String(kpis.activeArbitrageSpreads)} icon={kpis.activeArbitrageSpreads > 0 ? Zap : Radar} tone={kpis.activeArbitrageSpreads > 0 ? "gain" : "default"} sub="Spread > $15 & ROI > 12% · tap to view" onClick={onOpenArbitrage} />
+        <Kpi label="If you sold today" value={formatUsd(kpis.totalNet, { compact: true })} icon={Landmark} tone="vault" sub={<span>−{formatUsd(feeDrag, { whole: true })} vault fees{!hideLocked && kpis.optimizerUpliftTotal > 0 && <><br /><span className="text-emerald-400">+{formatUsd(kpis.optimizerUpliftTotal, { whole: true })} if you sell where it nets the most</span></>}</span>} />
+        <Kpi label="Unrealized P&L" value={formatSignedUsd(kpis.unrealizedPnl)} icon={kpis.unrealizedPnl >= 0 ? ArrowUpRight : ArrowDownRight} tone={pnlTone} sub={<span>{formatPct(kpis.unrealizedPnlPct)} on {formatUsd(kpis.totalCost, { whole: true })} basis (net of fees)</span>} className={hideLocked ? "col-span-2" : undefined} />
+        {!hideLocked && <Kpi label="Best place to sell" value={formatUsd(displayedBestExit, { compact: true })} icon={Landmark} tone="gain" sub={kpis.optimizerUpliftTotal > 0 ? (kpis.bestExitLabel ? `Nets the most at ${kpis.bestExitLabel}` : "If you sell where it nets the most") : "Your current vaults already net the most"} />}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
         <Card className="flex flex-col lg:col-span-2">
           <CardHeader>
             <CardTitle>30-day portfolio value</CardTitle>
-            <CardDescription>Gross market value vs. true net liquidation (after current-vault fees)</CardDescription>
+            <CardDescription>Gross vs. take-home if you sold today</CardDescription>
           </CardHeader>
           <CardContent className="h-64 min-h-64 flex-1 pl-0">
             <ResponsiveContainer width="100%" height="100%">
@@ -76,7 +81,7 @@ export function PortfolioOverview({
                 <YAxis tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={(v: number) => formatUsd(v, { compact: true, whole: true })} width={64} axisLine={false} tickLine={false} domain={["auto", "auto"]} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v) => formatUsd(Number(v))} labelStyle={{ color: "#94a3b8" }} />
                 <Area type="monotone" dataKey="gross" name="Gross" stroke="#10b981" strokeWidth={2} fill="url(#gGross)" />
-                <Area type="monotone" dataKey="net" name="Net liquidation" stroke="#f59e0b" strokeWidth={1.5} fill="url(#gNet)" />
+                <Area type="monotone" dataKey="net" name="If you sold today" stroke="#f59e0b" strokeWidth={1.5} fill="url(#gNet)" />
                 <Area type="stepAfter" dataKey="cost" name="Cost basis" stroke="#64748b" strokeDasharray="4 4" strokeWidth={1} fill="transparent" />
               </AreaChart>
             </ResponsiveContainer>

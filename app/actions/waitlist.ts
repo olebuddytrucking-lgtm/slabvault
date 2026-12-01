@@ -34,3 +34,28 @@ export async function joinGradeCheckWaitlist(_prev: WaitlistState, form: FormDat
   }
   return { status: "ok", message: "You're on the list. We'll email you once when Grade Check launches." };
 }
+
+/** Play Store testers list from /get. Emails go in play_testers_waitlist. */
+export async function joinPlayTestersWaitlist(_prev: WaitlistState, form: FormData): Promise<WaitlistState> {
+  if (String(form.get("company") ?? "").trim()) {
+    return { status: "ok", message: "You're on the list. We'll email you when closed testing opens." };
+  }
+
+  const parsed = Email.safeParse(form.get("email"));
+  if (!parsed.success) return { status: "error", message: "Enter a valid email address." };
+
+  const ip = clientIp(await headers());
+  if (!hitRateLimit(`play-testers:ip:${ip}`, 5, Date.now(), 60 * 60 * 1000).ok) {
+    return { status: "error", message: "Too many tries. Please wait a bit and try again." };
+  }
+
+  if (!isSupabaseConfigured()) return { status: "ok", message: "You're on the list. (Demo mode: nothing was saved.)" };
+  const { error } = await createSupabaseAdminClient()
+    .from("play_testers_waitlist")
+    .insert({ email: parsed.data, source: "get" });
+  if (error && !/duplicate key/i.test(error.message)) {
+    console.error("[play-testers] insert failed:", error.message);
+    return { status: "error", message: "Couldn't save that right now. Please try again." };
+  }
+  return { status: "ok", message: "You're on the list. We'll email you when closed testing opens." };
+}

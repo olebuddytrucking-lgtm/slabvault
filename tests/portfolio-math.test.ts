@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { addDays, buildSnapshotSeries, gainPct, seriesChange, slabValue, snapshotRow, summarizePortfolio } from "../lib/portfolio-math";
 import type { VaultCode } from "../types/database";
 
-const LABELS: Record<VaultCode, string> = { psa_vault: "PSA Vault", courtyard: "Courtyard", ebay_vault: "eBay Vault", fanatics: "Fanatics Collect", physical: "Physical Safe" };
+const LABELS: Record<VaultCode, string> = { psa_vault: "PSA Vault", courtyard: "Courtyard", ebay_vault: "eBay Vault", fanatics: "Fanatics Collect", physical: "Your safe" };
 
 test("slab value precedence: market → my_value → cost", () => {
   assert.deepEqual(slabValue({ marketValue: 120, myValue: 90, costBasis: 50 }), { value: 120, source: "market" });

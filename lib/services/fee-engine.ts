@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Cross-Vault Net-Liquidation Fee Engine (pure, no I/O — safe on client & server)
 // ─────────────────────────────────────────────────────────────────────────────
-import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { DEFAULT_FEE_RULES, VAULT_LABELS } from "@/lib/constants";
 import { moveInCostFor } from "@/config/fees";
 import { round2 } from "@/lib/utils";
 import type {
@@ -95,7 +95,7 @@ export function findOptimalExitVault(
     return {
       ...net,
       vaultCode: rule.vault_code,
-      displayName: rule.display_name,
+      displayName: VAULT_LABELS[rule.vault_code] ?? rule.display_name,
       transferCost: tCost,
       netAfterTransfer: round2(Math.max(0, net.netPayout - tCost)),
       isCurrent: rule.vault_code === currentVault,
@@ -109,7 +109,7 @@ export function findOptimalExitVault(
     ({
       ...calculateNetLiquidation(grossValue, currentVault, vaults),
       vaultCode: currentVault,
-      displayName: currentVault,
+      displayName: VAULT_LABELS[currentVault] ?? currentVault,
       transferCost: 0,
       netAfterTransfer: calculateNetLiquidation(grossValue, currentVault, vaults).netPayout,
       isCurrent: true,
@@ -126,4 +126,23 @@ export function findOptimalExitVault(
     // Only recommend a move when it's worth the hassle (≥ $5 and ≥ 0.5%).
     shouldMove: !best.isCurrent && uplift >= 5 && uplift >= grossValue * 0.005,
   };
+}
+
+export function bestPlaceToSell(
+  slabs: { valuation: { exit: { best: { vaultCode: VaultCode; displayName: string; netAfterTransfer: number } } } }[],
+  totalNet: number,
+  optimizerUpliftTotal: number,
+): { bestExitNet: number; bestExitLabel: string | null } {
+  const totals = new Map<VaultCode, { label: string; net: number }>();
+  for (const s of slabs) {
+    const b = s.valuation.exit.best;
+    const cur = totals.get(b.vaultCode) ?? { label: b.displayName, net: 0 };
+    cur.net += b.netAfterTransfer;
+    totals.set(b.vaultCode, cur);
+  }
+  let lead: { label: string; net: number } | null = null;
+  for (const v of totals.values()) {
+    if (!lead || v.net > lead.net) lead = v;
+  }
+  return { bestExitNet: round2(totalNet + optimizerUpliftTotal), bestExitLabel: lead?.label ?? null };
 }

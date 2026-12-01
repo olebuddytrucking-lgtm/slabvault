@@ -11,12 +11,14 @@ import { certCache, resolveCert, saveSlabs } from "@/lib/services/slab-import";
 import { buildDashboardData } from "@/lib/services/portfolio";
 import { evaluateWatchAlerts, syncSpecQuotes } from "@/lib/services/quote-sync";
 import { notifyTriggeredAlerts } from "@/lib/services/email-alerts";
-import { assertCanAddSlabs, assertFeature, limitsFor } from "@/lib/tiers";
+import { assertCanAddSlabs, assertFeature, limitsFor, moveVaultCapMessage, type LimitAudience } from "@/lib/tiers";
+import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage, formatGrade } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
 import { buildManualLookup } from "@/lib/services/manual-slab";
 import { analyzeCsv, CSV_MAX_BYTES, CSV_MAX_ROWS } from "@/lib/csv-import";
 import { classifyCategory } from "@/lib/services/psa-api";
+import { clearUserSlabNote } from "@/lib/services/slab-notes";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
@@ -106,9 +108,10 @@ export async function addSingleSlab(input: z.input<typeof AddSingleSchema>): Pro
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
     const existing = await store.listUserSlabs(userId);
-    assertCanAddSlabs(profile.tier, existing, [parsed.data.vaultLocation]);
+    assertCanAddSlabs(profile.tier, existing, [parsed.data.vaultLocation], audience);
 
     const lookup = await resolveCert(store, parsed.data.certNumber);
     const { inserted } = await saveSlabs(store, userId, [
@@ -128,9 +131,10 @@ export async function addManualSlab(input: z.input<typeof ManualSchema>): Promis
   try {
     const d = parsed.data;
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
     const existing = await store.listUserSlabs(userId);
-    assertCanAddSlabs(profile.tier, existing, [d.vaultLocation]);
+    assertCanAddSlabs(profile.tier, existing, [d.vaultLocation], audience);
 
     const certNumber = d.certNumber || `MANUAL-${Date.now().toString(36).toUpperCase()}`;
     if (existing.some((s) => s.grader === d.grader && s.cert_number === certNumber)) {
@@ -170,6 +174,7 @@ export async function importCsvSlabs(input: {
   if (input.csv.length > CSV_MAX_BYTES) return { ok: false, error: "That file is over 1 MB. Split it into smaller files." };
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const analysis = analyzeCsv(input.csv);
     if (analysis.headerMissing.length) return { ok: false, error: `Missing column(s): ${analysis.headerMissing.join(", ")}. Download the template to see the format.` };
 
@@ -214,7 +219,7 @@ export async function importCsvSlabs(input: {
     if (items.length === 0) return { ok: true, data: { imported: 0, skipped } };
 
     const profile = await store.getProfile(userId, email);
-    assertCanAddSlabs(profile.tier, existing, items.map((i) => i.vault));
+    assertCanAddSlabs(profile.tier, existing, items.map((i) => i.vault), audience);
     const { inserted } = await saveSlabs(store, userId, items);
     revalidatePath("/");
     return { ok: true, data: { imported: inserted.length, skipped } };
@@ -230,8 +235,9 @@ export async function bulkImportSlabs(
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
-    assertFeature(profile.tier, "bulkImport", "Bulk cert import");
+    assertFeature(profile.tier, "bulkImport", "Bulk cert import", audience);
 
     const tokens = parsed.data.rawCerts.split(/[\s,;|]+/).map((t) => t.trim()).filter(Boolean);
     const skipped: { cert: string; reason: string }[] = [];
@@ -255,7 +261,7 @@ export async function bulkImportSlabs(
       }
       return true;
     });
-    assertCanAddSlabs(profile.tier, existing, toImport.map(() => parsed.data.vaultLocation));
+    assertCanAddSlabs(profile.tier, existing, toImport.map(() => parsed.data.vaultLocation), audience);
 
     // Respect PSA quota: stop cleanly once the daily budget can't cover another lookup.
     const items = [];
@@ -310,12 +316,13 @@ export async function updateSlab(input: z.input<typeof UpdateSchema>): Promise<A
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     if (parsed.data.vaultLocation) {
       const profile = await store.getProfile(userId, email);
       const others = (await store.listUserSlabs(userId)).filter((s) => s.id !== parsed.data.slabId);
       const vaults = new Set([...others.map((s) => s.vault_location), parsed.data.vaultLocation]);
       if (vaults.size > limitsFor(profile.tier).maxVaults) {
-        return { ok: false, error: `Your plan tracks ${limitsFor(profile.tier).maxVaults} vaults. Upgrade to move a slab into ${VAULT_LABELS[parsed.data.vaultLocation]}.` };
+        return { ok: false, error: moveVaultCapMessage(limitsFor(profile.tier).maxVaults, VAULT_LABELS[parsed.data.vaultLocation], audience) };
       }
     }
     const patch: Record<string, unknown> = {};
@@ -357,8 +364,9 @@ const csvCell = (v: unknown) => {
 export async function exportPortfolioCsv(): Promise<ActionResult<{ filename: string; csv: string }>> {
   try {
     const { store, userId, email } = await requireSession();
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const data = await buildDashboardData(store, userId, email);
-    assertFeature(data.profile.tier, "csvExport", "CSV tax/basis export");
+    assertFeature(data.profile.tier, "csvExport", "CSV tax/basis export", audience);
 
     const header = [
       "cert_number", "grader", "title", "category", "sport_or_game", "year", "set", "card_number", "variant", "grade",
@@ -398,6 +406,21 @@ export async function loadDemoPortfolio(): Promise<ActionResult<DemoSeedResult>>
     const result = await seedDemoPortfolio(store, userId);
     revalidatePath("/");
     return { ok: true, data: result };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Clears the notes field on one of the signed-in user's slabs. The slab itself is kept. */
+export async function deleteSlabNote(slabId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  const parsed = IdSchema.safeParse(slabId);
+  if (!parsed.success) return { ok: false, error: "Invalid slab id" };
+  try {
+    const { store, userId } = await requireSession();
+    const { cleared } = await clearUserSlabNote(store, userId, parsed.data);
+    if (!cleared) return { ok: false, error: "Slab not found" };
+    revalidatePath("/");
+    return { ok: true, data: { deleted: true } };
   } catch (err) {
     return fail(err);
   }

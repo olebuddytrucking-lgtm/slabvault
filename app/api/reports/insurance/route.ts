@@ -4,7 +4,8 @@ import { getSessionContext } from "@/lib/data";
 import { basisFromSource, formatReportDate, sanitizeOwnerName, type ReportItem } from "@/lib/insurance-format";
 import { renderInsuranceReport } from "@/lib/services/insurance-report";
 import { buildDashboardData } from "@/lib/services/portfolio";
-import { limitsFor } from "@/lib/tiers";
+import { insuranceReportMessage, limitsFor, type LimitAudience } from "@/lib/tiers";
+import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -19,7 +20,8 @@ export async function GET(req: NextRequest) {
     const { store, userId, email } = ctx;
     const profile = await store.getProfile(userId, email);
     if (!limitsFor(profile.tier).insuranceReport) {
-      return NextResponse.json({ error: "The insurance report is a Collector Pro feature. Upgrade to unlock it." }, { status: 403 });
+      const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
+      return NextResponse.json({ error: insuranceReportMessage(audience) }, { status: 403 });
     }
 
     const data = await buildDashboardData(store, userId, email);

@@ -103,7 +103,7 @@ export const CONFIG_FEE_RULES: VaultFeeRule[] = PLATFORM_ORDER.map((code) => {
   const f = PLATFORM_FEES[code];
   return {
     vault_code: code,
-    display_name: code === "physical" ? "Physical Safe" : f.label,
+    display_name: code === "physical" ? "Your safe" : f.label,
     seller_fee_pct: f.sellerFeePct,
     high_value_threshold: f.highValueThreshold,
     high_value_fee_pct: f.highValueFeePct,

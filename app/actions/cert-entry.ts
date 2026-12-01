@@ -7,7 +7,8 @@ import { parseCertInput } from "@/lib/cert-parse";
 import { lookupCertEntry, type CertEntryResult } from "@/lib/services/cert-lookup";
 import { buildManualLookup } from "@/lib/services/manual-slab";
 import { certCache, saveSlabs } from "@/lib/services/slab-import";
-import { assertCanAddSlabs } from "@/lib/tiers";
+import { assertCanAddSlabs, type LimitAudience } from "@/lib/tiers";
+import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
 
@@ -74,7 +75,8 @@ export async function addCertEntrySlab(input: z.input<typeof AddSchema>): Promis
     const { store, userId, email } = await requireSession();
     const profile = await store.getProfile(userId, email);
     const owned = await store.listUserSlabs(userId);
-    assertCanAddSlabs(profile.tier, owned, [d.vaultLocation]);
+    const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
+    assertCanAddSlabs(profile.tier, owned, [d.vaultLocation], audience);
 
     let lookup: CertLookupResult;
     if (d.details) {

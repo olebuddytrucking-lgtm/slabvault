@@ -244,6 +244,10 @@ export interface PortfolioKpis {
   activeArbitrageSpreads: number;
   slabCount: number;
   optimizerUpliftTotal: number;
+  /** Net take-home if every slab is sold at its best-exit vault. */
+  bestExitNet: number;
+  /** Vault label that accounts for the most optimal-exit net, or null if none. */
+  bestExitLabel: string | null;
 }
 
 export interface AllocationSlice {

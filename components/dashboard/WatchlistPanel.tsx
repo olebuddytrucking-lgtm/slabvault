@@ -8,10 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select } from "@/components/ui/input";
 import { GradeBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
+import { useTwa } from "@/components/twa-provider";
+import { playSafeHref } from "@/lib/affiliate";
 import { formatUsd } from "@/lib/utils";
 import type { TierLimits, WatchlistItem } from "@/types/database";
 
 export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[]; specs: { id: string; title: string }[]; limits: TierLimits }) {
+  const twa = useTwa();
   const [specId, setSpecId] = useState("");
   const [target, setTarget] = useState("");
   const [spread, setSpread] = useState("");
@@ -40,8 +43,8 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
     <div className="space-y-3">
     <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs leading-5 text-slate-400">
       <strong className="text-slate-200">What the watchlist tracks:</strong> each alert follows one card (a specific card and grade) that you don&apos;t own yet. Set a
-      target buy price and the alert fires when the lowest eBay Buy-It-Now price plus shipping is at or below it. On Flipper you can also alert on a minimum net
-      arbitrage spread. Prices are checked once a day and you get an email when an alert fires. <span className="text-sky-300">Coming soon:</span> alerts start
+      target buy price and the alert fires when the lowest eBay Buy-It-Now price plus shipping is at or below it.
+      {!twa && " On Flipper you can also alert on a minimum net arbitrage spread."} Prices are checked once a day and you get an email when an alert fires. <span className="text-sky-300">Coming soon:</span> alerts start
       firing once live eBay comps are switched on; until then you can set them up and they&apos;ll be ready.
     </p>
     <div className="grid gap-3 lg:grid-cols-3">
@@ -69,7 +72,7 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
             <Label htmlFor="w-spread" className="flex items-center gap-1">
               Alert when net spread ≥ ($) {!limits.spreadAlerts && <Lock className="size-3 text-amber-400" />}
             </Label>
-            <Input id="w-spread" type="number" min="1" step="1" inputMode="decimal" value={spread} onChange={(e) => setSpread(e.target.value)} placeholder={limits.spreadAlerts ? "e.g. 50" : "Flipper plan"} disabled={!limits.spreadAlerts} />
+            <Input id="w-spread" type="number" min="1" step="1" inputMode="decimal" value={spread} onChange={(e) => setSpread(e.target.value)} placeholder={limits.spreadAlerts ? "e.g. 50" : (twa ? "Not available" : "Flipper plan")} disabled={!limits.spreadAlerts} />
           </div>
           <Button className="w-full" onClick={submit} disabled={!specId || (!target && !spread) || pending || full}>
             <BellPlus />{full ? "Limit reached" : "Save alert"}
@@ -102,8 +105,8 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
                   <p className="text-slate-500">Net spread</p>
                   <p className={`tabular font-semibold ${w.currentSpread && w.currentSpread > 0 ? "text-emerald-400" : "text-slate-400"}`}>{w.currentSpread != null ? formatUsd(w.currentSpread) : "—"}</p>
                 </div>
-                {w.lowestAskUrl && (
-                  <a href={w.lowestAskUrl} target="_blank" rel="noopener noreferrer sponsored">
+                {playSafeHref(w.lowestAskUrl, twa) && (
+                  <a href={playSafeHref(w.lowestAskUrl, twa)!} target="_blank" rel={twa ? "noopener noreferrer" : "noopener noreferrer sponsored"}>
                     <Button size="icon" variant="ghost" title="Open listing"><ExternalLink /></Button>
                   </a>
                 )}

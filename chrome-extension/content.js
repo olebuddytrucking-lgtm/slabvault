@@ -10,7 +10,7 @@
     ["courtyard", "Courtyard"],
     ["ebay_vault", "eBay Vault"],
     ["fanatics", "Fanatics Collect"],
-    ["physical", "Physical Safe"],
+    ["physical", "Your safe"],
   ];
 
   const usd = (n) =>
