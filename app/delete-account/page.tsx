@@ -21,11 +21,32 @@ const DELETE_MAIL = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent("Delet
 
 export default function DeleteAccountPage() {
   return (
-    <LegalShell title="Delete your account" updated="November 30, 2026">
+    <LegalShell title="Delete your account" updated="December 1, 2026">
       <p>
         You can delete your SlabVault account and its data without using the Android app. Use either option below.
         We complete email requests within 30 days. Deleting an account yourself is immediate and can&apos;t be undone.
       </p>
+
+      <h2>Delete individual items without deleting your account</h2>
+      <p>You can remove parts of your data and still keep your login.</p>
+      <ul>
+        <li>
+          <strong>Slabs:</strong> sign in, open your collection, open the slab, and choose <em>Remove</em>.
+          You can also remove a slab from the inventory list. This can&apos;t be undone, and it also deletes any notes on that slab.
+        </li>
+        <li>
+          <strong>Notes:</strong> notes are stored on each slab. Removing that slab also deletes its notes.
+          There is no in-app way today to clear a note while keeping the slab. Email{" "}
+          <a className="text-emerald-400 underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>{" "}
+          if you want a note removed without removing the slab.
+        </li>
+        <li>
+          <strong>Waitlist emails:</strong> to leave the Play tester waitlist (from the{" "}
+          <Link className="text-emerald-400 underline" href="/get">Get the app</Link> page) or the Grade Check waitlist, email{" "}
+          <a className="text-emerald-400 underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>{" "}
+          from the address you signed up with. You do not have to delete your account.
+        </li>
+      </ul>
 
       <h2>How to request deletion</h2>
       <ul>

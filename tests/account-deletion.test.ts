@@ -91,8 +91,17 @@ describe("deletion docs and public page", () => {
     assert.match(page, /1 hour on our current Hobby plan/);
     assert.match(page, /1 day on our current Free plan/);
     assert.match(page, /Auth audit logs: 24 hours/);
+    assert.match(page, /Delete individual items without deleting your account/);
+    assert.match(page, /choose <em>Remove<\/em>/);
+    assert.match(page, /notes are stored on each slab/i);
+    assert.match(page, /no in-app way today to clear a note/);
+    assert.match(page, /Play tester waitlist/);
+    assert.match(page, /Grade Check waitlist/);
+    assert.match(page, /href="\/get"/);
     assert.doesNotMatch(page, /isTwaServer|useTwa|hidePurchase/);
     assert.doesNotMatch(page, /Server logs[^.]{0,80}30 days/);
+    assert.doesNotMatch(page, /[Ss]ettings.{0,80}[Ww]aitlist/);
+    assert.doesNotMatch(page, /clear a note in the app/);
     assert.match(privacy, /href="\/delete-account"/);
     assert.match(privacy, /play_testers_waitlist|Play tester waitlist/);
     assert.match(privacy, /cost basis/i);
@@ -100,6 +109,8 @@ describe("deletion docs and public page", () => {
     assert.match(privacy, /kept for 1 day on our current Free plan/);
     assert.match(privacy, /Auth audit logs are kept for 24 hours/);
     assert.match(privacy, /stores the IP address on your login session/);
+    assert.match(privacy, /no in-app way today to clear a note/);
+    assert.match(privacy, /without deleting your account/);
     assert.doesNotMatch(privacy, /kept for 30 days and then deleted/);
     assert.match(footer, /\/delete-account/);
   });

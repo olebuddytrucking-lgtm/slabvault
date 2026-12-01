@@ -14,7 +14,7 @@ const CONTACT = PRIVACY_EMAIL;
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated="November 30, 2026">
+    <LegalShell title="Privacy Policy" updated="December 1, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
@@ -71,7 +71,10 @@ export default function PrivacyPage() {
       </ul>
 
       <h2>Keeping and deleting your data</h2>
-      <p>We keep your data while your account is active. You can delete any slab yourself at any time.</p>
+      <p>
+        We keep your data while your account is active. You can delete any slab yourself at any time: sign in, open the slab, and choose <em>Remove</em>, or remove it from the inventory list. Notes are stored on each slab and are deleted when you remove that slab; there is no in-app way today to clear a note while keeping the slab. To leave the Play tester waitlist or the Grade Check waitlist without deleting your account, or to ask us to remove a note without removing the slab, email{" "}
+        <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+      </p>
       <p>
         <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history, extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
