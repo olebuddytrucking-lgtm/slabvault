@@ -91,6 +91,9 @@ describe("deletion docs and public page", () => {
     assert.match(page, /1 hour on our current Hobby plan/);
     assert.match(page, /1 day on our current Free plan/);
     assert.match(page, /Auth audit logs: 24 hours/);
+    assert.match(page, /Sentry does not store IP addresses/);
+    assert.match(page, /Prevent storing of IP addresses/);
+    assert.doesNotMatch(page, /unless their .{0,80}Prevent storing/);
     assert.match(page, /Delete individual items without deleting your account/);
     assert.match(page, /choose <em>Remove<\/em>/);
     assert.match(page, /choose <em>Delete note<\/em>/);
@@ -110,6 +113,9 @@ describe("deletion docs and public page", () => {
     assert.match(privacy, /kept for 1 day on our current Free plan/);
     assert.match(privacy, /Auth audit logs are kept for 24 hours/);
     assert.match(privacy, /stores the IP address on your login session/);
+    assert.match(privacy, /Sentry does not store IP addresses/);
+    assert.match(privacy, /Prevent storing of IP addresses/);
+    assert.doesNotMatch(privacy, /unless their .{0,80}Prevent storing/);
     assert.match(privacy, /choose <em>Delete note<\/em>/);
     assert.match(privacy, /without deleting your account/);
     assert.doesNotMatch(privacy, /no in-app way today to clear a note/);

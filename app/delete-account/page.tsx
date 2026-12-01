@@ -74,7 +74,7 @@ export default function DeleteAccountPage() {
       <ul>
         <li><strong>Vercel runtime and request logs</strong> (which can include an IP address): 1 hour on our current Hobby plan, then deleted. We have no log drains that would keep them longer.</li>
         <li><strong>Supabase API/edge logs</strong> (which include the client IP): 1 day on our current Free plan. Auth audit logs: 24 hours. The IP address stored on your login session is deleted when the session ends or the account is deleted.</li>
-        <li><strong>Crash reports</strong> in Sentry: kept on Sentry&apos;s normal retention schedule, without your collection or payment details. The app does not send default personal information; Sentry may still infer an IP from the request that delivers a report unless their &ldquo;Prevent storing of IP addresses&rdquo; setting is on.</li>
+        <li><strong>Crash reports</strong> in Sentry: kept on Sentry&apos;s normal retention schedule, without your collection or payment details. The app does not send default personal information. Sentry does not store IP addresses: the &ldquo;Prevent storing of IP addresses&rdquo; setting is on.</li>
         <li><strong>Anonymized deal-click counts:</strong> the click stays as a count, with your account id removed.</li>
         <li><strong>Stripe payment records:</strong> Stripe keeps its own records as tax and payment law require. We never store your full card number.</li>
       </ul>
