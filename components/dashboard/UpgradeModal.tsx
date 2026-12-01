@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { useAction } from "@/components/dashboard/use-action";
 import { FOUNDING_MEMBER_SEATS, TIER_PRICING } from "@/lib/constants";
+import { foundingPriceLockSentence } from "@/lib/price-copy";
 import { cn } from "@/lib/utils";
 import { PLAN_FEATURES } from "@/lib/plan-features";
 import { PlanFeatureList } from "@/components/ui/plan-features";
@@ -80,7 +81,7 @@ export function UpgradeModal({
         <div className="text-sm">
           <p className="font-semibold text-amber-200">Founding Member Pass</p>
           <p className="text-xs text-slate-300">
-            The first {FOUNDING_MEMBER_SEATS} paid members keep today&apos;s price for as long as they stay subscribed, and get a direct line to the founder for feature requests. PSA cert lookup, live eBay comps, the arbitrage scanner and bulk cert import are coming soon and are included in your plan when they ship.
+            {foundingPriceLockSentence(TIER_PRICING.pro.price, TIER_PRICING.flipper.price)} The first {FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. PSA cert lookup, live eBay comps, the arbitrage scanner and bulk cert import are coming soon and are included in your plan when they ship.
           </p>
         </div>
       </div>

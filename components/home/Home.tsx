@@ -1,6 +1,7 @@
 import { homeFontClass } from "@/app/fonts";
 import type { Deal } from "@/lib/deals/store";
 import type { PublicPricing } from "@/lib/pricing";
+import { formatPlanPriceLabel } from "@/lib/price-copy";
 import { DashboardPreview } from "@/components/home/DashboardPreview";
 import { DealsRadar } from "@/components/home/DealsRadar";
 import { Faq } from "@/components/home/Faq";
@@ -36,7 +37,7 @@ export function Home({ pricing, deals, gradeCheckLive, twa = false }: { pricing:
         {!twa && deals.length > 0 && <DealsRadar deals={deals} />}
         <FeatureGrid twa={twa} />
         {!twa && <Pricing pricing={pricing} />}
-        <Faq twa={twa} />
+        <Faq twa={twa} prices={{ pro: formatPlanPriceLabel(pricing.pro.amount, pricing.pro.interval), flipper: formatPlanPriceLabel(pricing.flipper.amount, pricing.flipper.interval) }} />
       </main>
       <Footer twa={twa} />
     </div>

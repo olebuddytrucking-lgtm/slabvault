@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Award, Lock } from "lucide-react";
 import { FOUNDING_MEMBER_SEATS, TIER_PRICING } from "@/lib/constants";
 import type { PublicPricing } from "@/lib/pricing";
+import { formatPlanPriceLabel, foundingPriceLockSentence } from "@/lib/price-copy";
 import { COMING_SOON_FEATURES, PLAN_FEATURES } from "@/lib/plan-features";
 import { PlanFeatureList } from "@/components/ui/plan-features";
 import { btnGold, btnOutline, container, eyebrow, h2, section } from "@/components/home/ui";
@@ -9,6 +10,8 @@ import { btnGold, btnOutline, container, eyebrow, h2, section } from "@/componen
 export function Pricing({ pricing }: { pricing: PublicPricing }) {
   const seats = pricing.foundingSeatsLeft;
   const showFounding = seats == null || seats > 0;
+  const proPrice = formatPlanPriceLabel(pricing.pro.amount, pricing.pro.interval);
+  const flipperPrice = formatPlanPriceLabel(pricing.flipper.amount, pricing.flipper.interval);
   const plans = [
     { id: "free", name: TIER_PRICING.free.label, price: "$0", note: "forever", cta: { label: "Start free", href: "/login" }, features: PLAN_FEATURES.free, highlight: false },
     { id: "pro", name: TIER_PRICING.pro.label, price: pricing.pro.amount, note: `per ${pricing.pro.interval}`, cta: { label: `Get ${TIER_PRICING.pro.label}`, href: "/checkout?plan=pro" }, features: PLAN_FEATURES.pro, highlight: true },
@@ -46,11 +49,11 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
               <div className="max-w-2xl">
                 <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#FFD27A]"><Award className="size-4" aria-hidden />Founding Members</p>
                 <h3 className="font-display mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Lock today&apos;s price for as long as you stay subscribed</h3>
-                <p className="mt-3 text-[17px] text-[#E6EDF3]">Plus a direct line to the founder. First {FOUNDING_MEMBER_SEATS} paid members only.</p>
+                <p className="mt-3 text-[17px] text-[#E6EDF3]">{foundingPriceLockSentence(proPrice, flipperPrice)} Plus a direct line to the founder. First {FOUNDING_MEMBER_SEATS} paid members only.</p>
                 {seats != null && (
                   <p className="mt-4 text-base font-semibold text-[#FFD27A]" data-seats-source="stripe" data-checked-at={pricing.foundingCheckedAt ?? undefined}>
-                    {seats} of {FOUNDING_MEMBER_SEATS} spots left
-                    <span className="ml-2 text-xs font-normal text-[#AEB8C4]">Live count. A spot reopens if a Founding Member cancels.</span>
+                    {seats} of {FOUNDING_MEMBER_SEATS} spots left.
+                    <span className="mt-1 block text-xs font-normal text-[#AEB8C4]">Live count. A spot reopens if a Founding Member cancels.</span>
                   </p>
                 )}
                 <div className="mt-5 rounded-2xl border border-[#2A313C] bg-[#0A0D12]/70 p-4">
@@ -61,8 +64,8 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
               </div>
               {pricing.billingEnabled && (
                 <div className="flex shrink-0 flex-col gap-3">
-                  <Link href="/checkout?plan=pro" className={btnGold}>{TIER_PRICING.pro.label} · {pricing.pro.amount}/mo</Link>
-                  <Link href="/checkout?plan=flipper" className={btnOutline}>{TIER_PRICING.flipper.label} · {pricing.flipper.amount}/mo</Link>
+                  <Link href="/checkout?plan=pro" className={btnGold}>{TIER_PRICING.pro.label} · {proPrice}</Link>
+                  <Link href="/checkout?plan=flipper" className={btnOutline}>{TIER_PRICING.flipper.label} · {flipperPrice}</Link>
                 </div>
               )}
             </div>
