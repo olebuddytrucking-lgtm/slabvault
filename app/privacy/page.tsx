@@ -40,6 +40,7 @@ export default function PrivacyPage() {
         <li>To run the app: show your portfolio, fee math, price alerts you set, and keep you signed in.</li>
         <li>To send emails you asked for: sign-in links, password resets, and watchlist alerts.</li>
         <li>To manage a paid plan if you have one.</li>
+        <li>To count visits and which pages are viewed, using Vercel Web Analytics, a cookieless first-party service. The data is aggregated, is not used to identify you, and is not used for advertising or cross-site tracking.</li>
       </ul>
 
       <h2>Third parties</h2>
@@ -61,7 +62,7 @@ export default function PrivacyPage() {
         <li><strong>Sign-in cookies</strong> (set by Supabase): keep you signed in. Required for the app to work.</li>
         <li><strong>Checkout:</strong> Stripe sets its own cookies on its checkout and billing pages to process payments and prevent fraud.</li>
         <li><strong>Play app:</strong> if you open SlabVault from the Google Play Android app, a cookie remembers that so we can hide purchasing in the app. It is not used for advertising.</li>
-        <li>We don&apos;t use advertising or cross-site tracking cookies, and we don&apos;t run third-party analytics on SlabVault pages.</li>
+        <li>We don&apos;t use advertising or cross-site tracking cookies.</li>
       </ul>
 
       <h2>What we don&apos;t do</h2>
