@@ -5,6 +5,7 @@ import { TwaProvider } from "@/components/twa-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 import { isTwaServer } from "@/lib/twa";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   // Canonical, Open Graph and Twitter URLs resolve against NEXT_PUBLIC_SITE_URL (https://getslabvault.com).
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ToastProvider>{children}</ToastProvider>
         </TwaProvider>
         <ServiceWorkerRegister />
+        <Analytics />
       </body>
     </html>
   );
