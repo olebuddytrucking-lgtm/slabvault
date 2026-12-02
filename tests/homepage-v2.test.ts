@@ -10,7 +10,7 @@ import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
 import { FEATURE_CARDS, featureCardLine } from "../config/features";
-import { PLAN_FEATURES, soonSuffix } from "../lib/plan-features";
+import { COMING_SOON_FEATURES, PLAN_FEATURES, soonSuffix } from "../lib/plan-features";
 import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, formatPlanPriceLabel, foundingPriceLockSentence } from "../lib/price-copy";
 import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
 
@@ -271,14 +271,23 @@ describe("Deals radar visibility", () => {
 describe("website review copy (pricing punctuation and founding price)", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-  it("adds a period after (coming soon) when a note follows, so the note does not run into the feature name", () => {
+  it("adds a period and a space after (coming soon) or (…ships) when a note follows, so the next sentence cannot run together", () => {
     const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts")!;
-    assert.equal(soonSuffix(free), "(coming soon).");
+    assert.equal(soonSuffix(free), "(coming soon). ");
     const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 watchlist alerts")!;
-    assert.equal(soonSuffix(pro), "(coming soon, included when it ships).");
+    assert.equal(soonSuffix(pro), "(coming soon, included when it ships). ");
     const noNote = PLAN_FEATURES.flipper.find((f) => f.text === "Instant spread alerts")!;
     assert.equal(soonSuffix(noNote), "(coming soon, included when it ships)");
     assert.equal(soonSuffix({ text: "Up to 25 slabs" }), null);
+    for (const list of [...Object.values(PLAN_FEATURES), COMING_SOON_FEATURES]) {
+      for (const f of list) {
+        const suffix = soonSuffix(f);
+        if (!suffix || !f.note) continue;
+        const joined = `${f.text} ${suffix}${f.note}`;
+        assert.doesNotMatch(joined, /\)\.[A-Za-z]/, joined);
+        assert.match(suffix, /\. $/);
+      }
+    }
   });
 
   it("names the plan prices founding members lock in, from code/Stripe labels, not a made-up founding SKU", () => {

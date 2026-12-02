@@ -25,12 +25,13 @@ export interface PlanFeature {
   soonInline?: string;
 }
 
-/** Inline "coming soon" tag, with a period when a note follows so the two don't run together. */
+/** Inline "coming soon" tag. When a note follows, add a period and a trailing space so the next sentence cannot run together in the HTML, even if the CSS line break is ignored. */
 export function soonSuffix(feature: PlanFeature): string | null {
   if (!feature.soon) return null;
   const tag = feature.soonInline ?? SOON_INLINE;
-  if (feature.note && !/[.!?]$/.test(tag)) return `${tag}.`;
-  return tag;
+  if (!feature.note) return tag;
+  const withPeriod = /[.!?]$/.test(tag) ? tag : `${tag}.`;
+  return `${withPeriod} `;
 }
 
 export type PlanId = "free" | "pro" | "flipper";
