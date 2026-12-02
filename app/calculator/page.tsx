@@ -4,7 +4,7 @@ import { VaultDial } from "@/components/home/Logo";
 import { PublicFeeCalculator } from "@/components/calculator/PublicFeeCalculator";
 import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
 import { DEFAULT_FEE_RULES, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
-import { calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
+import { buildCalculatorFaqs, netByExit } from "@/lib/calculator-faq";
 import { siteUrl } from "@/lib/site";
 import { formatUsd } from "@/lib/utils";
 import type { VaultFeeRule } from "@/types/database";
@@ -49,43 +49,11 @@ async function loadFeeRules(): Promise<VaultFeeRule[]> {
 }
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-function feeSummary(r: VaultFeeRule) {
-  const base = `${(r.seller_fee_pct * 100).toFixed(2).replace(/\.00$/, "")}%`;
-  const tier =
-    r.high_value_threshold != null && r.high_value_fee_pct != null
-      ? `, ${(r.high_value_fee_pct * 100).toFixed(2).replace(/\.00$/, "")}% at ${formatUsd(r.high_value_threshold, { whole: true })}+`
-      : "";
-  const extras = [r.flat_fee > 0 && `${formatUsd(r.flat_fee)} flat fee`, r.shipping_deduction > 0 && `${formatUsd(r.shipping_deduction)} shipping`, r.withdrawal_fee > 0 && `${formatUsd(r.withdrawal_fee)} to withdraw`]
-    .filter(Boolean)
-    .join(", ");
-  return `${base}${tier}${extras ? `; ${extras}` : ""}`;
-}
-
 export default async function CalculatorPage() {
   const rules = await loadFeeRules();
-  const byCode = Object.fromEntries(rules.map((r) => [r.vault_code, r]));
-  const at1000 = (code: VaultFeeRule["vault_code"]) => formatUsd(calculateNetLiquidation(1000, code, rules).netPayout);
-  // Same numbers as the main table's default view: a $1,000 slab starting in your safe, after move costs.
-  const fromSafe = Object.fromEntries(findOptimalExitVault(1000, "physical", rules).options.map((o) => [o.vaultCode, o]));
-
-  const faqs = [
-    {
-      q: "What are PSA Vault seller fees vs eBay Vault fees?",
-      a: `In SlabVault's current schedule, PSA Vault charges ${byCode.psa_vault ? feeSummary(byCode.psa_vault) : "a tiered seller fee"}, and eBay Vault charges ${byCode.ebay_vault ? feeSummary(byCode.ebay_vault) : "a tiered final value fee"}. On a $1,000 sale that nets about ${at1000("psa_vault")} in PSA Vault vs ${at1000("ebay_vault")} in eBay Vault.`,
-    },
-    {
-      q: "How much does Courtyard take on a buyback?",
-      a: `The calculator models Courtyard at ${byCode.courtyard ? feeSummary(byCode.courtyard) : "a flat marketplace fee"}, so a $1,000 sale nets about ${at1000("courtyard")}. Sending a slab into Courtyard first adds insured shipping, which the calculator includes when it's in another vault or your safe.`,
-    },
-    {
-      q: "Is it cheaper to sell a slab from my safe on eBay?",
-      a: `Selling it yourself on eBay is modeled at ${byCode.physical ? feeSummary(byCode.physical) : "eBay's standard trading card fee plus shipping"}, about ${at1000("physical")} net on $1,000. Vault platforms often net more on higher-value cards, but moving a slab costs withdrawal and shipping, so check the table for your price.`,
-    },
-    {
-      q: "Do these fees differ for Pokémon cards vs sports cards?",
-      a: "Not in the schedules this calculator uses: graded Pokémon / TCG slabs and graded sports cards are charged the same seller fee tiers on these platforms. Always confirm current terms with each platform before you sell.",
-    },
-  ];
+  // Table figures: a $1,000 slab starting in your safe, after move costs. The FAQ is built from the same engine and config.
+  const fromSafe = netByExit(rules, "physical");
+  const faqs = buildCalculatorFaqs(rules);
 
   const jsonLd = [
     {
