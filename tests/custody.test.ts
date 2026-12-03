@@ -116,7 +116,12 @@ describe("fees-unknown path", () => {
     const here = rec.options.find((o) => o.vaultCode === "psa_vault" && o.isCurrent);
     assert.ok(here);
     assert.equal(here!.transferCost, 0);
-    assert.equal(here!.netAfterTransfer, 940);
+    // Live PSA consignment grid: 10% at $1,000 → $900 sold where it sits.
+    assert.equal(here!.netAfterTransfer, 900);
+    const fanatics = rec.options.find((o) => o.vaultCode === "fanatics" && !o.isCurrent);
+    assert.ok(fanatics);
+    // Leaving PSA: $29.98 early withdrawal ($24.99 after 90 days) + $12 Fanatics move-in.
+    assert.equal(fanatics!.transferCost, 41.98);
   });
 });
 
