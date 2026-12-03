@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionContext } from "@/lib/data";
-import { isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
+import { isLegacyModeEnabled, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import { TIER_PRICING } from "@/lib/constants";
 import { playSettingsPlanLabel } from "@/lib/tiers";
 import { isTwaServer } from "@/lib/twa";
@@ -29,6 +29,12 @@ export default async function SettingsPage() {
         demo={!isSupabaseConfigured()}
         paid={profile.tier !== "free"}
       />
+      {isLegacyModeEnabled() && !twa && (
+        <Link href="/legacy" className="mt-8 flex min-h-11 items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-sm text-slate-200 hover:border-amber-400/60">
+          <span><span className="font-medium text-amber-300">Legacy</span> · who gets which slab, and a clear guide for your family</span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
       <nav className="mt-12 flex gap-5 border-t border-slate-800 pt-6 text-sm text-slate-400" aria-label="Legal">
         <Link href="/privacy" className="hover:text-slate-200">Privacy</Link>
         <Link href="/delete-account" className="hover:text-slate-200">Delete account</Link>

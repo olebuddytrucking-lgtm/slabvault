@@ -8,6 +8,7 @@ import {
   isTwaPurchasePath,
   isTwaRequest,
 } from "@/lib/twa";
+import { isTwaBlockedLegacyPath } from "@/lib/legacy/access";
 
 /**
  * 1. Production only: old host (slabvault-app.vercel.app) → 308 to NEXT_PUBLIC_SITE_URL,
@@ -29,6 +30,16 @@ function applyTwa(request: NextRequest, response: NextResponse): NextResponse {
 
   if (launch) {
     response.cookies.set(TWA_COOKIE, "1", TWA_COOKIE_OPTIONS);
+  }
+
+  // Legacy Mode is website only: its signed-in pages send Play sessions home.
+  if (twa && isTwaBlockedLegacyPath(request.nextUrl.pathname)) {
+    const dest = request.nextUrl.clone();
+    dest.pathname = "/";
+    dest.search = "";
+    const home = NextResponse.redirect(dest, 303);
+    home.cookies.set(TWA_COOKIE, "1", TWA_COOKIE_OPTIONS);
+    return home;
   }
 
   if (twa && isTwaPurchasePath(request.nextUrl.pathname)) {

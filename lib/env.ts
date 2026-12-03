@@ -58,6 +58,8 @@ const EnvSchema = z.object({
   COMPS_EBAY: optional,
   /** "true" saves want-list alerts from live listings. Off = the matcher runs as a dry run only. */
   WANT_ALERTS_LIVE: optional,
+  /** "true" turns on Legacy Mode (website only). Off/unset → /legacy 404s and the tab is hidden. */
+  LEGACY_MODE_ENABLED: optional,
   /** "true" emails the daily want-list digest. Also needs UNSUBSCRIBE_SECRET and ALERT_MAILING_ADDRESS. */
   WANT_ALERT_EMAILS: optional,
   /** HMAC key for signed unsubscribe links (secret, env only). */
@@ -117,6 +119,8 @@ export const isPsaCertLookup = () => isTrueFlag(env().PSA_CERT_LOOKUP);
 export const isPsaConfigured = () => Boolean(env().PSA_API_KEY) && isPsaCertLookup();
 export const isCompsEbay = () => isTrueFlag(env().COMPS_EBAY) && Boolean(env().EBAY_CLIENT_ID && env().EBAY_CLIENT_SECRET);
 export const isWantAlertsLive = () => isTrueFlag(env().WANT_ALERTS_LIVE);
+/** Legacy Mode master switch (default off). */
+export const isLegacyModeEnabled = () => isTrueFlag(env().LEGACY_MODE_ENABLED);
 /** Alert emails need the flag, an unsubscribe secret and a mailing address (none set yet). */
 export const isWantAlertEmailsEnabled = () =>
   isTrueFlag(env().WANT_ALERT_EMAILS) && Boolean(env().UNSUBSCRIBE_SECRET) && Boolean(env().ALERT_MAILING_ADDRESS);

@@ -6,6 +6,9 @@ import { getStripe } from "@/lib/stripe";
 /** Per-user tables, deleted child-first. All are keyed by user_id except profiles (id). No schema changes. */
 const USER_TABLES = ["watchlist_alerts", "extension_tokens", "portfolio_snapshots", "user_slabs"] as const;
 
+/** Legacy Mode tables (child-first). */
+export const LEGACY_TABLES = ["legacy_slab_entries", "legacy_heirs", "legacy_settings"] as const;
+
 export interface DeletionResult {
   cancelledSubscriptions: number;
 }
@@ -37,6 +40,14 @@ export async function deleteAccountAndData(userId: string): Promise<DeletionResu
     }
   }
 
+  // Legacy Mode (migration 011). Removed only here, when the person deletes their account.
+  // Missing tables (migration not applied yet) are skipped. FK cascades are the backstop.
+  for (const table of LEGACY_TABLES) {
+    const { error } = await admin.from(table).delete().eq("user_id", userId);
+    if (error && !/does not exist|schema cache|PGRST205|42P01/i.test(`${error.code ?? ""} ${error.message}`)) {
+      throw new Error(`Couldn't delete ${table.replace(/_/g, " ")}: ${error.message}`);
+    }
+  }
   for (const table of USER_TABLES) {
     const { error } = await admin.from(table).delete().eq("user_id", userId);
     if (error) throw new Error(`Couldn't delete ${table.replace(/_/g, " ")}: ${error.message}`);

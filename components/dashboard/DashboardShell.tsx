@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BellRing, Boxes, Calculator, Database, Download, Heart, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Zap } from "lucide-react";
+import { BellRing, BookHeart, Boxes, Calculator, Database, Download, Heart, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Zap } from "lucide-react";
 import { VaultDial } from "@/components/home/Logo";
 import Link from "next/link";
 import { exportPortfolioCsv, loadDemoPortfolio } from "@/app/actions/slabs";
@@ -26,7 +26,7 @@ import { overLimitMessage } from "@/lib/tiers";
 import { useTwa } from "@/components/twa-provider";
 import type { DashboardData, VaultCode } from "@/types/database";
 
-type Tab = "inventory" | "arbitrage" | "watchlist" | "want";
+type Tab = "inventory" | "arbitrage" | "watchlist" | "want" | "legacy";
 
 function IntegrationChip({ label, live }: { label: string; live: boolean }) {
   return (
@@ -37,7 +37,7 @@ function IntegrationChip({ label, live }: { label: string; live: boolean }) {
   );
 }
 
-export function DashboardShell({ data, twa = false }: { data: DashboardData; twa?: boolean }) {
+export function DashboardShell({ data, twa = false, legacyEnabled = false }: { data: DashboardData; twa?: boolean; legacyEnabled?: boolean }) {
   const twaSession = useTwa() || twa;
   const [tab, setTab] = useState<Tab>("inventory");
   const [addOpen, setAddOpen] = useState(false);
@@ -58,7 +58,12 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
     const ce = params.get("checkout_error");
     if (ce) toast("error", ce);
     if (c || ce) router.replace("/");
-  }, [params, router, toast]);
+    // "See plans" from the Legacy pages (website only).
+    if (params.get("plans") === "1") {
+      if (!twaSession) setUpgradeOpen(true);
+      router.replace("/");
+    }
+  }, [params, router, toast, twaSession]);
 
   const selected = useMemo(() => data.slabs.find((s) => s.id === selectedId) ?? null, [data.slabs, selectedId]);
   const usedVaults = useMemo(() => [...new Set(data.slabs.map((s) => s.vault_location))] as VaultCode[], [data.slabs]);
@@ -207,12 +212,14 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
           <section className="space-y-3">
             <Tabs<Tab>
               value={tab}
-              onChange={setTab}
+              onChange={(t) => (t === "legacy" ? router.push("/legacy") : setTab(t))}
               items={[
                 { value: "inventory", label: <><Boxes className="size-4" />Inventory</> },
                 { value: "arbitrage", label: <><Zap className="size-4" />Arbitrage{data.kpis.activeArbitrageSpreads > 0 && <Badge variant="gain">{data.kpis.activeArbitrageSpreads}</Badge>}</> },
                 { value: "watchlist", label: <><BellRing className="size-4" />Watchlist{triggered > 0 && <Badge variant="vault">{triggered}</Badge>}</> },
                 { value: "want", label: <><Heart className="size-4" />Want list</> },
+                // Legacy Mode: website only, never in the Play app.
+                ...(legacyEnabled && !twaSession ? [{ value: "legacy" as Tab, label: <><BookHeart className="size-4" />Legacy</> }] : []),
               ]}
             />
             {tab === "inventory" && <SlabInventoryTable slabs={data.slabs} limits={data.limits} onSelect={setSelectedId} />}
