@@ -170,6 +170,7 @@ export function buildExampleDashboardData(): Pick<
       bulkImport: true,
       spreadAlerts: true,
       maxWatchlist: 50,
+      maxWantList: 50,
     },
   };
 }

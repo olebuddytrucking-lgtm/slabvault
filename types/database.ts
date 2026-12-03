@@ -213,7 +213,7 @@ export interface ArbitrageOpportunity {
 
 export interface SlabValuation {
   grossValue: number;
-  valueSource: QuoteSource | "my_value" | "cost_basis";
+  valueSource: QuoteSource | "sales" | "my_value" | "cost_basis";
   netInCurrentVault: NetLiquidationResult;
   exit: ExitVaultRecommendation;
   unrealizedPnl: number;
@@ -225,6 +225,8 @@ export interface EnrichedSlab extends UserSlab {
   title: string;
   latestQuotes: Partial<Record<QuoteSource, MarketQuote>>;
   valuation: SlabValuation;
+  /** Grade-isolated sales value + confidence (migration 010). Null when smart pricing is unavailable. */
+  pricing?: import("@/lib/pricing/types").PricingSummary | null;
   arbitrage: ArbitrageOpportunity | null;
 }
 
@@ -277,6 +279,8 @@ export interface TierLimits {
   bulkImport: boolean;
   spreadAlerts: boolean;
   maxWatchlist: number;
+  /** Want-list cards (same numbers as the watchlist: 3 / 25 / unlimited). */
+  maxWantList: number;
 }
 
 export interface DashboardData {
@@ -306,6 +310,8 @@ export interface DashboardData {
   grossGain: { value: number; cost: number; gain: number; gainPct: number };
   /** Daily snapshots (migration 005). `available: false` until the table exists. */
   snapshots: { available: boolean; points: SnapshotPoint[] };
+  /** False until migration 010 (price_comps etc.) exists. */
+  pricingAvailable?: boolean;
 }
 
 // ─── Portfolio snapshots (migration 005) ─────────────────────────────────────

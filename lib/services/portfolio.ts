@@ -6,6 +6,8 @@ import { evaluateArbitrage, scanArbitrage } from "@/lib/services/arbitrage-scann
 import { bestPlaceToSell, calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
 import { groupQuotesBySpec, latestQuotesBySpec, marketValueFromQuotes } from "@/lib/services/quotes";
 import { limitsFor } from "@/lib/tiers";
+import { getPricingStore, type PricingStore } from "@/lib/pricing/store";
+import { fairValuesForSlabs, summarize, type FairValueBundle } from "@/lib/pricing/service";
 import { addDays, buildSnapshotSeries, summarizePortfolio, utcToday } from "@/lib/portfolio-math";
 import { canonicalTitle, round2, toIsoDate } from "@/lib/utils";
 import type {
@@ -22,7 +24,22 @@ import type {
 
 const DAY = 86_400_000;
 
-export async function buildDashboardData(store: DataStore, userId: string, email: string | null): Promise<DashboardData> {
+/** Grade-isolated sales values for every slab. Never throws: on any problem the dashboard falls back to the old value order. */
+async function loadFairValues(slabs: { id: string; card_spec_id: string; my_value?: number | null; cost_basis: number }[], specById: Map<string, CardSpec>, pricing?: PricingStore): Promise<FairValueBundle> {
+  try {
+    const store = pricing ?? (await getPricingStore());
+    const rows = slabs.flatMap((s) => {
+      const spec = specById.get(s.card_spec_id);
+      return spec ? [{ id: s.id, spec, my_value: s.my_value ?? null, cost_basis: Number(s.cost_basis) }] : [];
+    });
+    return await fairValuesForSlabs(store, rows);
+  } catch (err) {
+    console.warn("[portfolio] smart pricing unavailable:", err instanceof Error ? err.message : String(err));
+    return { available: false, results: new Map() };
+  }
+}
+
+export async function buildDashboardData(store: DataStore, userId: string, email: string | null, pricing?: PricingStore): Promise<DashboardData> {
   const [profile, feeRules, slabs, watches] = await Promise.all([
     store.getProfile(userId, email),
     store.listFeeRules(),
@@ -52,15 +69,23 @@ export async function buildDashboardData(store: DataStore, userId: string, email
   const watchedSpecIds = new Set(watches.map((w) => w.card_spec_id));
   const scanOpts = { feeRules, ownedSpecIds, watchedSpecIds, includeBelowThreshold: true };
 
+  // ── Grade-isolated fair values (same card + grader + grade sales only) ──
+  const fair = await loadFairValues(slabs, specById, pricing);
+
   // ── Enriched slabs ──
+  // Value order when smart pricing is available (spec): sales-based value → your value → cost basis.
+  // Listing quotes are asking prices, not same-grade sales, so they no longer set the value
+  // (they still drive arbitrage and the extension). Before migration 010: the old order.
   const enriched: EnrichedSlab[] = [];
   for (const slab of slabs) {
     const spec = specById.get(slab.card_spec_id);
     if (!spec) continue;
     const latest = latestAny[spec.id] ?? {};
-    const mv = marketValueFromQuotes(latest);
     const myValue = slab.my_value == null ? null : Number(slab.my_value);
-    const grossValue = mv?.value ?? myValue ?? Number(slab.cost_basis);
+    const fv = fair.available ? fair.results.get(slab.id) : undefined;
+    const sales = fv && fv.result.basis === "sales" && fv.result.value != null ? fv.result.value : null;
+    const mv = fair.available ? null : marketValueFromQuotes(latest);
+    const grossValue = sales ?? mv?.value ?? myValue ?? Number(slab.cost_basis);
     const netInCurrentVault = calculateNetLiquidation(grossValue, slab.vault_location, feeRules);
     const exit = findOptimalExitVault(grossValue, slab.vault_location, feeRules);
     const cost = Number(slab.cost_basis);
@@ -72,13 +97,14 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       latestQuotes: latest,
       valuation: {
         grossValue,
-        valueSource: mv?.source ?? (myValue != null ? "my_value" : "cost_basis"),
+        valueSource: sales != null ? "sales" : mv?.source ?? (myValue != null ? "my_value" : "cost_basis"),
         netInCurrentVault,
         exit,
         unrealizedPnl: pnl,
         unrealizedPnlPct: cost > 0 ? round2((pnl / cost) * 100) : 0,
       },
       arbitrage: evaluateArbitrage(spec, latestFresh[spec.id], scanOpts),
+      pricing: fv ? summarize(fv.pool, spec.grader, Number(spec.grade), fv.result) : null,
     });
   }
   enriched.sort((a, b) => b.valuation.grossValue - a.valuation.grossValue);
@@ -177,6 +203,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
     locations: summary.byLocation,
     grossGain: { value: summary.totalValue, cost: summary.totalCost, gain: summary.gain, gainPct: summary.gainPct },
     snapshots: { available: snapshotRows.available, points: snapshotPoints },
+    pricingAvailable: fair.available,
     billing: {
       enabled: isBillingConfigured(),
       prices: { pro: env().STRIPE_PRICE_PRO ?? null, flipper: env().STRIPE_PRICE_FLIPPER ?? null },

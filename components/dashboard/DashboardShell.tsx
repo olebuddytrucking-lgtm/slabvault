@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BellRing, Boxes, Calculator, Database, Download, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Zap } from "lucide-react";
+import { BellRing, Boxes, Calculator, Database, Download, Heart, Info, Loader2, LogOut, Plus, Puzzle, Settings, Sparkles, Zap } from "lucide-react";
 import { VaultDial } from "@/components/home/Logo";
 import Link from "next/link";
 import { exportPortfolioCsv, loadDemoPortfolio } from "@/app/actions/slabs";
@@ -19,13 +19,14 @@ import { SlabInventoryTable } from "@/components/dashboard/SlabInventoryTable";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import { ExtensionTokenModal } from "@/components/dashboard/ExtensionTokenModal";
 import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
+import { WantListPanel } from "@/components/pricing/WantListPanel";
 import { useAction } from "@/components/dashboard/use-action";
 import { SUPPORT_EMAIL, TIER_PRICING } from "@/lib/constants";
 import { overLimitMessage } from "@/lib/tiers";
 import { useTwa } from "@/components/twa-provider";
 import type { DashboardData, VaultCode } from "@/types/database";
 
-type Tab = "inventory" | "arbitrage" | "watchlist";
+type Tab = "inventory" | "arbitrage" | "watchlist" | "want";
 
 function IntegrationChip({ label, live }: { label: string; live: boolean }) {
   return (
@@ -43,6 +44,7 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [emptyWantOpen, setEmptyWantOpen] = useState(false);
   const demo = useAction();
   const exporter = useAction();
   const toast = useToast();
@@ -186,13 +188,18 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
               <Button onClick={loadDemo} disabled={demo.pending}>{demo.pending ? <Loader2 className="animate-spin" /> : <Sparkles />}Load Demo Portfolio</Button>
             )}
             <Button variant="secondary" onClick={() => setAddOpen(true)}><Plus />Add your first slab</Button>
+            <Button variant="ghost" onClick={() => setEmptyWantOpen((o) => !o)}><Heart />Want list</Button>
           </div>
         </section>
-      ) : (
+      ) : null}
+      {data.slabs.length === 0 && emptyWantOpen && (
+        <section className="mt-5"><WantListPanel onUpgrade={requestUpgrade} /></section>
+      )}
+      {data.slabs.length === 0 ? null : (
         <div className="space-y-5">
           <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-3 py-2 text-xs leading-5 text-sky-100">
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
-            <span>Values here are the ones you enter for each slab (or what you paid, if you haven&apos;t set one) until live eBay comps arrive. Tap any slab and set &ldquo;My value&rdquo; to update it.</span>
+            <span>{data.pricingAvailable ? <>Each value comes only from recent sales of the same card, grade and grader, with a confidence label. With no sales yet, it&apos;s your value (or what you paid). Tap any slab to see the sales or add one you&apos;ve seen.</> : <>Values here are the ones you enter for each slab (or what you paid, if you haven&apos;t set one) until live eBay comps arrive. Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
           </p>
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} exitOptimizer={data.limits.exitOptimizer} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
@@ -205,11 +212,13 @@ export function DashboardShell({ data, twa = false }: { data: DashboardData; twa
                 { value: "inventory", label: <><Boxes className="size-4" />Inventory</> },
                 { value: "arbitrage", label: <><Zap className="size-4" />Arbitrage{data.kpis.activeArbitrageSpreads > 0 && <Badge variant="gain">{data.kpis.activeArbitrageSpreads}</Badge>}</> },
                 { value: "watchlist", label: <><BellRing className="size-4" />Watchlist{triggered > 0 && <Badge variant="vault">{triggered}</Badge>}</> },
+                { value: "want", label: <><Heart className="size-4" />Want list</> },
               ]}
             />
             {tab === "inventory" && <SlabInventoryTable slabs={data.slabs} limits={data.limits} onSelect={setSelectedId} />}
             {tab === "arbitrage" && <ArbitrageFeed opportunities={data.arbitrage} limits={data.limits} onUpgrade={requestUpgrade} />}
             {tab === "watchlist" && <WatchlistPanel items={data.watchlist} specs={data.specsForWatch} limits={data.limits} />}
+            {tab === "want" && <WantListPanel onUpgrade={requestUpgrade} />}
           </section>
         </div>
       )}

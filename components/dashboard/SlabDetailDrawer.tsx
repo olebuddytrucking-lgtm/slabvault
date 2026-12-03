@@ -12,8 +12,11 @@ import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
 import { hideLockedExitUi, visibleExitOptions } from "@/lib/play-exit-ui";
 import { playSafeHref } from "@/lib/affiliate";
+import { verifyLink } from "@/lib/certs/verify";
+import { SlabPricingPanel } from "@/components/pricing/SlabPricingPanel";
+import { ConfidenceChip } from "@/components/pricing/ConfidenceChip";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
-import { cn, formatPct, formatUsd } from "@/lib/utils";
+import { cn, formatGrade, formatPct, formatUsd } from "@/lib/utils";
 import { VAULT_CODES, type EnrichedSlab, type MarketQuote, type TierLimits, type VaultCode } from "@/types/database";
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: "gain" | "loss" | "vault" }) {
@@ -96,12 +99,20 @@ export function SlabDetailDrawer({
                 <button key={s} onClick={() => setSide(s)} className={cn("rounded-md py-1 text-xs capitalize", side === s ? "bg-slate-700 text-slate-100" : "text-slate-400 hover:bg-slate-800")}>{s}</button>
               ))}
             </div>
-            <a href={`https://www.psacard.com/cert/${slab.cert_number}`} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center justify-center gap-1 text-xs text-sky-400 hover:underline">
-              Verify on PSA <ExternalLink className="size-3" />
-            </a>
+            {(() => {
+              const vl = verifyLink(slab.grader, slab.cert_number);
+              return (
+                <a href={vl.url} target="_blank" rel="noopener noreferrer" className="mt-2 flex min-h-8 items-center justify-center gap-1 text-center text-xs text-sky-400 hover:underline">
+                  {vl.label} <ExternalLink className="size-3 shrink-0" />
+                </a>
+              );
+            })()}
           </div>
           <div className="grid grid-cols-2 content-start gap-2">
-            <Stat label={slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Market value"} value={formatUsd(v.grossValue)} />
+            <Stat
+              label={slab.valuation.valueSource === "sales" ? "Sales-based value" : slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Value (listings)"}
+              value={<span className="flex flex-wrap items-center gap-1">{formatUsd(v.grossValue)}{slab.pricing && <ConfidenceChip short confidence={slab.pricing.confidence} className="text-[10px]" />}</span>}
+            />
             <Stat label="Net here" value={formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
             <Stat label="Cost basis" value={formatUsd(slab.cost_basis)} />
             <Stat label="P&L (net)" value={<PnlBadge value={v.unrealizedPnl} pct={v.unrealizedPnlPct} />} />
@@ -121,6 +132,9 @@ export function SlabDetailDrawer({
             </div>
           </div>
         </div>
+
+        {/* Grade-isolated sales value, confidence, comps chart, add a sale */}
+        <SlabPricingPanel key={slab.id} slabId={slab.id} gradeLabel={`${spec.grader} ${formatGrade(Number(spec.grade))}`} />
 
         {/* Vault-by-vault payout comparison */}
         <section>
@@ -240,7 +254,7 @@ export function SlabDetailDrawer({
             </div>
             <div className="col-span-2">
               <Label htmlFor="drawer-myvalue">My value ($, optional)</Label>
-              <Input id="drawer-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Used until live prices are available" value={myValue} onChange={(e) => setMyValue(e.target.value)} />
+              <Input id="drawer-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Used when there are no recent sales" value={myValue} onChange={(e) => setMyValue(e.target.value)} />
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Copy, Loader2, PencilLine, Plus, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Loader2, PencilLine, Plus, ScanBarcode, Search } from "lucide-react";
 import { addCertEntrySlab, lookupCertEntryAction, type CertEntryDetails } from "@/app/actions/cert-entry";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { CategoryBadge, GradeBadge, SlabThumb } from "@/components/dashboard/sha
 import { useAction } from "@/components/dashboard/use-action";
 import { CERT_RULES, isGrader, parseCertInput } from "@/lib/cert-parse";
 import type { CertEntryResult } from "@/lib/services/cert-lookup";
+import { verifyLink } from "@/lib/certs/verify";
+import { ScanSheet } from "@/components/pricing/ScanSheet";
 import { GRADERS, type Grader, type VaultCode } from "@/types/database";
 
 /** 48px touch targets on everything tappable in this panel. */
@@ -74,6 +76,7 @@ export function CertEntryPanel({
   const [acquired, setAcquired] = useState("");
   const [notes, setNotes] = useState("");
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
   const lookup = useAction();
   const save = useAction();
 
@@ -84,14 +87,17 @@ export function CertEntryPanel({
   const detailsValid = form.subjectName.trim().length > 0 && form.sportOrGame.trim().length > 0;
   const set = (k: keyof DetailsForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const doLookup = () => {
+  const doLookup = (override?: { input: string; grader: Grader }) => {
     setInlineError(null);
-    if (parsed && !parsed.ok) {
-      setInlineError(parsed.error);
+    const input = override?.input ?? raw;
+    const g = override?.grader ?? grader;
+    const p = override ? parseCertInput(input, g) : parsed;
+    if (p && !p.ok) {
+      setInlineError(p.error);
       return;
     }
-    if (parsed?.ok && parsed.graderDetected && parsed.grader !== grader) setGrader(parsed.grader);
-    lookup.run(() => lookupCertEntryAction({ input: raw, grader }), {
+    if (p?.ok && p.graderDetected && p.grader !== g) setGrader(p.grader);
+    lookup.run(() => lookupCertEntryAction({ input, grader: g }), {
       refresh: false,
       onSuccess: (r) => {
         setResult(r);
@@ -173,16 +179,27 @@ export function CertEntryPanel({
           />
         </div>
         <div className="col-span-2 flex items-end sm:col-span-1">
-          <Button className={`${TAP} w-full sm:w-auto`} variant="secondary" onClick={doLookup} disabled={!raw.trim() || lookup.pending}>
+          <Button className={`${TAP} w-full sm:w-auto`} variant="secondary" onClick={() => doLookup()} disabled={!raw.trim() || lookup.pending}>
             {lookup.pending ? <Loader2 className="animate-spin" /> : <Search />}Look up
           </Button>
         </div>
       </div>
       <p id="ce-help" className="-mt-2 text-[11px] text-slate-500">
-        Type or paste the number on the slab label. You can also paste &quot;PSA 12345678&quot; or a grader&apos;s cert page link.
+        Type or paste the number on the slab label, or scan it. You can also paste &quot;PSA 12345678&quot; or a grader&apos;s cert page link.
         {parsed?.ok && parsed.graderDetected && parsed.grader !== grader && <span className="text-emerald-400"> Detected {parsed.grader}.</span>}
       </p>
+      <Button type="button" variant="secondary" className={`${TAP} w-full`} onClick={() => setScanOpen(true)}>
+        <ScanBarcode />Scan slab
+      </Button>
       {inlineError && <p role="alert" className="text-xs text-rose-400">{inlineError}</p>}
+      {result && certNumber && (() => {
+        const vl = verifyLink(effectiveGrader, certNumber);
+        return (
+          <a href={vl.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs text-sky-400 hover:underline">
+            {vl.label}{vl.deepLink ? "" : ` (type ${certNumber} there)`} <ExternalLink className="size-3" />
+          </a>
+        );
+      })()}
 
       {result?.duplicate && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
@@ -295,6 +312,19 @@ export function CertEntryPanel({
           </div>
         </div>
       )}
+
+      <ScanSheet
+        open={scanOpen}
+        defaultGrader={grader}
+        onClose={() => setScanOpen(false)}
+        onConfirmed={(scanned, g) => {
+          setScanOpen(false);
+          setGrader(g);
+          setRaw(scanned);
+          setResult(null);
+          doLookup({ input: scanned, grader: g });
+        }}
+      />
 
       <div className="flex justify-end gap-2">
         <Button variant="ghost" className={TAP} onClick={onCancel}>Cancel</Button>

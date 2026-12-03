@@ -4,7 +4,8 @@ import { discountPct, type Deal } from "@/lib/deals/store";
 import { formatUsd } from "@/lib/utils";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
-export const PAID_LINK_DISCLOSURE = "Paid links: SlabVault earns a commission if you buy through these links. It never changes the price you pay.";
+import { PAID_LINK_DISCLOSURE } from "@/lib/pricing/disclosure";
+export { PAID_LINK_DISCLOSURE };
 
 const GRADIENTS = [
   "linear-gradient(135deg,#ff8a4c,#c2185b 50%,#3b1f6b)",

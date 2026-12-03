@@ -1,8 +1,8 @@
-import { Bell, ClipboardList, Heart, LineChart, Mail, Scale, ShieldCheck, Sparkles } from "lucide-react";
+import { Bell, ClipboardList, Heart, LineChart, Mail, Scale, ShieldCheck, Sparkles, Gauge, ScanBarcode } from "lucide-react";
 import { FEATURE_CARDS, FEATURE_STATUS_LABEL, featureCardLine, type FeatureIcon } from "@/config/features";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 
-const ICONS: Record<FeatureIcon, typeof Bell> = { chart: LineChart, scale: Scale, shield: ShieldCheck, bell: Bell, mail: Mail, clipboard: ClipboardList, heart: Heart, sparkles: Sparkles };
+const ICONS: Record<FeatureIcon, typeof Bell> = { chart: LineChart, scale: Scale, shield: ShieldCheck, bell: Bell, mail: Mail, clipboard: ClipboardList, heart: Heart, sparkles: Sparkles, gauge: Gauge, scan: ScanBarcode };
 
 export function FeatureGrid({ twa = false }: { twa?: boolean } = {}) {
   return (
