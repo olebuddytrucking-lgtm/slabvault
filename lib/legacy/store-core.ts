@@ -24,6 +24,14 @@ export class LegacyUnavailableError extends Error {
   }
 }
 
+/** Thrown if a write names a slab or heir that doesn't belong to the user. The server rules check first; this is the second wall. */
+export class LegacyOwnershipError extends Error {
+  constructor() {
+    super("That item isn't in your account.");
+    this.name = "LegacyOwnershipError";
+  }
+}
+
 export interface LegacyBinderRows {
   available: boolean;
   settings: LegacySettings | null;
@@ -73,7 +81,20 @@ export class SupabaseLegacyStore implements LegacyStore {
     return { available: true, settings: (s.data as LegacySettings | null) ?? null, heirs: (h.data ?? []) as LegacyHeir[], entries: (e.data ?? []) as LegacyEntry[] };
   }
 
+  /** The service role skips RLS, so re-check ownership right before writing: user_id always comes from the session. */
+  private async assertOwns(userId: string, userSlabId: string, heirId: string | null) {
+    const slab = await this.writer.from("user_slabs").select("id").eq("id", userSlabId).eq("user_id", userId).maybeSingle();
+    check(slab.error, "Saving this slab's plan");
+    if (!slab.data) throw new LegacyOwnershipError();
+    if (heirId) {
+      const heir = await this.writer.from("legacy_heirs").select("id").eq("id", heirId).eq("user_id", userId).maybeSingle();
+      check(heir.error, "Saving this slab's plan");
+      if (!heir.data) throw new LegacyOwnershipError();
+    }
+  }
+
   async upsertEntry(userId: string, userSlabId: string, input: LegacyEntryInput) {
+    await this.assertOwns(userId, userSlabId, input.heir_id);
     const { data, error } = await this.writer
       .from("legacy_slab_entries")
       .upsert({ user_id: userId, user_slab_id: userSlabId, ...input, updated_at: nowIso() }, { onConflict: "user_id,user_slab_id" })
@@ -145,6 +166,7 @@ export class MemoryLegacyStore implements LegacyStore {
 
   async upsertEntry(userId: string, userSlabId: string, input: LegacyEntryInput) {
     const s = mem();
+    if (input.heir_id && !s.heirs.some((h) => h.id === input.heir_id && h.user_id === userId)) throw new LegacyOwnershipError();
     const now = new Date().toISOString();
     let row = s.entries.find((e) => e.user_id === userId && e.user_slab_id === userSlabId);
     if (row) Object.assign(row, input, { updated_at: now });

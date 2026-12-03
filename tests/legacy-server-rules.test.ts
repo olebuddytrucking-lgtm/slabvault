@@ -14,7 +14,7 @@ import {
   updateHeirRule,
   type LegacyWriteContext,
 } from "../lib/legacy/service";
-import { MemoryLegacyStore, resetMemoryLegacyStore, SupabaseLegacyStore, type LegacyStore } from "../lib/legacy/store-core";
+import { LegacyOwnershipError, MemoryLegacyStore, resetMemoryLegacyStore, SupabaseLegacyStore, type LegacyStore } from "../lib/legacy/store-core";
 import type { Tier } from "../types/database";
 
 const U = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -220,7 +220,7 @@ describe("updated_at is set by the app on every edit (no trigger)", () => {
           upsert: (p: Record<string, unknown>) => ((call.op = "upsert"), (call.payload = p), q),
           delete: () => ((call.op = "delete"), q),
           single: async () => ({ data: { id: "x", user_id: U }, error: null }),
-          maybeSingle: async () => ({ data: null, error: null }),
+          maybeSingle: async () => ({ data: table === "user_slabs" || table === "legacy_heirs" ? { id: "x" } : null, error: null }),
           then: (res: (v: unknown) => void) => res({ data: [{ id: "x" }], error: null }),
         });
         return q;
@@ -285,5 +285,156 @@ describe("wiring: nothing reaches storage without the server rules", () => {
     assert.match(del, /const legacy = isLegacyModeEnabled\(\);/);
     assert.match(del, /\{legacy && <li>Legacy Mode data \(heirs, notes, instructions\)<\/li>\}/);
     assert.match(read("app/privacy/page.tsx"), /\{legacy \? " Legacy Mode data \(heirs, notes, instructions\)," : ""\}/);
+  });
+});
+
+// ─── Trever t436u: the service role skips RLS, so ownership and user_id must be right in app code ───
+describe("another user's ids are rejected; user_id never comes from the request body", () => {
+  /** One shared store holding data for two users, like the real table. */
+  async function twoUsers() {
+    const shared = new MemoryLegacyStore();
+    const me = ctxFor("pro", shared, U, SLABS.slice(0, 3));
+    const them = ctxFor("pro", shared, OTHER, SLABS.slice(3, 6));
+    const theirHeir = await addHeirRule(them, { firstName: "Eve", relationship: "Friend" });
+    assert.ok(theirHeir.ok);
+    await saveEntryRule(them, entry(S(3), { personalNote: "theirs", heirId: theirHeir.ok ? theirHeir.data.id : null }));
+    return { shared, me, them, theirHeirId: theirHeir.ok ? theirHeir.data.id : "" };
+  }
+  const snapshot = async (c: LegacyWriteContext) => JSON.stringify(await c.legacy.load(c.userId));
+
+  it("saving another user's slab_id is rejected on every plan, and nothing changes for either user", async () => {
+    for (const tier of ["free", "pro", "flipper"] as const) {
+      resetMemoryLegacyStore();
+      const { me, them } = await twoUsers();
+      const meNow = { ...me, tier };
+      const before = [await snapshot(meNow), await snapshot(them)];
+      const r = await saveEntryRule(meNow, entry(S(3), { personalNote: "hijack" })); // S(3) belongs to OTHER
+      assert.equal(r.ok, false, tier);
+      assert.match(!r.ok ? r.error : "", /isn't in your vault/);
+      assert.deepEqual([await snapshot(meNow), await snapshot(them)], before, `${tier}: no rows changed`);
+    }
+  });
+  it("saving with another user's heir_id is rejected (own slab, foreign heir), nothing changes", async () => {
+    const { me, them, theirHeirId } = await twoUsers();
+    const before = [await snapshot(me), await snapshot(them)];
+    const r = await saveEntryRule(me, entry(S(0), { heirId: theirHeirId }));
+    assert.equal(r.ok, false);
+    assert.match(!r.ok ? r.error : "", /Pick someone from your list/);
+    assert.deepEqual([await snapshot(me), await snapshot(them)], before);
+  });
+  it("a made-up heir_id is rejected too", async () => {
+    const { me } = await twoUsers();
+    assert.equal((await saveEntryRule(me, entry(S(0), { heirId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }))).ok, false);
+  });
+  it("another user's heir can't be edited, removed, or have its slabs unassigned; their slab plan can't be cleared", async () => {
+    const { me, them, theirHeirId } = await twoUsers();
+    const before = await snapshot(them);
+    assert.equal((await updateHeirRule(me, theirHeirId, { firstName: "Hacked", relationship: "X" })).ok, false);
+    assert.equal((await removeHeirRule(me, theirHeirId)).ok, false);
+    const cleared = await clearEntryRule(me, S(3));
+    assert.equal(cleared.ok && cleared.data.cleared, false);
+    assert.equal(await snapshot(them), before);
+  });
+  it("the store itself refuses a foreign heir even if the rules were skipped (second wall)", async () => {
+    const { shared, theirHeirId } = await twoUsers();
+    const input = { heir_id: theirHeirId, decision: "keep" as const, personal_note: null, note_private: false, account_email: null, safe_location: null, safe_location_private: true, is_private: false };
+    await assert.rejects(() => shared.upsertEntry(U, S(0), input), LegacyOwnershipError);
+  });
+  it("Supabase store re-checks slab and heir ownership against the SESSION user before every entry write", async () => {
+    const owner = { user_slabs: { [S(0)]: U, [S(3)]: OTHER }, legacy_heirs: { h_mine: U, h_theirs: OTHER } } as Record<string, Record<string, string>>;
+    const writes: { table: string; op: string; payload: Record<string, unknown> }[] = [];
+    const fake = {
+      from(table: string) {
+        const f: Record<string, unknown> = {};
+        let op = "select";
+        let payload: Record<string, unknown> = {};
+        const q: Record<string, unknown> = {};
+        Object.assign(q, {
+          select: () => q,
+          eq: (k: string, v: unknown) => ((f[k] = v), q),
+          upsert: (p: Record<string, unknown>) => ((op = "upsert"), (payload = p), writes.push({ table, op, payload }), q),
+          single: async () => ({ data: { id: "e1", ...payload }, error: null }),
+          maybeSingle: async () => ({ data: owner[table]?.[String(f.id)] === f.user_id ? { id: f.id } : null, error: null }),
+        });
+        return q;
+      },
+    };
+    const store = new SupabaseLegacyStore(fake as never, fake as never);
+    const base = { heir_id: null as string | null, decision: "keep" as const, personal_note: null, note_private: false, account_email: null, safe_location: null, safe_location_private: true, is_private: false };
+    await assert.rejects(() => store.upsertEntry(U, S(3), base), LegacyOwnershipError, "foreign slab");
+    await assert.rejects(() => store.upsertEntry(U, S(0), { ...base, heir_id: "h_theirs" }), LegacyOwnershipError, "foreign heir");
+    assert.equal(writes.length, 0, "nothing was written for either rejection");
+    await store.upsertEntry(U, S(0), { ...base, heir_id: "h_mine" });
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0]!.payload.user_id, U);
+  });
+
+  it("a user_id (or userId, id, created_at) in the request body is ignored; rows are saved for the session user", async () => {
+    const shared = new MemoryLegacyStore();
+    const me = ctxFor("pro", shared, U);
+    const spoof = { user_id: OTHER, userId: OTHER, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", created_at: "2001-01-01T00:00:00Z", updated_at: "2001-01-01T00:00:00Z" };
+    const e = await saveEntryRule(me, { ...entry(S(0)), ...spoof });
+    const h = await addHeirRule(me, { firstName: "Maria", relationship: "Daughter", ...spoof });
+    const i = await saveInstructionsRule(me, { familyInstructions: "Call Maria.", ...spoof });
+    assert.ok(e.ok && h.ok && i.ok);
+    assert.equal(e.ok && e.data.user_id, U);
+    assert.equal(h.ok && h.data.user_id, U);
+    assert.notEqual(h.ok && h.data.id, spoof.id);
+    assert.ok(h.ok && h.data.created_at > "2020");
+    const other = await shared.load(OTHER);
+    assert.deepEqual([other.entries.length, other.heirs.length, other.settings], [0, 0, null]);
+    const mine = await shared.load(U);
+    assert.deepEqual([mine.entries.length, mine.heirs.length, mine.settings?.user_id], [1, 1, U]);
+  });
+  it("Supabase store: a user_id in the body never reaches the database payload", async () => {
+    const payloads: Record<string, unknown>[] = [];
+    const fake = {
+      from() {
+        const q: Record<string, unknown> = {};
+        Object.assign(q, {
+          select: () => q, order: () => q, eq: () => q, delete: () => q, update: () => q,
+          insert: (p: Record<string, unknown>) => (payloads.push(p), q),
+          upsert: (p: Record<string, unknown>) => (payloads.push(p), q),
+          single: async () => ({ data: { id: "x" }, error: null }),
+          maybeSingle: async () => ({ data: { id: "x" }, error: null }),
+          then: (r: (v: unknown) => void) => r({ data: [{ id: "x" }], error: null }),
+        });
+        return q;
+      },
+    };
+    const ctx: LegacyWriteContext = { userId: U, tier: "pro", legacy: new SupabaseLegacyStore(fake as never, fake as never), ownedSlabIds: async () => [S(0)] };
+    // load() on this fake returns an empty-ish result; the rules only need `available`.
+    (ctx.legacy as unknown as { load: () => Promise<unknown> }).load = async () => ({ available: true, settings: null, heirs: [], entries: [] });
+    const spoof = { user_id: OTHER, userId: OTHER };
+    await saveEntryRule(ctx, { ...entry(S(0)), ...spoof });
+    await addHeirRule(ctx, { firstName: "Maria", relationship: "Daughter", ...spoof });
+    await saveInstructionsRule(ctx, { familyInstructions: "ok", ...spoof });
+    assert.equal(payloads.length, 3);
+    for (const p of payloads) assert.equal(p.user_id, U);
+    assert.ok(payloads.every((p) => !JSON.stringify(p).includes(OTHER)));
+  });
+  it("source check: no server action or rule reads a user id from client input", () => {
+    const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    const actions = read("app/actions/legacy.ts");
+    assert.doesNotMatch(actions, /(user_?id|userId)\s*[:?]\s*string/i, "no action takes a user id parameter");
+    assert.match(actions, /userId: ctx\.userId/);
+    assert.match(read("lib/data/index.ts"), /const \{ data \} = await user\.auth\.getUser\(\)/);
+    const svc = read("lib/legacy/service.ts").replace(/\/\/.*$/gm, "");
+    const ids = svc.match(/\b\w+\.(user_?id|userId)\b/gi) ?? [];
+    assert.ok(ids.every((m) => /^ctx\./.test(m)), ids.join(", "));
+    for (const schema of ["EntrySchema", "HeirSchema", "SettingsSchema"]) {
+      const block = svc.slice(svc.indexOf(`const ${schema}`), svc.indexOf("});", svc.indexOf(`const ${schema}`)));
+      assert.doesNotMatch(block, /user_?id/i, schema);
+    }
+  });
+  it("every write path runs its checks: secret scan on every text write; the Free cap on plan writes; ownership on every write", () => {
+    const svc = readFileSync(new URL("../lib/legacy/service.ts", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+    const fn = (name: string) => svc.slice(svc.indexOf(`export async function ${name}`)).split(/\nexport async function /)[0]!;
+    for (const name of ["saveEntryRule", "addHeirRule", "updateHeirRule", "saveInstructionsRule"]) assert.match(fn(name), /secretBlock\(/, `${name} scans for secrets`);
+    for (const name of ["clearEntryRule", "removeHeirRule"]) assert.doesNotMatch(fn(name), /familyInstructions|personalNote|firstName/, `${name} takes only an id`);
+    assert.match(fn("saveEntryRule"), /canEditSlab\(/);
+    assert.match(fn("saveEntryRule"), /ownedSlabIds\(\)/);
+    assert.match(fn("saveEntryRule"), /rows\.heirs\.some/);
+    for (const name of ["clearEntryRule", "addHeirRule", "updateHeirRule", "removeHeirRule", "saveInstructionsRule"]) assert.match(fn(name), /loadRows\(ctx\)/, `${name} applies the plan mode`);
   });
 });

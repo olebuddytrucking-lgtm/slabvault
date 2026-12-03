@@ -21,7 +21,7 @@ import {
   type LegacyWriteContext,
   type SettingsSchema,
 } from "@/lib/legacy/service";
-import { getLegacyStore, LegacyUnavailableError } from "@/lib/legacy/store";
+import { getLegacyStore, LegacyOwnershipError, LegacyUnavailableError } from "@/lib/legacy/store";
 import type { LegacyEntry, LegacyHeir } from "@/lib/legacy/types";
 import { isTwaFromCookies } from "@/lib/twa";
 import type { z } from "zod";
@@ -44,7 +44,7 @@ async function guard(): Promise<LegacyWriteContext> {
 }
 
 function fail(err: unknown): { ok: false; error: string } {
-  if (err instanceof GuardError || err instanceof LegacyUnavailableError) return { ok: false, error: err.message };
+  if (err instanceof GuardError || err instanceof LegacyUnavailableError || err instanceof LegacyOwnershipError) return { ok: false, error: err.message };
   if (err instanceof Error && /sign in/i.test(err.message)) return { ok: false, error: err.message };
   console.warn("[legacy] action failed:", err instanceof Error ? err.name : "unknown");
   return { ok: false, error: "Something went wrong. Please try again." };
