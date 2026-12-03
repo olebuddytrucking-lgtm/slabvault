@@ -88,7 +88,7 @@ export function renderAlertEmail(lines: AlertLine[]) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
         <tr><td style="padding:0 0 16px 0;font-size:18px;font-weight:700;color:#10b981;line-height:32px"><img src="${esc(siteUrl())}/icon-192.png" width="32" height="32" alt="" style="width:32px;height:32px;vertical-align:middle;margin-right:8px;border:0"/> <span style="vertical-align:middle">SlabVault</span></td></tr>
-        <tr><td style="padding:0 0 16px 0;font-size:14px;color:#94a3b8">${n === 1 ? "A card on your want list hit your price alert." : `${n} cards on your want list hit your price alerts.`} Prices move fast, so check the listing before you buy.</td></tr>
+        <tr><td style="padding:0 0 16px 0;font-size:14px;color:#94a3b8">${n === 1 ? "A card on your watchlist hit your price alert." : `${n} cards on your watchlist hit your price alerts.`} Prices move fast, so check the listing before you buy.</td></tr>
         ${cards}
         <tr><td style="padding:8px 0 0 0;font-size:11px;color:#64748b;line-height:1.6">
           You're getting this because you set these price alerts in SlabVault. <a href="${esc(manageUrl)}" style="color:#38bdf8">Manage or remove price alerts</a>.<br/>
@@ -99,7 +99,7 @@ export function renderAlertEmail(lines: AlertLine[]) {
   </table></body></html>`;
 
   const text = [
-    n === 1 ? "A card on your want list hit your price alert." : `${n} cards on your want list hit your price alerts.`,
+    n === 1 ? "A card on your watchlist hit your price alert." : `${n} cards on your watchlist hit your price alerts.`,
     "",
     ...lines.flatMap((l) => [
       l.title,

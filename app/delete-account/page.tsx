@@ -72,7 +72,7 @@ export default function DeleteAccountPage() {
       <ul>
         <li>The login and the email address on the account</li>
         <li>Your collection: cert numbers, card details, notes, cost basis and values</li>
-        <li>Your want list and portfolio history</li>
+        <li>Your watchlist, want list and portfolio history</li>
         {legacy && <li>Legacy Mode data (heirs, notes, instructions)</li>}
         <li>Play tester waitlist and Grade Check waitlist entries for that email</li>
         <li>Extension tokens and any Grade Check photos once that feature is live</li>

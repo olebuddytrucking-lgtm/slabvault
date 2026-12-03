@@ -3,6 +3,7 @@ import { FOUNDING_MEMBER_SEATS, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/const
 import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, foundingPriceLockSentence } from "@/lib/price-copy";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
+import { WANT_LIST_DEFINITION, WATCHLIST_DEFINITION } from "@/config/features";
 
 export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flipperLabel = DEFAULT_FLIPPER_PRICE_LABEL): string {
   return `${foundingPriceLockSentence(proLabel, flipperLabel)} The first ${FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.`;
@@ -15,6 +16,7 @@ export const VALUE_FAQ_ANSWER =
 export const FAQ_ITEMS = [
   { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand, by spreadsheet, or by scanning the barcode or QR on the slab label to fill in the cert number (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
   { q: "Do you hold my cards or log into my vaults?", a: "Never. You type in or upload what you own. SlabVault never asks for vault passwords and never touches your cards." },
+  { q: "What's a want list and a Watchlist?", a: `${WANT_LIST_DEFINITION} ${WATCHLIST_DEFINITION}` },
   { q: "How do you value my slabs?", a: VALUE_FAQ_ANSWER },
   { q: "What does Founding Member mean?", a: foundingMemberFaqAnswer() },
   { q: "Does SlabVault earn money from links?", a: "Yes. Some deal links are paid links: if you buy through them, SlabVault may earn a commission. It never changes the price you pay, and SlabVault never sells, holds or ships cards." },

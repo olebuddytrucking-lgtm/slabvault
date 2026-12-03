@@ -10,7 +10,7 @@ import { VALUE_SOURCE_SENTENCE } from "../lib/value-source";
 import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
-import { FEATURE_CARDS, featureCardLine } from "../config/features";
+import { FEATURE_CARDS, WANT_LIST_DEFINITION, WATCHLIST_DEFINITION, featureCardLine } from "../config/features";
 import { COMING_SOON_FEATURES, PLAN_FEATURES, soonSuffix } from "../lib/plan-features";
 import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, formatPlanPriceLabel, foundingPriceLockSentence } from "../lib/price-copy";
 import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
@@ -96,10 +96,10 @@ describe("honesty rules", () => {
     assert.deepEqual(FEATURE_CARDS.filter((f) => f.status === "available").map((f) => f.id), ["portfolio", "net-payout", "insurance", "values", "scan", "want-list"]);
     assert.equal(FEATURE_CARDS.find((f) => f.id === "alerts")!.status, "soon");
   });
-  it("price alerts are coming soon on every plan", () => {
+  it("watchlist alerts are coming soon on every plan", () => {
     for (const plan of ["free", "pro", "flipper"] as const) {
-      const w = PLAN_FEATURES[plan].find((f) => /price alerts/i.test(f.text));
-      assert.ok(w?.soon, `${plan} watchlist price alerts should be soon`);
+      const w = PLAN_FEATURES[plan].find((f) => /watchlist alerts/i.test(f.text));
+      assert.ok(w?.soon, `${plan} watchlist alerts should be soon`);
     }
   });
 });
@@ -136,7 +136,7 @@ describe("spreadsheet import limits (t336u)", async () => {
     assert.ok(PLAN_FEATURES.flipper.some((f) => f.text === "Unlimited want list cards"));
     assert.match(IMPORT_LIMIT_TEXT.free, /25 slabs total/);
     assert.match(IMPORT_LIMIT_TEXT.pro, /500 slabs per import/);
-    const free = PLAN_FEATURES.free.find((f) => f.text === "3 price alerts");
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts");
     assert.equal(free?.soonInline, "(coming soon)");
   });
 });
@@ -276,14 +276,23 @@ describe("Deals radar visibility", () => {
 describe("recheck Dec 3 copy", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const read = (p: string) => readFileSync(join(root, p), "utf8");
-  it("one alert name in user-facing plan copy: price alerts", () => {
-    const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => f.text).join("\n");
-    assert.doesNotMatch(all, /watchlist alerts|want-list (under-value )?alerts|spread alerts/i);
+  it("plan limits name want list cards and watchlist alerts separately", () => {
+    assert.equal(PLAN_FEATURES.free.find((f) => /want list/.test(f.text))?.text, "3 want list cards");
+    assert.equal(PLAN_FEATURES.pro.find((f) => /want list/.test(f.text))?.text, "25 want list cards");
+    assert.equal(PLAN_FEATURES.flipper.find((f) => /want list/.test(f.text))?.text, "Unlimited want list cards");
+    assert.equal(PLAN_FEATURES.free.find((f) => /watchlist/.test(f.text))?.text, "3 watchlist alerts");
+    assert.equal(PLAN_FEATURES.pro.find((f) => /watchlist/.test(f.text))?.text, "25 watchlist alerts");
+    assert.equal(PLAN_FEATURES.flipper.find((f) => /watchlist/.test(f.text))?.text, "Unlimited watchlist alerts");
+    const coming = COMING_SOON_FEATURES.map((f) => f.text);
+    assert.ok(coming.includes("Price alerts for watchlist cards"));
+    assert.ok(coming.includes("Price alerts for want list cards"));
+    const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => `${f.text} ${f.note ?? ""}`).join("\n");
+    assert.doesNotMatch(all, /want-list|watch list/i);
   });
   it("uses want list (no hyphen) and Slab Scan in plan and feature copy", () => {
     const rows = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES];
     const all = rows.map((f) => `${f.text} ${f.note ?? ""}`).join("\n") + "\n" + FEATURE_CARDS.map((c) => `${c.title} ${c.line}`).join("\n");
-    assert.doesNotMatch(all, /watchlist|watch list|want-list|SlabScan|slab-scan/i);
+    assert.doesNotMatch(all, /want-list|SlabScan|slab-scan|watch list/i);
     assert.doesNotMatch(all, /slab scan/);
     assert.match(all, /Slab Scan/);
     assert.ok(rows.some((f) => f.text === "Slab Scan"));
@@ -341,9 +350,9 @@ describe("website review copy (pricing punctuation and founding price)", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
   it("adds a period and a space after (coming soon) or (…ships) when a note follows, so the next sentence cannot run together", () => {
-    const free = PLAN_FEATURES.free.find((f) => f.text === "3 price alerts")!;
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts")!;
     assert.equal(soonSuffix(free), "(coming soon). ");
-    const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 price alerts")!;
+    const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 watchlist alerts")!;
     assert.equal(soonSuffix(pro), "(coming soon, included when it ships). ");
     const noNote = PLAN_FEATURES.flipper.find((f) => f.text === "Instant price alerts on arbitrage spreads")!;
     assert.equal(soonSuffix(noNote), "(coming soon, included when it ships)");
@@ -379,12 +388,29 @@ describe("website review copy (pricing punctuation and founding price)", () => {
   });
 });
 
-describe("want list / Slab Scan copy (t458u)", () => {
+describe("want list / Watchlist / Slab Scan copy", () => {
   it("FAQ says barcode or QR on the web and in Play mode", () => {
     const web = FAQ_ITEMS.find((f) => f.q === "Do I need PSA or eBay accounts?");
     assert.match(web?.a ?? "", /barcode or QR/);
     const play = faqItemsFor(true).find((f) => f.q === "Do I need PSA or eBay accounts?");
     assert.match(play?.a ?? "", /barcode or QR/);
-    assert.doesNotMatch((play?.a ?? "") + (web?.a ?? ""), /watchlist|want-list/i);
+    assert.doesNotMatch((play?.a ?? "") + (web?.a ?? ""), /want-list/i);
+  });
+  it("defines want list and Watchlist once on the feature cards and once in the FAQ", () => {
+    assert.equal(WANT_LIST_DEFINITION, "Want list: cards you're hunting for.");
+    assert.equal(WATCHLIST_DEFINITION, "Watchlist: get price alerts on cards you're tracking.");
+    const want = FEATURE_CARDS.find((c) => c.id === "want-list")!;
+    const watch = FEATURE_CARDS.find((c) => c.id === "alerts")!;
+    assert.ok(want.line.startsWith(WANT_LIST_DEFINITION));
+    assert.ok(watch.line.startsWith(WATCHLIST_DEFINITION));
+    assert.equal(watch.title, "Watchlist");
+    const faq = FAQ_ITEMS.find((f) => f.q === "What's a want list and a Watchlist?");
+    assert.equal(faq?.a, `${WANT_LIST_DEFINITION} ${WATCHLIST_DEFINITION}`);
+    const play = faqItemsFor(true).find((f) => f.q === "What's a want list and a Watchlist?");
+    assert.equal(play?.a, faq?.a);
+    // Each definition appears once on the feature cards (not repeated on another card).
+    const cardLines = FEATURE_CARDS.map((c) => c.line).join("\n");
+    assert.equal(cardLines.split(WANT_LIST_DEFINITION).length - 1, 1);
+    assert.equal(cardLines.split(WATCHLIST_DEFINITION).length - 1, 1);
   });
 });
