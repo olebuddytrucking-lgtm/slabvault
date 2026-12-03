@@ -4,15 +4,14 @@
  * SOON_LABEL so nobody pays for something they think is live today.
  */
 export const SOON_LABEL = "Coming soon, included when it ships";
-/** Inline form used right inside plan lists: "25 watchlist alerts (coming soon, included when it ships)". */
+/** Inline form used right inside plan lists: "25 price alerts (coming soon, included when it ships)". */
 export const SOON_INLINE = "(coming soon, included when it ships)";
 export const SOON_INLINE_SHORT = "(coming soon)";
 
 /** Spreadsheet import limits shown on pricing; enforced server-side in importCsvSlabs (CSV_MAX_ROWS + TIER_LIMITS.maxSlabs). */
-export const IMPORT_LIMIT_TEXT: Record<"free" | "pro" | "flipper", string> = {
+export const IMPORT_LIMIT_TEXT: Record<"free" | "pro", string> = {
   free: "Spreadsheet import: up to 25 slabs total",
   pro: "Spreadsheet import: up to 500 slabs per import",
-  flipper: "Spreadsheet import: up to 500 slabs per import",
 };
 
 export interface PlanFeature {
@@ -37,7 +36,7 @@ export function soonSuffix(feature: PlanFeature): string | null {
 export type PlanId = "free" | "pro" | "flipper";
 
 const PSA_LOOKUP: PlanFeature = { text: "PSA cert lookup", soon: true, note: "Pending PSA's API approval. Paste a cert and the card details fill in." };
-const EBAY_COMPS: PlanFeature = { text: "Live eBay comps", soon: true, note: "Keeps values current automatically. Until then, values are the ones you enter." };
+const EBAY_COMPS: PlanFeature = { text: "Live eBay comps", soon: true, note: "Keeps values current automatically. Until then, values come from sales you add." };
 
 export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   free: [
@@ -47,10 +46,10 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
     { text: IMPORT_LIMIT_TEXT.free },
     { text: "Portfolio value and P&L" },
     { text: "Net payout after fees" },
-    { text: "Sales-based values with confidence" },
+    { text: "Sales-based values with confidence", note: "Values currently come from sales you add. Live eBay prices are coming soon." },
     { text: "Scan slab labels" },
     { text: "3 want-list cards" },
-    { text: "3 watchlist alerts", soon: true, soonInline: SOON_INLINE_SHORT, note: "They start firing once live eBay prices ship." },
+    { text: "3 price alerts", soon: true, soonInline: SOON_INLINE_SHORT, note: "They start firing once live eBay prices ship." },
   ],
   pro: [
     { text: "Unlimited slabs" },
@@ -62,19 +61,18 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
     { text: "Sales-based values with confidence" },
     { text: "Scan slab labels" },
     { text: "25 want-list cards" },
-    { text: "25 watchlist alerts", soon: true, note: "They start firing once live eBay prices ship." },
+    { text: "25 price alerts", soon: true, note: "They start firing once live eBay prices ship." },
     PSA_LOOKUP,
     EBAY_COMPS,
   ],
   flipper: [
     { text: "Everything in Collector Pro" },
-    { text: IMPORT_LIMIT_TEXT.flipper },
-    { text: "Unlimited want-list cards" },
-    { text: "Unlimited watchlist alerts", soon: true, note: "They start firing once live eBay prices ship." },
-    { text: "Priority feature requests" },
+    { text: "Unlimited want-list cards", note: "Collector Pro has 25." },
+    { text: "Unlimited price alerts", soon: true, note: "Collector Pro has 25. They start firing once live eBay prices ship." },
+    { text: "Instant price alerts on arbitrage spreads", soon: true },
     { text: "Arbitrage scanner", soon: true, note: "Needs live eBay comps." },
     { text: "Bulk cert import", soon: true, note: "Needs PSA cert lookup, pending PSA's API approval." },
-    { text: "Instant spread alerts", soon: true },
+    { text: "Priority feature requests" },
   ],
 };
 
@@ -82,9 +80,9 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
 export const COMING_SOON_FEATURES: PlanFeature[] = [
   PSA_LOOKUP,
   EBAY_COMPS,
-  { text: "Watchlist price alerts", soon: true, note: "They fire once live eBay prices ship." },
-  { text: "Want-list under-value alerts", soon: true, note: "They start when live listings are connected." },
+  { text: "Price alerts for watchlist cards", soon: true, note: "They fire once live eBay prices ship." },
+  { text: "Price alerts for want-list cards", soon: true, note: "They start when live listings are connected." },
   { text: "Arbitrage scanner (Flipper)", soon: true, note: "Needs live eBay comps." },
   { text: "Bulk cert import (Flipper)", soon: true, note: "Needs PSA cert lookup." },
-  { text: "Instant spread alerts (Flipper)", soon: true },
+  { text: "Instant price alerts on arbitrage spreads (Flipper)", soon: true },
 ];

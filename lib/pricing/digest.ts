@@ -38,7 +38,7 @@ export function renderWantDigest(input: DigestInput) {
 <p style="color:#64748b;font-size:12px">${esc(PAID_LINK_DISCLOSURE)}</p>
 <ul style="padding-left:18px">${rows}</ul>
 <hr style="border:none;border-top:1px solid #e2e8f0">
-<p style="color:#64748b;font-size:12px">You get at most one of these emails a day. <a href="${esc(input.unsubscribeUrl)}">Unsubscribe from want-list alert emails</a>.</p>
+<p style="color:#64748b;font-size:12px">You get at most one of these emails a day. <a href="${esc(input.unsubscribeUrl)}">Unsubscribe from price alert emails</a>.</p>
 <p style="color:#64748b;font-size:12px">SlabVault · Trever Guilbeau Consulting LLC · ${esc(input.mailingAddress)}</p>
 </div>`;
   const text = [

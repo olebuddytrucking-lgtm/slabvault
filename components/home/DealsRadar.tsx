@@ -55,7 +55,7 @@ export function DealsRadar({ deals }: { deals: Deal[] }) {
             <p className={eyebrow}>Deals radar</p>
             <h2 className={h2}>Slabs listed under what they sell for</h2>
           </div>
-          <Link href="/login" className="inline-flex min-h-12 items-center font-semibold text-[#F2B544] hover:text-[#FFD27A]">Set alerts for your want list →</Link>
+          <Link href="/login" className="inline-flex min-h-12 items-center font-semibold text-[#F2B544] hover:text-[#FFD27A]">Set price alerts for your want list →</Link>
         </div>
         <p className="mt-6 rounded-xl border border-[#2A313C] bg-[#11161D] px-4 py-3 text-[15px] text-[#E6EDF3]">{PAID_LINK_DISCLOSURE}</p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

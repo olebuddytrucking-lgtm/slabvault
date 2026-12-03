@@ -154,7 +154,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
   };
 
   const saveSettings = () =>
-    act.run(() => saveAlertSettings({ underValuePct: Number(pct), emailAlerts: emailOn }), { success: "Alert settings saved", refresh: false, onSuccess: () => void load() });
+    act.run(() => saveAlertSettings({ underValuePct: Number(pct), emailAlerts: emailOn }), { success: "Price alert settings saved", refresh: false, onSuccess: () => void load() });
 
   if (loadError) return <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{loadError}</p>;
   if (!data) return <p className="p-4 text-sm text-slate-400"><Loader2 className="mr-1 inline size-4 animate-spin" />Loading your want list…</p>;
@@ -166,7 +166,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
     <div className="space-y-3">
       <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs leading-5 text-slate-400">
         <strong className="text-slate-200">Want list:</strong> save cards you&apos;re hunting by grader and grade (or a grade range), with an optional max price. Each grade shows its own sales-based value and confidence.{" "}
-        <span className="text-sky-300">Alerts:</span> {data.alertsLive ? "on." : `${ALERTS_COMING_SOON}.`}
+        <span className="text-sky-300">Price alerts:</span> {data.alertsLive ? "on." : `${ALERTS_COMING_SOON}.`}
       </p>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -329,7 +329,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
                 </ul>
                 <p className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-500">
                   <BellRing className="mt-0.5 size-3 shrink-0" />
-                  <span>Alerts: {data.alertsLive ? w.alertNote : ALERTS_COMING_SOON}.{!data.alertsLive && w.alertThreshold == null ? " Add a max price to get alerts until there are enough sales." : ""}</span>
+                  <span>Price alerts: {data.alertsLive ? w.alertNote : ALERTS_COMING_SOON}.{!data.alertsLive && w.alertThreshold == null ? " Add a max price to get price alerts until there are enough sales." : ""}</span>
                 </p>
               </article>
             ))
@@ -337,8 +337,8 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Alert settings</CardTitle>
-              <CardDescription>Alerts fire at or below the lower of your max price or the fair value minus this percentage (fair values with Medium or High confidence only).</CardDescription>
+              <CardTitle>Price alert settings</CardTitle>
+              <CardDescription>Price alerts fire at or below the lower of your max price or the fair value minus this percentage (fair values with Medium or High confidence only).</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-end gap-3">
               <div className="w-32">
@@ -347,21 +347,21 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
               </div>
               <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
                 <input type="checkbox" className="size-5 accent-amber-400" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} />
-                Email me want-list alerts
+                Email me price alerts
               </label>
               <Button size="sm" variant="secondary" className={TAP} disabled={act.pending} onClick={saveSettings}>Save</Button>
-              {!data.emailsEnabled && <p className="w-full text-[11px] text-slate-500">Alert emails aren&apos;t being sent yet. When they start, it&apos;s at most one email a day, with an unsubscribe link in every one.</p>}
+              {!data.emailsEnabled && <p className="w-full text-[11px] text-slate-500">Price alert emails aren&apos;t being sent yet. When they start, it&apos;s at most one email a day, with an unsubscribe link in every one.</p>}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Alerts</CardTitle>
+              <CardTitle>Price alerts</CardTitle>
               <CardDescription>{data.alertsLive ? "Listings that matched your want list, with why each one matched." : ALERTS_COMING_SOON + "."}</CardDescription>
             </CardHeader>
             <CardContent>
               {data.alerts.length === 0 ? (
-                <p className="text-xs text-slate-500">No alerts yet.</p>
+                <p className="text-xs text-slate-500">No price alerts yet.</p>
               ) : (
                 <ul className="space-y-2">
                   {!twa && <li className="text-[11px] text-slate-500">{PAID_LINK_DISCLOSURE}</li>}

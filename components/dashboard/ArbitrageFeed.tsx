@@ -61,7 +61,7 @@ export function ArbitrageFeed({ opportunities, limits, onUpgrade }: { opportunit
           minArbitrageSpread: Math.max(ARBITRAGE_MIN_SPREAD, Math.floor(o.netSpread * 0.8)),
           targetMaxBuyPrice: Math.floor(o.buyAllIn),
         }),
-      { success: "Spread alert added to your watchlist" },
+      { success: "Price alert added for this spread" },
     );
 
   return (
@@ -131,7 +131,7 @@ export function ArbitrageFeed({ opportunities, limits, onUpgrade }: { opportunit
                 </a>
                 )}
                 <Button size="sm" variant="outline" disabled={pending || o.onWatchlist} onClick={() => watch(o)}>
-                  <Bell />{o.onWatchlist ? "On watchlist" : "Alert me"}
+                  <Bell />{o.onWatchlist ? "Price alert set" : "Set price alert"}
                 </Button>
               </div>
             </div>

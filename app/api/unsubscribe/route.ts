@@ -19,9 +19,9 @@ const page = (body: string, status = 200) =>
 
 export async function GET(req: NextRequest) {
   const t = req.nextUrl.searchParams.get("t");
-  if (!verifyUnsubscribeToken(t, env().UNSUBSCRIBE_SECRET)) return page("<p>This unsubscribe link isn't valid. You can turn alert emails off in SlabVault under Want list.</p>", 400);
+  if (!verifyUnsubscribeToken(t, env().UNSUBSCRIBE_SECRET)) return page("<p>This unsubscribe link isn't valid. You can turn price alert emails off in SlabVault under Want list.</p>", 400);
   return page(
-    `<h1 style="font-size:20px">Stop want-list alert emails?</h1><form method="post"><button style="min-height:44px;padding:0 20px;font-size:16px;border-radius:8px;border:0;background:#d4af37;color:#111">Unsubscribe</button></form><p style="color:#94a3b8;font-size:13px">In-app alerts keep working.</p>`,
+    `<h1 style="font-size:20px">Stop price alert emails?</h1><form method="post"><button style="min-height:44px;padding:0 20px;font-size:16px;border-radius:8px;border:0;background:#d4af37;color:#111">Unsubscribe</button></form><p style="color:#94a3b8;font-size:13px">In-app price alerts keep working.</p>`,
   );
 }
 
@@ -38,5 +38,5 @@ export async function POST(req: NextRequest) {
       return page("<p>Something went wrong. Please try again, or turn emails off in SlabVault under Want list.</p>", 500);
     }
   }
-  return page("<h1 style=\"font-size:20px\">You're unsubscribed</h1><p>You won't get want-list alert emails anymore.</p>");
+  return page("<h1 style=\"font-size:20px\">You're unsubscribed</h1><p>You won't get price alert emails anymore.</p>");
 }

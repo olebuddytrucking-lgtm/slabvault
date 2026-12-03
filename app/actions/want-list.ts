@@ -61,10 +61,10 @@ export async function getWantList(): Promise<ActionResult<WantListData>> {
       const t = valid.length ? Math.min(...valid) : null;
       const alertNote =
         t == null
-          ? "Add a max price to get alerts until there are enough sales."
+          ? "Add a max price to get price alerts until there are enough sales."
           : w.max_price != null && t === w.max_price
-            ? "Alerts would use your max price."
-            : `Alerts would use fair value − ${settings.under_value_pct}%.`;
+            ? "Price alerts would use your max price."
+            : `Price alerts would use fair value − ${settings.under_value_pct}%.`;
       return { ...w, title: titleFor(w), values, alertThreshold: t, alertNote };
     });
     return { ok: true, data: { available: true, items, alerts, settings, ...base } };

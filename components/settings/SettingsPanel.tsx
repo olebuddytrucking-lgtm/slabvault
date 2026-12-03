@@ -62,7 +62,7 @@ export function SettingsPanel({ hasBilling, demo, paid }: { hasBilling: boolean;
       <section className="space-y-3 rounded-2xl border border-rose-500/40 bg-rose-500/[0.04] p-5">
         <h2 className="text-lg font-semibold text-white">Delete my account</h2>
         <p className="text-sm leading-6 text-slate-300">
-          Permanently deletes your SlabVault login and everything tied to it: every slab, your values and notes, watchlist alerts, portfolio history, and browser-extension tokens.
+          Permanently deletes your SlabVault login and everything tied to it: every slab, your values and notes, price alerts, portfolio history, and browser-extension tokens.
           {paid && !twa && " Your subscription is cancelled right away so you aren't billed again (no refund for the rest of the current period, except where required by law)."}{" "}
           This can&apos;t be undone.{!twa && " Stripe keeps its own record of past payments, as payment and tax law require."}
         </p>

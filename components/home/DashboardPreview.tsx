@@ -61,7 +61,7 @@ export function DashboardPreview() {
         ))}
       </ul>
       </div>
-      <p className="mt-3 text-center text-xs text-[#9BA7B4]">Example data. Values are the ones you enter (or what you paid) until live comps arrive.</p>
+      <p className="mt-3 text-center text-xs text-[#9BA7B4]">Example data. Values currently come from sales you add. Live eBay prices are coming soon.</p>
     </div>
   );
 }
