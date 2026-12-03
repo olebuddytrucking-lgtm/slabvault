@@ -232,7 +232,8 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
       )}
 
       <footer className="mt-12 text-center text-[11px] text-slate-600">
-        <p>SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Market data is informational, not financial advice. Prices in demo mode are illustrative.</p>
+        <p>© 2026 SlabVault · Adults 18+ · Not financial advice</p>
+        <p className="mt-1">Market data is informational. Prices in demo mode are illustrative.</p>
         <nav className="mt-2 flex justify-center gap-4 text-slate-500" aria-label="Legal">
           <a href="/privacy" className="hover:text-slate-300">Privacy</a>
           <a href="/delete-account" className="hover:text-slate-300">Delete account</a>
