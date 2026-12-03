@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { VAULT_COLORS } from "@/lib/constants";
+import { colorForLocationKey } from "@/lib/custody";
 import { addDays, seriesChange } from "@/lib/portfolio-math";
 import { cn, formatPct, formatSignedUsd, formatUsd } from "@/lib/utils";
 import type { DashboardData, SnapshotPoint } from "@/types/database";
@@ -128,14 +128,14 @@ export function PortfolioValuePanel({ grossGain, locations, snapshots }: Pick<Da
                 <li key={l.key}>
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="flex min-w-0 items-center gap-2 text-slate-200">
-                      <span className="size-2.5 shrink-0 rounded-sm" style={{ background: VAULT_COLORS[l.key] }} />
+                      <span className="size-2.5 shrink-0 rounded-sm" style={{ background: colorForLocationKey(l.key) }} />
                       <span className="truncate">{l.label}</span>
                       <span className="text-xs text-slate-500">({l.count})</span>
                     </span>
                     <span className="tabular font-medium text-slate-100">{formatUsd(l.value, { whole: true })}</span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
-                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, l.share)}%`, background: VAULT_COLORS[l.key] }} />
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, l.share)}%`, background: colorForLocationKey(l.key) }} />
                   </div>
                   <div className="mt-1 flex justify-between text-[11px] text-slate-500">
                     <span>Paid {formatUsd(l.cost, { whole: true })} · {Math.round(l.share)}% of total</span>

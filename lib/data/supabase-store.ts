@@ -12,7 +12,11 @@ import type {
   PortfolioSnapshot,
   Profile,
   Tier,
+  UserCustodyFeeOverride,
+  UserCustodyFeeOverrideInsert,
   UserSlab,
+  UserSlabCustody,
+  UserSlabCustodyInsert,
   UserSlabInsert,
   VaultFeeRule,
   WatchlistAlert,
@@ -55,6 +59,39 @@ export const missingSnapshotsTable = (err: Pick<PostgrestError, "code" | "messag
         err.code === "PGRST205" ||
         (/portfolio_snapshots/.test(err.message ?? "") && /does not exist|could not find|schema cache/i.test(err.message ?? ""))),
   );
+
+const missingCustodyTable = (err: Pick<PostgrestError, "code" | "message"> | null) =>
+  Boolean(
+    err &&
+      (err.code === "42P01" ||
+        err.code === "PGRST205" ||
+        (/(user_slab_custody|user_custody_fee_overrides)/.test(err.message ?? "") && /does not exist|could not find|schema cache/i.test(err.message ?? ""))),
+  );
+const toCustody = (r: Record<string, unknown>): UserSlabCustody => ({
+  id: String(r.id),
+  user_id: String(r.user_id),
+  user_slab_id: String(r.user_slab_id),
+  platform_code: r.platform_code as UserSlabCustody["platform_code"],
+  custom_name: (r.custom_name as string | null) ?? null,
+  underlying_vault_code: (r.underlying_vault_code as UserSlabCustody["underlying_vault_code"]) ?? null,
+  fees_known: Boolean(r.fees_known),
+  created_at: String(r.created_at),
+  updated_at: String(r.updated_at),
+});
+const toOverride = (r: Record<string, unknown>): UserCustodyFeeOverride => ({
+  id: String(r.id),
+  user_id: String(r.user_id),
+  platform_code: r.platform_code as UserCustodyFeeOverride["platform_code"],
+  custom_name: (r.custom_name as string | null) ?? null,
+  seller_fee_pct: r.seller_fee_pct == null ? null : Number(r.seller_fee_pct),
+  flat_fee: r.flat_fee == null ? null : Number(r.flat_fee),
+  shipping_deduction: r.shipping_deduction == null ? null : Number(r.shipping_deduction),
+  withdrawal_fee: r.withdrawal_fee == null ? null : Number(r.withdrawal_fee),
+  notes: (r.notes as string | null) ?? null,
+  created_at: String(r.created_at),
+  updated_at: String(r.updated_at),
+});
+
 const toSnapshot = (r: Record<string, unknown>): PortfolioSnapshot => ({
   user_id: String(r.user_id),
   snapshot_date: String(r.snapshot_date).slice(0, 10),
@@ -414,5 +451,76 @@ export class SupabaseStore implements DataStore {
       fail(error, "Probe portfolio snapshots");
     }
     return { available: true, written };
+  }
+
+  async listSlabCustody(userId: string) {
+    const { data, error } = await this.user.from("user_slab_custody").select("*").eq("user_id", userId);
+    if (missingCustodyTable(error)) return { available: false, rows: [] };
+    fail(error, "Load custody");
+    return { available: true, rows: (data ?? []).map((r) => toCustody(r as Record<string, unknown>)) };
+  }
+
+  async upsertSlabCustody(row: UserSlabCustodyInsert) {
+    const payload = {
+      user_id: row.user_id,
+      user_slab_id: row.user_slab_id,
+      platform_code: row.platform_code,
+      custom_name: row.custom_name ?? null,
+      underlying_vault_code: row.underlying_vault_code ?? null,
+      fees_known: row.fees_known,
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await this.user
+      .from("user_slab_custody")
+      .upsert(payload, { onConflict: "user_slab_id" })
+      .select("*")
+      .maybeSingle();
+    if (missingCustodyTable(error)) return { available: false, row: null };
+    fail(error, "Save custody");
+    return { available: true, row: data ? toCustody(data as Record<string, unknown>) : null };
+  }
+
+  async listFeeOverrides(userId: string) {
+    const { data, error } = await this.user.from("user_custody_fee_overrides").select("*").eq("user_id", userId);
+    if (missingCustodyTable(error)) return { available: false, rows: [] };
+    fail(error, "Load fee overrides");
+    return { available: true, rows: (data ?? []).map((r) => toOverride(r as Record<string, unknown>)) };
+  }
+
+  async upsertFeeOverride(row: UserCustodyFeeOverrideInsert) {
+    const payload = {
+      user_id: row.user_id,
+      platform_code: row.platform_code,
+      custom_name: row.custom_name ?? null,
+      seller_fee_pct: row.seller_fee_pct ?? null,
+      flat_fee: row.flat_fee ?? null,
+      shipping_deduction: row.shipping_deduction ?? null,
+      withdrawal_fee: row.withdrawal_fee ?? null,
+      notes: row.notes ?? null,
+      updated_at: new Date().toISOString(),
+    };
+    // Unique is on (user_id, platform_code, coalesce(custom_name,'')) — PostgREST upsert may need a delete+insert if conflict target isn't a named constraint. Try upsert, fall back to update-or-insert.
+    const existing = await this.user
+      .from("user_custody_fee_overrides")
+      .select("*")
+      .eq("user_id", row.user_id)
+      .eq("platform_code", row.platform_code);
+    if (missingCustodyTable(existing.error)) return { available: false, row: null };
+    const match = (existing.data ?? []).find((r) => (r.custom_name ?? null) === (payload.custom_name ?? null));
+    if (match) {
+      const { data, error } = await this.user
+        .from("user_custody_fee_overrides")
+        .update(payload)
+        .eq("id", match.id)
+        .eq("user_id", row.user_id)
+        .select("*")
+        .maybeSingle();
+      fail(error, "Update fee override");
+      return { available: true, row: data ? toOverride(data as Record<string, unknown>) : null };
+    }
+    const { data, error } = await this.user.from("user_custody_fee_overrides").insert(payload).select("*").maybeSingle();
+    if (missingCustodyTable(error)) return { available: false, row: null };
+    fail(error, "Save fee override");
+    return { available: true, row: data ? toOverride(data as Record<string, unknown>) : null };
   }
 }

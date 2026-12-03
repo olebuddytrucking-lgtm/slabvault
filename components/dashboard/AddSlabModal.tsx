@@ -12,8 +12,11 @@ import { CategoryBadge, GradeBadge, SlabThumb } from "@/components/dashboard/sha
 import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
 import { CertEntryPanel } from "@/components/dashboard/CertEntryPanel";
-import { BULK_IMPORT_MAX, VAULT_LABELS } from "@/lib/constants";
-import { GRADERS, VAULT_CODES, type CertLookupResult, type TierLimits, type VaultCode } from "@/types/database";
+import { LocationPicker } from "@/components/dashboard/LocationPicker";
+import { BULK_IMPORT_MAX } from "@/lib/constants";
+import { CUSTODY_LABELS, fallbackVaultLocation, locationKeyLoose, type CustodyInput } from "@/lib/custody";
+import { GRADERS, type CertLookupResult, type TierLimits } from "@/types/database";
+
 import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 type Mode = "cert" | "single" | "manual" | "csv" | "bulk";
@@ -40,14 +43,15 @@ export function AddSlabModal({
   open: boolean;
   onClose: () => void;
   limits: TierLimits;
-  usedVaults: VaultCode[];
+  usedVaults: string[];
   slabCount: number;
   onUpgrade: () => void;
 }) {
   const twa = useTwa();
   const [mode, setMode] = useState<Mode>("cert");
   const [cert, setCert] = useState("");
-  const [vault, setVault] = useState<VaultCode>(usedVaults[0] ?? "psa_vault");
+  const initialPlatform = usedVaults[0] && usedVaults[0] in CUSTODY_LABELS ? (usedVaults[0] as CustodyInput["platform"]) : "psa_vault";
+  const [custody, setCustody] = useState<CustodyInput>({ platform: initialPlatform });
   const [cost, setCost] = useState("");
   const [acquired, setAcquired] = useState("");
   const [notes, setNotes] = useState("");
@@ -69,7 +73,8 @@ export function AddSlabModal({
   const save = useAction();
 
   const bulkCerts = useMemo(() => parseCerts(bulkRaw), [bulkRaw]);
-  const vaultBlocked = !usedVaults.includes(vault) && new Set([...usedVaults, vault]).size > limits.maxVaults;
+  const currentKey = locationKeyLoose(custody);
+  const vaultBlocked = !usedVaults.includes(currentKey) && new Set([...usedVaults, currentKey]).size > limits.maxVaults;
   const atSlabCap = slabCount >= limits.maxSlabs;
 
   const reset = () => {
@@ -110,7 +115,7 @@ export function AddSlabModal({
   };
 
   const doCsvImport = () =>
-    save.run(() => importCsvSlabs({ csv: csvText ?? "", defaultVault: vault }), {
+    save.run(() => importCsvSlabs({ csv: csvText ?? "", defaultVault: custody.platform }), {
       success: (d) => `Imported ${d.imported} slab${d.imported === 1 ? "" : "s"}`,
       onSuccess: (d) => {
         setCsvReport(d);
@@ -135,7 +140,7 @@ export function AddSlabModal({
 
   const doSave = () =>
     save.run(
-      () => addSingleSlab({ certNumber: cert, vaultLocation: vault, costBasis: cost === "" ? undefined : Number(cost), acquiredDate: acquired || undefined, notes: notes || undefined }),
+      () => addSingleSlab({ certNumber: cert, platform: custody.platform, customName: custody.customName ?? undefined, underlyingVaultCode: custody.underlyingVaultCode, vaultLocation: fallbackVaultLocation(custody), costBasis: cost === "" ? undefined : Number(cost), acquiredDate: acquired || undefined, notes: notes || undefined }),
       { success: (d) => `Added ${d.title}`, onSuccess: close },
     );
 
@@ -154,7 +159,7 @@ export function AddSlabModal({
           variant: manual.variant || undefined,
           grade: Number(manual.grade),
           myValue: manual.myValue === "" ? undefined : Number(manual.myValue),
-          vaultLocation: vault,
+          platform: custody.platform, customName: custody.customName ?? undefined, underlyingVaultCode: custody.underlyingVaultCode, vaultLocation: fallbackVaultLocation(custody),
           costBasis: cost === "" ? undefined : Number(cost),
           acquiredDate: acquired || undefined,
           notes: notes || undefined,
@@ -172,7 +177,7 @@ export function AddSlabModal({
     });
 
   const doBulkImport = () =>
-    save.run(() => bulkImportSlabs({ rawCerts: bulkRaw, vaultLocation: vault, defaultCostBasis: cost === "" ? undefined : Number(cost) }), {
+    save.run(() => bulkImportSlabs({ rawCerts: bulkRaw, platform: custody.platform, customName: custody.customName ?? undefined, underlyingVaultCode: custody.underlyingVaultCode, vaultLocation: fallbackVaultLocation(custody), defaultCostBasis: cost === "" ? undefined : Number(cost) }), {
       success: (d) => `Imported ${d.imported.length} slab${d.imported.length === 1 ? "" : "s"}`,
       onSuccess: (d) => {
         setBulkReport({ imported: d.imported.length, skipped: d.skipped });
@@ -182,19 +187,13 @@ export function AddSlabModal({
     });
 
   const vaultField = (
-    <div>
-      <Label htmlFor="vault">Vault location</Label>
-      <Select id="vault" value={vault} onChange={(e) => setVault(e.target.value as VaultCode)}>
-        {VAULT_CODES.map((v) => {
-          const blocked = !usedVaults.includes(v) && new Set([...usedVaults, v]).size > limits.maxVaults;
-          return (
-            <option key={v} value={v} disabled={blocked}>
-              {VAULT_LABELS[v]}{blocked ? (twa ? " (unavailable)" : " (Pro)") : ""}
-            </option>
-          );
-        })}
-      </Select>
-    </div>
+    <LocationPicker
+      value={custody}
+      onChange={setCustody}
+      usedKeys={usedVaults}
+      maxVaults={limits.maxVaults}
+      lockedSuffix={twa ? " (unavailable)" : " (Pro)"}
+    />
   );
 
   return (
@@ -223,7 +222,7 @@ export function AddSlabModal({
         )}
 
         {mode === "cert" ? (
-          <CertEntryPanel vault={vault} vaultField={vaultField} vaultBlocked={vaultBlocked} atSlabCap={atSlabCap} onDone={close} onCancel={close} />
+          <CertEntryPanel vault={fallbackVaultLocation(custody)} vaultField={vaultField} vaultBlocked={vaultBlocked} atSlabCap={atSlabCap} onDone={close} onCancel={close} />
         ) : mode === "csv" ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">

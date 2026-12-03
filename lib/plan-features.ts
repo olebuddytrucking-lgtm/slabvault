@@ -54,7 +54,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   ],
   pro: [
     { text: "Unlimited slabs" },
-    { text: "All 5 vault locations" },
+    { text: "All vault locations, including Other" },
     { text: IMPORT_LIMIT_TEXT.pro },
     { text: "Best place to sell each slab" },
     { text: "CSV tax / cost-basis export" },
