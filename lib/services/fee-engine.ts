@@ -2,7 +2,7 @@
 // Cross-Vault Net-Liquidation Fee Engine (pure, no I/O — safe on client & server)
 // ─────────────────────────────────────────────────────────────────────────────
 import { DEFAULT_FEE_RULES, VAULT_LABELS } from "@/lib/constants";
-import { moveInCostFor, NOT_ACCEPTING_LABEL, PLATFORM_FEES, withdrawalNote, withdrawalQuote } from "@/config/fees";
+import { moveInCostFor, NOT_ACCEPTING_LABEL, PLATFORM_FEES, sellerFeeBandFor, withdrawalNote, withdrawalQuote } from "@/config/fees";
 import { round2 } from "@/lib/utils";
 import type {
   ExitVaultOption,
@@ -30,8 +30,13 @@ function ruleFor(vaultCode: VaultCode, feeRules: FeeRuleSet): VaultFeeRule {
   };
 }
 
-/** Percentage fee for a sale price: bracketed by `high_value_threshold`. */
+/**
+ * Percentage fee for a sale price. A platform with a published band grid (PSA / eBay Vault consignment) uses the
+ * grid from config/fees.ts (a stale database row is ignored); everything else is bracketed by `high_value_threshold`.
+ */
 export function feePctFor(grossValue: number, rule: VaultFeeRule): number {
+  const band = sellerFeeBandFor(rule.vault_code, grossValue);
+  if (band) return band.pct;
   if (rule.high_value_threshold != null && rule.high_value_fee_pct != null && grossValue >= rule.high_value_threshold) {
     return Number(rule.high_value_fee_pct);
   }
@@ -41,6 +46,7 @@ export function feePctFor(grossValue: number, rule: VaultFeeRule): number {
 /**
  * Exact net payout if a slab with market value `grossValue` sells through `vaultCode`.
  * net = gross − gross × fee% − flat_fee − shipping_deduction   (never below 0)
+ * For PSA / eBay Vault the band's own flat fee (PSA: $3 under $100) is the flat_fee.
  */
 export function calculateNetLiquidation(
   grossValue: number,
@@ -51,7 +57,8 @@ export function calculateNetLiquidation(
   const rule = ruleFor(vaultCode, feeRules);
   const feePct = feePctFor(gross, rule);
   const feeAmount = round2(gross * feePct);
-  const flatDeductions = round2(Number(rule.flat_fee) + Number(rule.shipping_deduction));
+  const band = sellerFeeBandFor(vaultCode, gross);
+  const flatDeductions = round2((band ? band.flat : Number(rule.flat_fee)) + Number(rule.shipping_deduction));
   const netPayout = gross === 0 ? 0 : round2(Math.max(0, gross - feeAmount - flatDeductions));
   return {
     grossValue: round2(gross),

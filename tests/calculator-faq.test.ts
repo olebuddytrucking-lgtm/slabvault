@@ -15,8 +15,8 @@ describe("calculator FAQ matches the table", () => {
 
   it("table (from safe, $1,000) equals the hand-computed values", () => {
     const t = netByExit(DEFAULT_FEE_RULES, "physical");
-    assert.equal(t.psa_vault.netAfterTransfer, 1000 - 1000 * 0.06 - 12); // 928 (PSA figures unchanged, labeled estimate)
-    assert.equal(t.ebay_vault.netAfterTransfer, 1000 - 1000 * 0.08 - 12); // 908
+    assert.equal(t.psa_vault.netAfterTransfer, 1000 - 1000 * 0.1 - 12); // 888 (PSA consignment grid: 10% at $1,000)
+    assert.equal(t.ebay_vault.netAfterTransfer, 1000 - 1000 * 0.1 - 12); // 888 (eBay Vault sells through PSA consignment)
     assert.equal(t.fanatics.netAfterTransfer, 1000 - 1000 * 0.06 - 12); // 928 (6% Buy Now)
     assert.equal(t.courtyard.netAfterTransfer, 1000 - 1000 * 0 - 12); // 988 on paper, but...
     assert.equal(t.courtyard.available, false); // ...Courtyard is not accepting new cards, so it is not ranked
@@ -24,7 +24,7 @@ describe("calculator FAQ matches the table", () => {
   });
 
   it("FAQ shows the same after-move numbers as the table", () => {
-    assert.match(answer(/PSA Vault seller fees/), /about \$928\.00 through PSA Vault vs \$908\.00 through eBay Vault/);
+    assert.match(answer(/PSA Vault seller fees/), /about \$888\.00 through PSA Vault vs \$888\.00 through eBay Vault/);
     assert.match(answer(/Courtyard/), /Courtyard charges 0%/);
     assert.match(answer(/Courtyard/), /not accepting new cards/);
     assert.match(answer(/Courtyard/), /already at Courtyard, a \$1,000 sale nets about \$1,000\.00 with nothing to move/);
@@ -32,11 +32,13 @@ describe("calculator FAQ matches the table", () => {
     assert.match(answer(/from my safe/), /about \$852\.50 net on \$1,000/);
   });
 
-  it("FAQ uses PSA's withdrawal table ($29.98 for a $1,000 slab, $24.99 after 90 days) plus the $12 move when starting in PSA Vault, and labels PSA as an estimate", () => {
+  it("FAQ uses PSA's withdrawal table ($29.98 for a $1,000 slab, $24.99 after 90 days) plus the $12 move when starting in PSA Vault, and shows PSA's consignment grid, not an estimate label", () => {
     const a = answer(/PSA Vault seller fees/);
-    assert.match(a, /selling there nets \$940\.00 with nothing to move; sending it to eBay Vault instead nets \$878\.02 after the \$29\.98 PSA withdrawal \(\$24\.99 PSA insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that\) and the \$12\.00 move/); // 920 - 29.98 - 12
+    assert.match(a, /selling there nets \$900\.00 with nothing to move; sending it to eBay Vault instead nets \$858\.02 after the \$29\.98 PSA withdrawal \(\$24\.99 PSA insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that\) and the \$12\.00 move/); // 900 - 29.98 - 12
     assert.doesNotMatch(a, /\$5\.00 PSA withdrawal/);
-    assert.match(a, /Estimate, verify with PSA/);
+    assert.doesNotMatch(a, /Estimate, verify with PSA/); // the seller fee is PSA's official grid now
+    assert.match(a, /13% \+ \$3 under \$100 · 13% \$100 to \$499 · 12% \$500 to \$999 · 10% \$1,000 to \$2,499 · 9% \$2,500 to \$4,999 · 7% \$5,000 to \$19,999 · 7% \$20,000\+/);
+    assert.match(a, /Stripe's 1% currency-conversion fee/);
     assert.doesNotMatch(answer(/PSA Vault seller fees/), /to withdraw/); // no stale flat "$5 to withdraw" in the fee summary
     assert.match(answer(/from my safe/), /\$29\.98 to take it out of PSA Vault/);
   });
@@ -44,7 +46,7 @@ describe("calculator FAQ matches the table", () => {
   it("a stale database withdrawal_fee for PSA can't change the FAQ (the table is the source)", () => {
     const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, withdrawal_fee: 5 } : r));
     const a = buildCalculatorFaqs(rules)[0]!.a;
-    assert.match(a, /nets \$878\.02 after the \$29\.98 PSA withdrawal/);
+    assert.match(a, /nets \$858\.02 after the \$29\.98 PSA withdrawal/);
     assert.doesNotMatch(a, /\$5 to withdraw|\$5\.00 to withdraw/);
   });
 });

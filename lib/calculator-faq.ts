@@ -1,6 +1,6 @@
 // FAQ copy for /calculator. Every dollar figure here comes from config/fees.ts and the same fee engine the
 // table uses (findOptimalExitVault), so the FAQ and the table cannot drift apart.
-import { ESTIMATE_VERIFY_LABEL, FEES_LAST_CHECKED, PLATFORM_FEES, withdrawalQuote } from "@/config/fees";
+import { FEES_LAST_CHECKED, PLATFORM_FEES, sellerFeeBandsText, withdrawalQuote } from "@/config/fees";
 import { findOptimalExitVault } from "@/lib/services/fee-engine";
 import { formatUsd } from "@/lib/utils";
 import type { VaultCode, VaultFeeRule } from "@/types/database";
@@ -9,6 +9,9 @@ import type { VaultCode, VaultFeeRule } from "@/types/database";
 export const FAQ_EXAMPLE_PRICE = 1000;
 
 export function feeSummary(r: VaultFeeRule): string {
+  // PSA / eBay Vault: PSA's consignment grid from config (not the database row).
+  const grid = sellerFeeBandsText(r.vault_code);
+  if (grid) return grid;
   const base = `${(r.seller_fee_pct * 100).toFixed(2).replace(/\.00$/, "")}%`;
   const tier =
     r.high_value_threshold != null && r.high_value_fee_pct != null
@@ -44,7 +47,7 @@ export function buildCalculatorFaqs(rules: VaultFeeRule[]): { q: string; a: stri
   return [
     {
       q: "What are PSA Vault seller fees vs eBay Vault fees?",
-      a: `In SlabVault's current schedule, PSA Vault charges ${byCode.psa_vault ? feeSummary(byCode.psa_vault) : "a tiered seller fee"}, and eBay Vault charges ${byCode.ebay_vault ? feeSummary(byCode.ebay_vault) : "a tiered final value fee"}. Example: a ${price} slab starting in your safe nets about ${net(fromSafe, "psa_vault")} through PSA Vault vs ${net(fromSafe, "ebay_vault")} through eBay Vault, after an estimated ${move} insured shipping to move it in (the same numbers as the table). If the slab is already in PSA Vault, selling there nets ${net(fromPsa, "psa_vault")} with nothing to move; sending it to eBay Vault instead nets ${net(fromPsa, "ebay_vault")} after the ${psaWithdraw} PSA withdrawal (${psaWithdrawDetail}) and the ${move} move. ${ESTIMATE_VERIFY_LABEL}: PSA changes its fees, so check PSA before you sell.`,
+      a: `In SlabVault's current schedule, PSA Vault charges ${byCode.psa_vault ? feeSummary(byCode.psa_vault) : "a tiered seller fee"}, and eBay Vault charges ${byCode.ebay_vault ? feeSummary(byCode.ebay_vault) : "a tiered final value fee"}. Example: a ${price} slab starting in your safe nets about ${net(fromSafe, "psa_vault")} through PSA Vault vs ${net(fromSafe, "ebay_vault")} through eBay Vault, after an estimated ${move} insured shipping to move it in (the same numbers as the table). If the slab is already in PSA Vault, selling there nets ${net(fromPsa, "psa_vault")} with nothing to move; sending it to eBay Vault instead nets ${net(fromPsa, "ebay_vault")} after the ${psaWithdraw} PSA withdrawal (${psaWithdrawDetail}) and the ${move} move. Non-USD payouts carry Stripe's 1% currency-conversion fee. PSA changes its fees, so check PSA before you sell. eBay Vault sells through PSA consignment, so it uses the same grid; the ${move} move-in is an estimate.`,
     },
     {
       q: "How much does Courtyard take when I sell a slab?",

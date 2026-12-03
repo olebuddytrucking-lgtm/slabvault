@@ -24,8 +24,19 @@ export interface FeeSource {
 
 /** User-facing text for a platform that is not taking new cards. */
 export const NOT_ACCEPTING_LABEL = "Not accepting new cards right now";
-/** User-facing label for figures we have not been able to confirm against one agreed official source. */
-export const ESTIMATE_VERIFY_LABEL = "Estimate, verify with PSA";
+
+/** One band of a platform's seller-fee grid, by final sale price. */
+export interface SellerFeeBand {
+  /** Inclusive lower bound of the sale price. */
+  minValue: number;
+  /** Exclusive upper bound, or null for the top band. */
+  maxValue: number | null;
+  /** Percentage of the sale price (0.13 = 13%). */
+  pct: number;
+  /** Flat fee added on top of the percentage in this band (PSA: $3 under $100). */
+  flat: number;
+  label: string;
+}
 
 /** One band of a platform's withdrawal (ship-out) schedule, by the declared value of the shipment. */
 export interface WithdrawalBand {
@@ -90,6 +101,11 @@ export interface PlatformFee {
    * never ranked as a move-and-sell option for slabs somewhere else.
    */
   acceptingNewCards: boolean;
+  /**
+   * Multi-band seller fee by sale price. When set it REPLACES sellerFeePct / highValue* / the database
+   * seller-fee columns in the sell math (so a stale database row cannot change the numbers).
+   */
+  sellerFeeBands?: SellerFeeBand[] | null;
   /** Declared-value shipping table + early fee for taking a slab out (PSA). Replaces `withdrawalFee` when set. */
   withdrawalSchedule?: WithdrawalSchedule | null;
   /** % of the slab's value charged to take it OUT (used in the move math). Conservative early-withdrawal rate. */
@@ -103,6 +119,26 @@ export interface PlatformFee {
   /** Where each figure was checked (see FEES_LAST_CHECKED). */
   sources: FeeSource[];
 }
+
+/**
+ * PSA eBay consignment rates by final sale price: one fee to PSA, no separate eBay fees, buyer pays shipping.
+ * Source: https://www.psacard.com/info/consignment-rates ("eBay Rates" / "Sale Price"), read from the page on
+ * December 3, 2026. The $200 / 13% example on https://www.psacard.com/info/psa-vault (FAQ "What fees do I pay
+ * when selling on eBay through PSA?") matches the $100-$499 band. No limited-time top-tier offer was shown, so
+ * $20,000+ is 7%. Non-USD payouts carry Stripe's 1% currency-conversion fee (note only; not in U.S. math).
+ * eBay Vault sells through PSA consignment, so it uses the same grid.
+ */
+export const PSA_SELLER_FEE_BANDS: SellerFeeBand[] = [
+  { minValue: 0, maxValue: 100, pct: 0.13, flat: 3, label: "under $100" },
+  { minValue: 100, maxValue: 500, pct: 0.13, flat: 0, label: "$100 to $499" },
+  { minValue: 500, maxValue: 1000, pct: 0.12, flat: 0, label: "$500 to $999" },
+  { minValue: 1000, maxValue: 2500, pct: 0.1, flat: 0, label: "$1,000 to $2,499" },
+  { minValue: 2500, maxValue: 5000, pct: 0.09, flat: 0, label: "$2,500 to $4,999" },
+  { minValue: 5000, maxValue: 20000, pct: 0.07, flat: 0, label: "$5,000 to $19,999" },
+  { minValue: 20000, maxValue: null, pct: 0.07, flat: 0, label: "$20,000+" },
+];
+export const PSA_SELLER_FEES_CHECKED = "2026-12-03";
+export const PSA_CONSIGNMENT_NOTE = "Non-USD payouts carry Stripe's 1% currency-conversion fee (not included here).";
 
 /**
  * PSA Vault U.S. Premium Insured Shipping (starting Oct 29, 2026) + early-withdrawal fee.
@@ -132,10 +168,12 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
   psa_vault: {
     label: "PSA Vault",
     exitLabel: "PSA Vault",
-    sellerFeePct: 0.08,
-    highValueThreshold: 1000,
-    highValueFeePct: 0.06,
+    // Seller fee comes from sellerFeeBands (PSA's consignment grid); these are only the base-band values for DB-shaped rows.
+    sellerFeePct: 0.13,
+    highValueThreshold: null,
+    highValueFeePct: null,
     flatFee: 0,
+    sellerFeeBands: PSA_SELLER_FEE_BANDS,
     shippingDeduction: 0,
     // The old flat $5 estimate is replaced by PSA's published Premium Insured Shipping table below.
     withdrawalFee: 0,
@@ -145,15 +183,13 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     acceptingNewCards: true,
     withdrawalFeePct: 0,
     withdrawalFeePctAfterEarlyWindow: null,
-    // Seller fee (8% / 6%) is intentionally UNCHANGED: PSA's full consignment rate grid has not been captured from an
-    // official page yet, so it stays labeled as an estimate. Withdrawal now uses PSA's published shipping table.
     feeNote:
-      "PSA's seller fee here is an estimate until we confirm PSA's full rate grid. Taking a slab out of PSA Vault uses PSA's published insured-shipping table plus a $4.99 early-withdrawal fee within 90 days (shipping only after that). PSA changes its fees, so verify with PSA before you sell or withdraw.",
-    estimateLabel: ESTIMATE_VERIFY_LABEL,
+      "Seller fee is PSA's eBay consignment grid (one fee to PSA, no separate eBay fees, buyer pays shipping): 13% + $3 under $100, 13% to $499, 12% to $999, 10% to $2,499, 9% to $4,999, 7% from $5,000. Non-USD payouts carry Stripe's 1% conversion fee. Taking a slab out of PSA Vault uses PSA's published insured-shipping table plus a $4.99 early-withdrawal fee within 90 days (shipping only after that). PSA changes its fees, so verify with PSA before you sell or withdraw.",
+    estimateLabel: null,
     sources: [
       { label: "PSA Vault page (FAQ: How do I retrieve items from my PSA Vault?)", url: "https://www.psacard.com/info/psa-vault", note: "USED for withdrawal (checked 2026-12-03): Premium Insured Shipping by declared value, $19.99 under $500 up to $139.99 at $75,000-$299,999, custom quote at $300,000+ (starting Oct 29, 2026); $4.99 early-withdrawal fee per item within 90 days of initial vaulting; $0.99 per item after the first 10." },
-      { label: "PSA Vault page (FAQ: What fees do I pay when selling on eBay through PSA?)", url: "https://www.psacard.com/info/psa-vault", note: "One consignment fee by sale price; the page's worked example is a $200 sale at 13% ($26). Full rate grid not readable in the page text. NOT used: seller fee stays an estimate." },
-      { label: "PSA Consignment page", url: "https://www.psacard.com/info/consignment-rates", note: "Rate table did not render in the page text we could read. NOT used." },
+      { label: "PSA Vault page (FAQ: What fees do I pay when selling on eBay through PSA?)", url: "https://www.psacard.com/info/psa-vault", note: "One consignment fee by sale price; the page's worked example is a $200 sale at 13% ($26), which matches the $100-$499 band of the grid below." },
+      { label: "PSA Consignment page (eBay Rates / Sale Price)", url: "https://www.psacard.com/info/consignment-rates", note: "USED for the seller fee (read from the page, checked 2026-12-03): under $100 13% + $3; $100-$499 13%; $500-$999 12%; $1,000-$2,499 10%; $2,500-$4,999 9%; $5,000-$19,999 7%; $20,000+ 7% (no limited-time offer shown). Non-USD payouts: Stripe 1% conversion fee (note only)." },
     ],
   },
   courtyard: {
@@ -184,10 +220,12 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
   ebay_vault: {
     label: "eBay Vault",
     exitLabel: "eBay Vault",
-    sellerFeePct: 0.1235,
-    highValueThreshold: 750,
-    highValueFeePct: 0.08,
+    // eBay Vault sells through PSA consignment, so it uses PSA's consignment grid (sellerFeeBands).
+    sellerFeePct: 0.13,
+    highValueThreshold: null,
+    highValueFeePct: null,
     flatFee: 0,
+    sellerFeeBands: PSA_SELLER_FEE_BANDS,
     shippingDeduction: 0,
     withdrawalFee: 0,
     moveInCost: ESTIMATED_MOVE_IN_COST,
@@ -195,9 +233,12 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     acceptingNewCards: true,
     withdrawalFeePct: 0,
     withdrawalFeePctAfterEarlyWindow: null,
-    feeNote: null,
+    feeNote:
+      "eBay Vault sells through PSA consignment, so it uses PSA's consignment fee grid (same as PSA Vault). Moving a slab in is an estimate; a slab already in your eBay Vault has nothing to move.",
     estimateLabel: null,
-    sources: [],
+    sources: [
+      { label: "PSA Consignment page (eBay Rates / Sale Price)", url: "https://www.psacard.com/info/consignment-rates", note: "Same grid as PSA Vault, checked 2026-12-03. eBay's help center says selling vault items on eBay is available via consignment through PSA." },
+    ],
   },
   fanatics: {
     label: "Fanatics Collect",
@@ -310,8 +351,25 @@ export function withdrawalNote(code: VaultCode, value: number): string | null {
 const pct = (n: number) => `${(n * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
-/** "10% under $1,000 · 8% at $1,000+" or "5%". */
+/** Seller fee (percentage + flat) for a sale price from a platform's band grid, or null when it has no grid. */
+export function sellerFeeBandFor(code: VaultCode, salePrice: number): SellerFeeBand | null {
+  const bands = PLATFORM_FEES[code]?.sellerFeeBands;
+  if (!bands || bands.length === 0) return null;
+  const v = Math.max(0, Number(salePrice) || 0);
+  return bands.find((b) => v >= b.minValue && (b.maxValue == null || v < b.maxValue)) ?? bands[bands.length - 1]!;
+}
+
+/** "13% + $3 under $100 · 13% $100–$499 · …" for a platform with a band grid. */
+export function sellerFeeBandsText(code: VaultCode): string | null {
+  const bands = PLATFORM_FEES[code]?.sellerFeeBands;
+  if (!bands || bands.length === 0) return null;
+  return bands.map((b) => `${pct(b.pct)}${b.flat > 0 ? ` + ${usd(b.flat)}` : ""} ${b.label}`).join(" · ");
+}
+
+/** "10% under $1,000 · 8% at $1,000+", "5%", or the band grid for PSA / eBay Vault. */
 export function tierRuleText(code: VaultCode): string {
+  const grid = sellerFeeBandsText(code);
+  if (grid) return grid;
   const f = PLATFORM_FEES[code];
   if (f.highValueThreshold != null && f.highValueFeePct != null) {
     return `${pct(f.sellerFeePct)} under ${usd(f.highValueThreshold)} · ${pct(f.highValueFeePct)} at ${usd(f.highValueThreshold)}+`;

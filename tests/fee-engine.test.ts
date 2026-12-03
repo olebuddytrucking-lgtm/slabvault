@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FEES_LAST_CHECKED, PLATFORM_FEES, PSA_WITHDRAWAL_CHECKED, PSA_WITHDRAWAL_SCHEDULE, withdrawalNote, withdrawalQuote } from "../config/fees";
+import { FEES_LAST_CHECKED, PLATFORM_FEES, sellerFeeBandFor, tierRuleText, PSA_SELLER_FEES_CHECKED, PSA_SELLER_FEE_BANDS, PSA_WITHDRAWAL_CHECKED, PSA_WITHDRAWAL_SCHEDULE, withdrawalNote, withdrawalQuote } from "../config/fees";
 import { DEFAULT_FEE_RULES } from "../lib/constants";
+import { round2 } from "../lib/utils";
 import {
   calculateNetLiquidation,
   feePctFor,
@@ -10,21 +11,21 @@ import {
 } from "../lib/services/fee-engine";
 
 describe("fee-engine", () => {
-  it("calculates net = gross − gross×fee% − flat − shipping (PSA 8% under $1,000)", () => {
+  it("calculates net = gross − gross×fee% − flat − shipping (PSA consignment grid: 12% at $500)", () => {
     const r = calculateNetLiquidation(500, "psa_vault", DEFAULT_FEE_RULES);
-    assert.equal(r.feePct, 0.08);
-    assert.equal(r.feeAmount, 40);
+    assert.equal(r.feePct, 0.12);
+    assert.equal(r.feeAmount, 60);
     assert.equal(r.flatDeductions, 0);
-    assert.equal(r.netPayout, 460);
-    assert.equal(r.effectiveTakeHomePct, 92);
+    assert.equal(r.netPayout, 440);
+    assert.equal(r.effectiveTakeHomePct, 88);
   });
 
-  it("uses the high-value fee bracket at or above the threshold", () => {
-    assert.equal(feePctFor(999.99, DEFAULT_FEE_RULES.find((r) => r.vault_code === "psa_vault")!), 0.08);
+  it("uses the next consignment band at the edge: 12% at $999.99, 10% at $1,000", () => {
+    assert.equal(feePctFor(999.99, DEFAULT_FEE_RULES.find((r) => r.vault_code === "psa_vault")!), 0.12);
     const r = calculateNetLiquidation(1000, "psa_vault", DEFAULT_FEE_RULES);
-    assert.equal(r.feePct, 0.06);
-    assert.equal(r.feeAmount, 60);
-    assert.equal(r.netPayout, 940);
+    assert.equal(r.feePct, 0.1);
+    assert.equal(r.feeAmount, 100);
+    assert.equal(r.netPayout, 900);
   });
 
   it("never returns a net payout below zero", () => {
@@ -51,7 +52,8 @@ describe("fee-engine", () => {
     assert.ok(rec.shouldMove);
     // Courtyard (0% fee) would net more on paper but is not accepting new cards, so it is never the move target.
     assert.notEqual(rec.best.vaultCode, "courtyard");
-    assert.equal(rec.best.netAfterTransfer, 928); // PSA Vault 6% − $12 (tied with Fanatics 6% − $12)
+    assert.equal(rec.best.vaultCode, "fanatics");
+    assert.equal(rec.best.netAfterTransfer, 928); // Fanatics 6% − $12 (PSA Vault is 10% at $1,000: 888)
     assert.ok(rec.upliftVsCurrent >= 5);
     assert.ok(rec.upliftVsCurrent >= 1000 * 0.005);
   });
@@ -103,12 +105,15 @@ describe("fee refresh 2026-12-03", () => {
     assert.equal(transferCost("fanatics", "psa_vault"), 12);
   });
 
-  it("PSA seller fees are unchanged (8% / 6%) and still carry the estimate label", () => {
+  it("PSA seller fee is PSA's official consignment grid, with no estimate label on it", () => {
     const psa = PLATFORM_FEES.psa_vault;
-    assert.equal(psa.sellerFeePct, 0.08);
-    assert.equal(psa.highValueFeePct, 0.06);
-    assert.equal(psa.highValueThreshold, 1000);
-    assert.equal(psa.estimateLabel, "Estimate, verify with PSA");
+    assert.equal(psa.estimateLabel, null);
+    assert.equal(psa.sellerFeeBands, PSA_SELLER_FEE_BANDS);
+    assert.equal(PLATFORM_FEES.ebay_vault.sellerFeeBands, PSA_SELLER_FEE_BANDS); // eBay Vault sells through PSA consignment
+    assert.equal(PSA_SELLER_FEES_CHECKED, "2026-12-03");
+    assert.ok(psa.sources.some((s) => s.url === "https://www.psacard.com/info/consignment-rates" && /USED/.test(s.note)));
+    // the move-in shipping stays an estimate
+    assert.equal(psa.moveInEstimated, true);
   });
 
   it("fees are checked 2026-12-03 and every changed platform keeps its source URLs in config", () => {
@@ -168,10 +173,10 @@ describe("PSA withdrawal table (checked 2026-12-03)", () => {
     assert.equal(transferCost("psa_vault", "fanatics", DEFAULT_FEE_RULES, undefined, 1000), 41.98);
     const rec = findOptimalExitVault(1000, "psa_vault", DEFAULT_FEE_RULES);
     const by = Object.fromEntries(rec.options.map((o) => [o.vaultCode, o]));
-    assert.equal(by.psa_vault!.netAfterTransfer, 940); // selling at PSA: unchanged, no withdrawal
+    assert.equal(by.psa_vault!.netAfterTransfer, 900); // selling at PSA: 10% grid fee, no withdrawal
     assert.equal(by.psa_vault!.transferCost, 0);
     assert.equal(by.fanatics!.netAfterTransfer, 898.02); // 940 - 29.98 - 12
-    assert.equal(by.ebay_vault!.netAfterTransfer, 878.02); // 920 - 29.98 - 12
+    assert.equal(by.ebay_vault!.netAfterTransfer, 858.02); // 900 - 29.98 - 12 (eBay Vault = PSA consignment grid)
     assert.equal(by.physical!.netAfterTransfer, 822.52); // 852.50 - 29.98
     assert.equal(rec.best.vaultCode, "psa_vault");
     assert.equal(rec.shouldMove, false);
@@ -180,12 +185,14 @@ describe("PSA withdrawal table (checked 2026-12-03)", () => {
     assert.equal(by.psa_vault!.transferNote, null);
   });
 
-  it("slab starting in the safe: nothing about PSA withdrawal changes (still $928 through PSA, same headline)", () => {
+  it("slab starting in the safe: no withdrawal anywhere ($888 through PSA, $928 best at Fanatics, headline unchanged)", () => {
     const rec = findOptimalExitVault(1000, "physical", DEFAULT_FEE_RULES);
     const by = Object.fromEntries(rec.options.map((o) => [o.vaultCode, o]));
-    assert.equal(by.psa_vault!.netAfterTransfer, 928);
+    assert.equal(by.psa_vault!.netAfterTransfer, 888); // 900 - 12 move-in
     assert.equal(by.fanatics!.netAfterTransfer, 928);
-    assert.equal(by.ebay_vault!.netAfterTransfer, 908);
+    assert.equal(by.ebay_vault!.netAfterTransfer, 888);
+    assert.equal(rec.best.vaultCode, "fanatics");
+    assert.equal(round2(rec.best.netAfterTransfer - by.physical!.netAfterTransfer), 75.5); // "Up to $75 more"
     assert.equal(by.physical!.netAfterTransfer, 852.5);
     assert.ok(rec.options.every((o) => o.transferNote == null));
   });
@@ -194,6 +201,9 @@ describe("PSA withdrawal table (checked 2026-12-03)", () => {
     const stale = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, withdrawal_fee: 5 } : r));
     assert.equal(transferCost("psa_vault", "physical", stale, undefined, 1000), 29.98);
     assert.equal(findOptimalExitVault(1000, "psa_vault", stale).options.find((o) => o.vaultCode === "fanatics")!.netAfterTransfer, 898.02);
+    // ...and so is a stale database seller fee (8% / 6%): the grid in config decides
+    const staleFee = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, seller_fee_pct: 0.08, high_value_threshold: 1000, high_value_fee_pct: 0.06 } : r));
+    assert.equal(calculateNetLiquidation(1000, "psa_vault", staleFee).netPayout, 900);
   });
 
   it("the other bands: $400 slab $19.99 + $4.99, $6,000 slab $42.99 + $4.99", () => {
@@ -213,5 +223,59 @@ describe("PSA withdrawal table (checked 2026-12-03)", () => {
     }
     assert.equal(rec.best.vaultCode, "psa_vault");
     assert.equal(rec.shouldMove, false);
+  });
+});
+
+describe("PSA consignment grid (checked 2026-12-03): every band edge", () => {
+  // [sale price, fee %, flat $, fee $ (pct × price), payout]
+  const EDGES: [number, number, number, number, number][] = [
+    [99.99, 0.13, 3, 13, 83.99], // under $100: 13% + $3
+    [100, 0.13, 0, 13, 87], // $100–$499: 13%
+    [499.99, 0.13, 0, 65, 434.99],
+    [500, 0.12, 0, 60, 440], // $500–$999: 12%
+    [999.99, 0.12, 0, 120, 879.99],
+    [1000, 0.1, 0, 100, 900], // $1,000–$2,499: 10%
+    [2499.99, 0.1, 0, 250, 2249.99],
+    [2500, 0.09, 0, 225, 2275], // $2,500–$4,999: 9%
+    [4999.99, 0.09, 0, 450, 4549.99],
+    [5000, 0.07, 0, 350, 4650], // $5,000–$19,999: 7%
+    [19999.99, 0.07, 0, 1400, 18599.99],
+    [20000, 0.07, 0, 1400, 18600], // $20,000+: 7% (no limited-time offer)
+  ];
+  for (const [price, pct, flat, fee, payout] of EDGES) {
+    it(`$${price}: ${pct * 100}%${flat ? ` + $${flat}` : ""} → payout $${payout}`, () => {
+      for (const code of ["psa_vault", "ebay_vault"] as const) {
+        const r = calculateNetLiquidation(price, code, DEFAULT_FEE_RULES);
+        assert.equal(r.feePct, pct, `${code} pct`);
+        assert.equal(r.feeAmount, fee, `${code} fee`);
+        assert.equal(r.flatDeductions, flat, `${code} flat`);
+        assert.equal(r.netPayout, payout, `${code} payout`);
+      }
+      const b = sellerFeeBandFor("psa_vault", price)!;
+      assert.equal(b.pct, pct);
+      assert.equal(b.flat, flat);
+    });
+  }
+
+  it("the grid is exactly PSA's seven bands and the page's $200 / 13% / $26 / $174 example holds", () => {
+    assert.deepEqual(PSA_SELLER_FEE_BANDS.map((b) => [b.minValue, b.maxValue, b.pct, b.flat]), [
+      [0, 100, 0.13, 3], [100, 500, 0.13, 0], [500, 1000, 0.12, 0], [1000, 2500, 0.1, 0], [2500, 5000, 0.09, 0], [5000, 20000, 0.07, 0], [20000, null, 0.07, 0],
+    ]);
+    const r = calculateNetLiquidation(200, "psa_vault", DEFAULT_FEE_RULES);
+    assert.equal(r.feeAmount, 26);
+    assert.equal(r.netPayout, 174);
+  });
+
+  it("text summary lists every band; platforms without a grid are unchanged", () => {
+    assert.equal(tierRuleText("psa_vault"), "13% + $3 under $100 · 13% $100 to $499 · 12% $500 to $999 · 10% $1,000 to $2,499 · 9% $2,500 to $4,999 · 7% $5,000 to $19,999 · 7% $20,000+");
+    assert.equal(tierRuleText("ebay_vault"), tierRuleText("psa_vault"));
+    assert.equal(tierRuleText("fanatics"), "6%");
+    assert.equal(sellerFeeBandFor("fanatics", 1000), null);
+    assert.equal(calculateNetLiquidation(1000, "fanatics", DEFAULT_FEE_RULES).netPayout, 940); // unchanged
+    assert.equal(calculateNetLiquidation(1000, "physical", DEFAULT_FEE_RULES).netPayout, 852.5); // unchanged
+  });
+
+  it("never lets the $3 flat fee push a tiny sale below zero", () => {
+    assert.equal(calculateNetLiquidation(2, "psa_vault", DEFAULT_FEE_RULES).netPayout, 0);
   });
 });

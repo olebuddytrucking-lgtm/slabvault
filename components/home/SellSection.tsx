@@ -91,7 +91,7 @@ export function SellSection() {
               </table>
               <p className="mt-3 text-xs text-[#9BA7B4]">* {MOVE_IN_ESTIMATE_LABEL}.</p>
               <ul className="mt-2 space-y-1 text-xs text-[#9BA7B4]">
-                {PLATFORM_ORDER.filter((c) => PLATFORM_FEES[c].highValueThreshold != null).map((c) => (
+                {PLATFORM_ORDER.filter((c) => PLATFORM_FEES[c].highValueThreshold != null || PLATFORM_FEES[c].sellerFeeBands).map((c) => (
                   <li key={c}>{PLATFORM_FEES[c].exitLabel}: {tierRuleText(c)}</li>
                 ))}
                 {PLATFORM_ORDER.filter((c) => PLATFORM_FEES[c].feeNote).map((c) => (
