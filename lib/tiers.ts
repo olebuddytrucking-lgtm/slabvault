@@ -57,9 +57,9 @@ export function featureGateMessage(label: string, needed: "Pro" | "Flipper", aud
 
 export function watchlistCapMessage(maxWatchlist: number, audience: LimitAudience = "web"): string {
   if (audience === "play") {
-    return `You can have up to ${maxWatchlist} watchlist alerts on this account.`;
+    return `You can have up to ${maxWatchlist} alerts on this account.`;
   }
-  return `Your plan allows ${maxWatchlist} watchlist alerts. Upgrade for more.`;
+  return `Your plan allows ${maxWatchlist} price alerts. Upgrade for more.`;
 }
 
 export function wantListCapMessage(maxWantList: number, audience: LimitAudience = "web"): string {
@@ -73,7 +73,7 @@ export function spreadAlertMessage(audience: LimitAudience = "web"): string {
   if (audience === "play") {
     return "Instant spread alerts aren't available in the Android app.";
   }
-  return "Instant spread alerts are a Flipper feature. Use a target buy price instead, or upgrade.";
+  return "Instant price alerts on spreads are a Flipper feature. Use a target buy price instead, or upgrade.";
 }
 
 export function moveVaultCapMessage(maxVaults: number, vaultLabel: string, audience: LimitAudience = "web"): string {

@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <li><strong>Account:</strong> the email address you sign in with. If you use a password, it is stored only as a secure hash by our sign-in provider.</li>
         <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals. This includes user-entered financial information: cost basis and the values you set (or the sales-based values we calculate) so we can show profit and net payout after fees.</li>
         <li><strong>Sales you enter (shared anonymously):</strong> if you add a sold price for a card (price, sale date and an optional link), that price and date join a shared pool used to calculate values for everyone who has the same card, grade and grader. Other users see only the price and date, never your name, email, account or link. We store which account added each sale so you can see and delete your own entries, to enforce entry limits, and to remove abuse; deleting a sale, or your account, removes it from the pool.</li>
-        <li><strong>Want list:</strong> the cards, grades, max prices and notes you save, and your alert settings (the under-value percentage and whether you want alert emails). Alert emails are not being sent yet.</li>
+        <li><strong>Want list:</strong> the cards, grades, max prices and notes you save, and your price alert settings (the under-value percentage and whether you want price alert emails). Price alert emails are not being sent yet.</li>
         {legacy && <li><strong>Legacy Mode (website only, optional):</strong> the names, relationships and optional emails of the people you list, your notes, Keep or Sell choices, where each slab is (including which account email holds it and where it is in a home safe), and your &ldquo;start here&rdquo; note and attorney or executor details. See &ldquo;Legacy Mode&rdquo; below.</li>}
         <li><strong>Slab Scan:</strong> when you scan a slab label, the camera image is read on your device to find the barcode or QR code. We don&apos;t upload or keep the image; only the cert number you confirm is saved.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To run the app: show your portfolio, fee math, price alerts you set, and keep you signed in.</li>
-        <li>To send emails you asked for: sign-in links, password resets, and watchlist alerts.</li>
+        <li>To send emails you asked for: sign-in links, password resets, and price alerts.</li>
         <li>To manage a paid plan if you have one.</li>
         <li>To count visits and which pages are viewed, using Vercel Web Analytics, a cookieless first-party service. The data is aggregated, is not used to identify you, and is not used for advertising or cross-site tracking.</li>
       </ul>

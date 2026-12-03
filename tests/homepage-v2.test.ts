@@ -95,10 +95,10 @@ describe("honesty rules", () => {
     assert.deepEqual(FEATURE_CARDS.filter((f) => f.status === "available").map((f) => f.id), ["portfolio", "net-payout", "insurance", "values", "scan", "want-list"]);
     assert.equal(FEATURE_CARDS.find((f) => f.id === "alerts")!.status, "soon");
   });
-  it("watchlist alerts are coming soon on every plan", () => {
+  it("price alerts are coming soon on every plan", () => {
     for (const plan of ["free", "pro", "flipper"] as const) {
-      const w = PLAN_FEATURES[plan].find((f) => /watchlist/i.test(f.text));
-      assert.ok(w?.soon, `${plan} watchlist should be soon`);
+      const w = PLAN_FEATURES[plan].find((f) => /price alerts/i.test(f.text));
+      assert.ok(w?.soon, `${plan} watchlist price alerts should be soon`);
     }
   });
 });
@@ -129,10 +129,13 @@ describe("spreadsheet import limits (t336u)", async () => {
   });
 
   it("pricing cards state the limits; Free alert says (coming soon)", () => {
-    for (const p of ["free", "pro", "flipper"] as const) assert.ok(PLAN_FEATURES[p].some((f) => f.text === IMPORT_LIMIT_TEXT[p]));
+    for (const p of ["free", "pro"] as const) assert.ok(PLAN_FEATURES[p].some((f) => f.text === IMPORT_LIMIT_TEXT[p]));
+    // Flipper inherits Pro's 500-per-import limit ("Everything in Collector Pro"), so it must not repeat the line.
+    assert.ok(!PLAN_FEATURES.flipper.some((f) => /import/i.test(f.text) && /500/.test(f.text)));
+    assert.ok(PLAN_FEATURES.flipper.some((f) => f.text === "Unlimited want-list cards"));
     assert.match(IMPORT_LIMIT_TEXT.free, /25 slabs total/);
     assert.match(IMPORT_LIMIT_TEXT.pro, /500 slabs per import/);
-    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts");
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 price alerts");
     assert.equal(free?.soonInline, "(coming soon)");
   });
 });
@@ -269,15 +272,34 @@ describe("Deals radar visibility", () => {
   });
 });
 
+describe("recheck Dec 3 copy", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const read = (p: string) => readFileSync(join(root, p), "utf8");
+  it("one alert name in user-facing plan copy: price alerts", () => {
+    const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => f.text).join("\n");
+    assert.doesNotMatch(all, /watchlist alerts|want-list (under-value )?alerts|spread alerts/i);
+  });
+  it("says values come from sales you add, and live eBay prices are coming soon", () => {
+    assert.match(read("components/home/Pricing.tsx"), /Values currently come from sales you add\. Live eBay prices are coming soon\./);
+    assert.match(read("components/home/DashboardPreview.tsx"), /Values currently come from sales you add\. Live eBay prices are coming soon\./);
+  });
+  it("labels the Grade Check phone mock as an example", () => {
+    assert.match(read("components/home/GradeCheckPanel.tsx"), />Example<\/p>/);
+  });
+  it("has a real space between the seat count and the live-count note", () => {
+    assert.match(read("components/home/Pricing.tsx"), /spots left\.\{" "\}\s*<span/);
+  });
+});
+
 describe("website review copy (pricing punctuation and founding price)", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
   it("adds a period and a space after (coming soon) or (…ships) when a note follows, so the next sentence cannot run together", () => {
-    const free = PLAN_FEATURES.free.find((f) => f.text === "3 watchlist alerts")!;
+    const free = PLAN_FEATURES.free.find((f) => f.text === "3 price alerts")!;
     assert.equal(soonSuffix(free), "(coming soon). ");
-    const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 watchlist alerts")!;
+    const pro = PLAN_FEATURES.pro.find((f) => f.text === "25 price alerts")!;
     assert.equal(soonSuffix(pro), "(coming soon, included when it ships). ");
-    const noNote = PLAN_FEATURES.flipper.find((f) => f.text === "Instant spread alerts")!;
+    const noNote = PLAN_FEATURES.flipper.find((f) => f.text === "Instant price alerts on arbitrage spreads")!;
     assert.equal(soonSuffix(noNote), "(coming soon, included when it ships)");
     assert.equal(soonSuffix({ text: "Up to 25 slabs" }), null);
     for (const list of [...Object.values(PLAN_FEATURES), COMING_SOON_FEATURES]) {

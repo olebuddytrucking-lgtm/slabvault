@@ -30,7 +30,7 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
           minArbitrageSpread: spread ? Number(spread) : undefined,
         }),
       {
-        success: "Watchlist alert saved",
+        success: "Price alert saved",
         onSuccess: () => {
           setSpecId("");
           setTarget("");
@@ -42,17 +42,17 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
   return (
     <div className="space-y-3">
     <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs leading-5 text-slate-400">
-      <strong className="text-slate-200">What the watchlist tracks:</strong> each alert follows one card (a specific card and grade) that you don&apos;t own yet. Set a
-      target buy price and the alert fires when the lowest eBay Buy-It-Now price plus shipping is at or below it.
-      {!twa && " On Flipper you can also alert on a minimum net arbitrage spread."} Prices are checked once a day and you get an email when an alert fires. <span className="text-sky-300">Coming soon:</span> alerts start
+      <strong className="text-slate-200">What the watchlist tracks:</strong> each price alert follows one card (a specific card and grade) that you don&apos;t own yet. Set a
+      target buy price and the price alert fires when the lowest eBay Buy-It-Now price plus shipping is at or below it.
+      {!twa && " On Flipper you can also set a price alert on a minimum net arbitrage spread."} Prices are checked once a day and you get an email when a price alert fires. <span className="text-sky-300">Coming soon:</span> price alerts start
       firing once live eBay comps are switched on; until then you can set them up and they&apos;ll be ready.
     </p>
     <div className="grid gap-3 lg:grid-cols-3">
       <Card className="lg:col-span-1">
         <CardHeader>
-          <CardTitle>New alert</CardTitle>
+          <CardTitle>New price alert</CardTitle>
           <CardDescription>
-            Track cards you don&apos;t own yet. {Number.isFinite(limits.maxWatchlist) ? `${items.length}/${limits.maxWatchlist} used.` : "Unlimited alerts."}
+            Track cards you don&apos;t own yet. {Number.isFinite(limits.maxWatchlist) ? `${items.length}/${limits.maxWatchlist} used.` : "Unlimited price alerts."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -75,14 +75,14 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
             <Input id="w-spread" type="number" min="1" step="1" inputMode="decimal" value={spread} onChange={(e) => setSpread(e.target.value)} placeholder={limits.spreadAlerts ? "e.g. 50" : (twa ? "Not available" : "Flipper plan")} disabled={!limits.spreadAlerts} />
           </div>
           <Button className="w-full" onClick={submit} disabled={!specId || (!target && !spread) || pending || full}>
-            <BellPlus />{full ? "Limit reached" : "Save alert"}
+            <BellPlus />{full ? "Limit reached" : "Save price alert"}
           </Button>
         </CardContent>
       </Card>
 
       <div className="space-y-2 lg:col-span-2">
         {items.length === 0 ? (
-          <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-10 text-center text-sm text-slate-500">No watchlist alerts yet.</p>
+          <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-10 text-center text-sm text-slate-500">No price alerts yet.</p>
         ) : (
           items.map((w) => (
             <div key={w.id} className={`flex flex-col gap-3 rounded-xl border bg-slate-900/70 p-3 sm:flex-row sm:items-center ${w.isTriggered ? "border-emerald-500/40" : "border-slate-800"}`}>
@@ -110,7 +110,7 @@ export function WatchlistPanel({ items, specs, limits }: { items: WatchlistItem[
                     <Button size="icon" variant="ghost" title="Open listing"><ExternalLink /></Button>
                   </a>
                 )}
-                <Button size="icon" variant="ghost" title="Remove alert" disabled={pending} onClick={() => run(() => removeWatch(w.id), { success: "Alert removed" })}>
+                <Button size="icon" variant="ghost" title="Remove price alert" disabled={pending} onClick={() => run(() => removeWatch(w.id), { success: "Price alert removed" })}>
                   <Trash2 />
                 </Button>
               </div>

@@ -24,6 +24,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
         <p className={eyebrow}>Pricing</p>
         <h2 className={h2}>Start free. Upgrade when your collection does.</h2>
         <p className="mt-3 text-[17px] text-[#AEB8C4]">Cancel anytime. Anything marked coming soon is included in your plan when it ships.</p>
+        <p className="mt-2 text-[15px] text-[#AEB8C4]">Values currently come from sales you add. Live eBay prices are coming soon.</p>
         <div className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {plans.map((p) => (
             <div key={p.id} className={`flex flex-col rounded-3xl border p-6 sm:p-7 ${p.highlight ? "border-[#F2B544] bg-[#161B22] shadow-[0_0_0_1px_rgba(242,181,68,0.25)]" : "border-[#2A313C] bg-[#11161D]"}`}>
@@ -52,7 +53,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
                 <p className="mt-3 text-[17px] text-[#E6EDF3]">{foundingPriceLockSentence(proPrice, flipperPrice)} Plus a direct line to the founder. First {FOUNDING_MEMBER_SEATS} paid members only.</p>
                 {seats != null && (
                   <p className="mt-4 text-base font-semibold text-[#FFD27A]" data-seats-source="stripe" data-checked-at={pricing.foundingCheckedAt ?? undefined}>
-                    {seats} of {FOUNDING_MEMBER_SEATS} spots left.
+                    {seats} of {FOUNDING_MEMBER_SEATS} spots left.{" "}
                     <span className="mt-1 block text-xs font-normal text-[#AEB8C4]">Live count. A spot reopens if a Founding Member cancels.</span>
                   </p>
                 )}

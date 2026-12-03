@@ -14,7 +14,8 @@ function PhoneMock() {
     <div className="mx-auto w-[260px] rounded-[36px] border border-[#2A313C] bg-[#0A0D12] p-3 shadow-2xl" aria-hidden="true">
       <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-[#2A313C]" />
       <div className="rounded-[26px] bg-[#11161D] p-4">
-        <p className="text-[11px] uppercase tracking-wider text-[#9BA7B4]">Verdict</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFD27A]">Example</p>
+        <p className="mt-2 text-[11px] uppercase tracking-wider text-[#9BA7B4]">Verdict</p>
         <p className="font-display text-2xl font-bold text-[#6FDD8B]">Grade it</p>
         <p className="mt-3 text-[11px] uppercase tracking-wider text-[#9BA7B4]">Likely grade</p>{" "}
         <p className="font-display text-lg font-semibold">PSA 8–9</p>

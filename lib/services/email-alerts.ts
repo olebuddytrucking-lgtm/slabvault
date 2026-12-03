@@ -58,8 +58,8 @@ export function renderAlertEmail(lines: AlertLine[]) {
   const first = lines[0]!;
   const subject =
     n === 1
-      ? `SlabVault alert: ${first.title}${first.spreadLine ? ` · ${first.spreadLine.split(" (")[0]} spread` : ` · ask ${first.ask}`}`
-      : `SlabVault: ${n} watchlist alerts triggered`;
+      ? `SlabVault price alert: ${first.title}${first.spreadLine ? ` · ${first.spreadLine.split(" (")[0]} spread` : ` · ask ${first.ask}`}`
+      : `SlabVault: ${n} price alerts triggered`;
   const manageUrl = `${appUrl()}/`;
 
   lines = lines.map((l) => ({ ...l, listingUrl: safeUrl(l.listingUrl) }));
@@ -88,10 +88,10 @@ export function renderAlertEmail(lines: AlertLine[]) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
         <tr><td style="padding:0 0 16px 0;font-size:18px;font-weight:700;color:#10b981;line-height:32px"><img src="${esc(siteUrl())}/icon-192.png" width="32" height="32" alt="" style="width:32px;height:32px;vertical-align:middle;margin-right:8px;border:0"/> <span style="vertical-align:middle">SlabVault</span></td></tr>
-        <tr><td style="padding:0 0 16px 0;font-size:14px;color:#94a3b8">${n === 1 ? "A card on your watchlist hit your alert." : `${n} cards on your watchlist hit your alerts.`} Prices move fast, so check the listing before you buy.</td></tr>
+        <tr><td style="padding:0 0 16px 0;font-size:14px;color:#94a3b8">${n === 1 ? "A card on your watchlist hit your price alert." : `${n} cards on your watchlist hit your price alerts.`} Prices move fast, so check the listing before you buy.</td></tr>
         ${cards}
         <tr><td style="padding:8px 0 0 0;font-size:11px;color:#64748b;line-height:1.6">
-          You're getting this because you set these alerts in SlabVault. <a href="${esc(manageUrl)}" style="color:#38bdf8">Manage or remove alerts</a>.<br/>
+          You're getting this because you set these price alerts in SlabVault. <a href="${esc(manageUrl)}" style="color:#38bdf8">Manage or remove price alerts</a>.<br/>
           Fee-adjusted estimates from listing and comp data. Informational only, not financial advice.
         </td></tr>
       </table>
@@ -99,7 +99,7 @@ export function renderAlertEmail(lines: AlertLine[]) {
   </table></body></html>`;
 
   const text = [
-    n === 1 ? "A card on your watchlist hit your alert." : `${n} cards on your watchlist hit your alerts.`,
+    n === 1 ? "A card on your watchlist hit your price alert." : `${n} cards on your watchlist hit your price alerts.`,
     "",
     ...lines.flatMap((l) => [
       l.title,
@@ -110,7 +110,7 @@ export function renderAlertEmail(lines: AlertLine[]) {
       ...(l.listingUrl ? [`  Listing: ${l.listingUrl}`] : []),
       "",
     ]),
-    `Manage alerts: ${manageUrl}`,
+    `Manage price alerts: ${manageUrl}`,
     "Fee-adjusted estimates. Informational only, not financial advice.",
   ].join("\n");
 
