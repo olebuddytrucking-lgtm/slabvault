@@ -213,7 +213,7 @@ export interface ArbitrageOpportunity {
 
 export interface SlabValuation {
   grossValue: number;
-  valueSource: QuoteSource | "sales" | "my_value" | "cost_basis";
+  valueSource: QuoteSource | "sales" | "own_sales" | "my_value" | "cost_basis";
   netInCurrentVault: NetLiquidationResult;
   exit: ExitVaultRecommendation;
   unrealizedPnl: number;

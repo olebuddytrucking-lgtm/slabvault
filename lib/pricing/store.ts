@@ -15,6 +15,7 @@ import type { CompSource, PriceComp } from "@/lib/pricing/fairValue";
 import type { AlertSettings, WantAlertRow, WantRow } from "@/lib/pricing/types";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { accountOldEnough } from "@/lib/pricing/account-age";
 
 export const MISSING_TABLE = /does not exist|schema cache|relation .* does not exist|PGRST205|42P01/i;
 
@@ -49,6 +50,20 @@ export interface NewManualComp {
 
 export type WantInsert = Omit<WantRow, "id" | "created_at">;
 
+export type CompFlagReason = "auto_out_of_range" | "user_report";
+
+/** Admin-only review row (never sent to regular users). */
+export interface CompFlagRow {
+  id: string;
+  compId: string;
+  reason: CompFlagReason;
+  note: string | null;
+  createdAt: string;
+  reporterEmail: string | null;
+  comp: { cardKey: string; grader: string; grade: number; price: number; date: string; addedByEmail: string | null } | null;
+}
+
+
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = { under_value_pct: 10, email_alerts: true };
 
 export interface PricingStore {
@@ -58,6 +73,12 @@ export interface PricingStore {
   insertManualComp(row: NewManualComp): Promise<{ id: string }>;
   deleteOwnComp(userId: string, compId: string): Promise<boolean>;
   countUserComps(userId: string, sinceIso: string, pool?: PoolRef): Promise<number>;
+  /** Pool of one stored comp (for reports). null when it doesn't exist or isn't an entered sale. */
+  getCompPool(compId: string): Promise<(PoolRef & { addedBy: string | null }) | null>;
+  /** Report or auto-flag a sale for admin review. "unavailable" before migration 012. */
+  flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<"ok" | "duplicate" | "unavailable">;
+  countReportsBy(userId: string, sinceIso: string): Promise<number>;
+  listFlags(limit: number): Promise<{ available: boolean; rows: CompFlagRow[] }>;
 
   listWants(userId: string): Promise<{ available: boolean; rows: WantRow[] }>;
   insertWant(row: WantInsert): Promise<WantRow>;
@@ -95,6 +116,7 @@ class SupabasePricingStore implements PricingStore {
       if (MISSING_TABLE.test(error.message)) return { available: false, byPool };
       throw new Error(`Couldn't load sales: ${error.message}`);
     }
+    const eligible = await this.eligibleAccounts([...new Set((data ?? []).map((r) => r.added_by).filter((x): x is string => !!x))]);
     for (const r of data ?? []) {
       const id = poolId(r.card_key, r.grader, num(r.grade));
       if (!wanted.has(id)) continue;
@@ -107,10 +129,81 @@ class SupabasePricingStore implements PricingStore {
         contributor: contributorId(r.added_by),
         url: r.source_url ?? null,
         addedBy: r.added_by ?? null,
+        eligible: r.added_by ? eligible.has(r.added_by) : true,
       });
       byPool.set(id, list);
     }
     return { available: true, byPool };
+  }
+
+  /** Account ids old enough to count (profiles.created_at). Fails closed: on error nobody's sales count toward shared values. */
+  private async eligibleAccounts(ids: string[]): Promise<Set<string>> {
+    const ok = new Set<string>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await this.admin.from("profiles").select("id, created_at").in("id", ids.slice(i, i + 200));
+      if (error) {
+        console.warn("[pricing] account age check failed:", error.message);
+        return new Set();
+      }
+      for (const p of data ?? []) if (accountOldEnough(p.created_at as string)) ok.add(p.id as string);
+    }
+    return ok;
+  }
+
+  async getCompPool(compId: string) {
+    const { data, error } = await this.admin.from("price_comps").select("card_key, grader, grade, source, added_by").eq("id", compId).maybeSingle();
+    if (error || !data || data.source !== "manual") return null;
+    return { cardKey: data.card_key as string, grader: data.grader as string, grade: num(data.grade), addedBy: (data.added_by as string | null) ?? null };
+  }
+
+  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null) {
+    const { error } = await this.admin.from("price_comp_flags").insert({ comp_id: compId, reason, reported_by: reportedBy, note });
+    if (!error) return "ok" as const;
+    if (MISSING_TABLE.test(error.message)) return "unavailable" as const;
+    if (/duplicate key|23505/i.test(error.message)) return "duplicate" as const;
+    throw new Error(`Couldn't save the report: ${error.message}`);
+  }
+
+  async countReportsBy(userId: string, sinceIso: string) {
+    const { count, error } = await this.admin.from("price_comp_flags").select("id", { count: "exact", head: true }).eq("reported_by", userId).gte("created_at", sinceIso);
+    if (error) return 0;
+    return count ?? 0;
+  }
+
+  async listFlags(limit: number) {
+    const { data, error } = await this.admin
+      .from("price_comp_flags")
+      .select("id, comp_id, reason, note, created_at, reported_by, price_comps(card_key, grader, grade, sale_price, sale_date, added_by)")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) {
+      if (MISSING_TABLE.test(error.message)) return { available: false, rows: [] };
+      throw new Error(`Couldn't load flags: ${error.message}`);
+    }
+    const rows = (data ?? []) as unknown as {
+      id: string; comp_id: string; reason: CompFlagReason; note: string | null; created_at: string; reported_by: string | null;
+      price_comps: { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string; added_by: string | null } | null;
+    }[];
+    const ids = [...new Set(rows.flatMap((r) => [r.reported_by, r.price_comps?.added_by]).filter((x): x is string => !!x))];
+    const emails = new Map<string, string | null>();
+    if (ids.length) {
+      const { data: profs } = await this.admin.from("profiles").select("id, email").in("id", ids);
+      for (const p of profs ?? []) emails.set(p.id as string, (p.email as string | null) ?? null);
+    }
+    return {
+      available: true,
+      rows: rows.map((r) => ({
+        id: r.id,
+        compId: r.comp_id,
+        reason: r.reason,
+        note: r.note,
+        createdAt: r.created_at,
+        reporterEmail: r.reported_by ? emails.get(r.reported_by) ?? null : null,
+        comp: r.price_comps
+          ? { cardKey: r.price_comps.card_key, grader: r.price_comps.grader, grade: num(r.price_comps.grade), price: num(r.price_comps.sale_price), date: String(r.price_comps.sale_date).slice(0, 10), addedByEmail: r.price_comps.added_by ? emails.get(r.price_comps.added_by) ?? null : null }
+          : null,
+      })),
+    };
   }
 
   async insertManualComp(row: NewManualComp) {
@@ -248,6 +341,7 @@ interface MemoryPricingState {
   wants: WantRow[];
   settings: Record<string, AlertSettings>;
   alerts: (WantAlertRow & { user_id: string })[];
+  flags: { id: string; compId: string; reason: CompFlagReason; reportedBy: string | null; note: string | null; createdAt: string }[];
 }
 
 const g = globalThis as unknown as { __slabvaultPricing?: MemoryPricingState };
@@ -266,11 +360,12 @@ function seedDemoComps(): MemoryPricingState["comps"] {
       const daysAgo = 3 + Math.round((i * 80) / Math.max(1, n));
       const jitter = 1 + 0.04 * Math.sin(card.n * 7 + i * 3.1);
       const price = Math.round(demoCompOnDay(card, daysAgo) * jitter * 100) / 100;
-      const contributor = `demo-community-${(i % 4) + 1}`;
+      // One sale per demo collector, so the demo shows High (11 collectors), Medium (6) and "Not enough sales yet" (2).
+      const contributor = `demo-community-${i + 1}`;
       out.push({ id: randomUUID(), cardKey: key, grader: card.spec.grader, grade: Number(card.spec.grade), price, date: isoDay(daysAgo * DAY), source: "manual", contributor, url: null, addedBy: contributor, createdAt: new Date(Date.now() - daysAgo * DAY).toISOString() });
     }
     // One wild outlier on the High-confidence cards, to show trimming.
-    if (n >= 10) out.push({ id: randomUUID(), cardKey: key, grader: card.spec.grader, grade: Number(card.spec.grade), price: Math.round(card.comp * 3), date: isoDay(20 * DAY), source: "manual", contributor: "demo-community-9", url: null, addedBy: "demo-community-9", createdAt: new Date().toISOString() });
+    if (n >= 10) out.push({ id: randomUUID(), cardKey: key, grader: card.spec.grader, grade: Number(card.spec.grade), price: Math.round(card.comp * 3), date: isoDay(20 * DAY), source: "manual", contributor: "demo-community-99", url: null, addedBy: "demo-community-99", createdAt: new Date().toISOString() });
     // Same card in a LOWER grade at a very different price: must never move the PSA 10 value.
     if (card.n === 1 || card.n === 2) {
       for (let i = 0; i < 4; i++) {
@@ -282,7 +377,8 @@ function seedDemoComps(): MemoryPricingState["comps"] {
 }
 
 function mem(): MemoryPricingState {
-  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [] };
+  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [], flags: [] };
+  g.__slabvaultPricing.flags ??= [];
   return g.__slabvaultPricing;
 }
 
@@ -317,6 +413,7 @@ class MemoryPricingStore implements PricingStore {
     const i = s.comps.findIndex((c) => c.id === compId && c.addedBy === userId && c.source === "manual");
     if (i < 0) return false;
     s.comps.splice(i, 1);
+    s.flags = s.flags.filter((f) => f.compId !== compId);
     return true;
   }
 
@@ -324,6 +421,32 @@ class MemoryPricingStore implements PricingStore {
     return mem().comps.filter(
       (c) => c.addedBy === userId && c.createdAt >= sinceIso && (!pool || (c.cardKey === pool.cardKey && c.grader === pool.grader && c.grade === pool.grade)),
     ).length;
+  }
+
+  async getCompPool(compId: string) {
+    const c = mem().comps.find((x) => x.id === compId && x.source === "manual");
+    return c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, addedBy: c.addedBy } : null;
+  }
+
+  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null) {
+    const s = mem();
+    if (reportedBy && s.flags.some((f) => f.compId === compId && f.reportedBy === reportedBy)) return "duplicate" as const;
+    if (!reportedBy && s.flags.some((f) => f.compId === compId && f.reason === reason)) return "duplicate" as const;
+    s.flags.push({ id: randomUUID(), compId, reason, reportedBy, note, createdAt: new Date().toISOString() });
+    return "ok" as const;
+  }
+
+  async countReportsBy(userId: string, sinceIso: string) {
+    return mem().flags.filter((f) => f.reportedBy === userId && f.createdAt >= sinceIso).length;
+  }
+
+  async listFlags(limit: number) {
+    const s = mem();
+    const rows: CompFlagRow[] = [...s.flags].reverse().slice(0, limit).map((f) => {
+      const c = s.comps.find((x) => x.id === f.compId);
+      return { id: f.id, compId: f.compId, reason: f.reason, note: f.note, createdAt: f.createdAt, reporterEmail: f.reportedBy, comp: c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, price: c.price, date: c.date, addedByEmail: c.addedBy } : null };
+    });
+    return { available: true, rows };
   }
 
   async listWants(userId: string) {

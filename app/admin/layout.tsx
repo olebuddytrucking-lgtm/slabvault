@@ -10,6 +10,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <Link href="/" className="text-emerald-400 hover:underline">← SlabVault</Link>
         <Link href="/admin" className="text-slate-300 hover:text-white">Paid subscribers</Link>
         <Link href="/admin/deals" className="text-slate-300 hover:text-white">Deals</Link>
+        <Link href="/admin/sales" className="text-slate-300 hover:text-white">Flagged sales</Link>
       </nav>
       {children}
     </main>

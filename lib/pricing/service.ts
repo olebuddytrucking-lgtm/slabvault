@@ -5,7 +5,8 @@ import "server-only";
 import { cardKeyFromSpec, poolId } from "@/lib/pricing/cardKey";
 import { computeFairValue, splitOutliers, type FairValueResult } from "@/lib/pricing/fairValue";
 import type { PoolRef, PricingStore, StoredComp } from "@/lib/pricing/store";
-import type { PricingSummary, PublicComp } from "@/lib/pricing/types";
+import type { PricingSummary } from "@/lib/pricing/types";
+import { toPublicComps, withViewer } from "@/lib/pricing/public-comps";
 import type { CardSpec, Grader } from "@/types/database";
 
 export const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -24,29 +25,10 @@ export function poolForSpec(spec: SlabForPricing["spec"]): PoolRef | null {
 }
 
 export function summarize(pool: PoolRef | null, grader: Grader, grade: number, r: FairValueResult): PricingSummary {
-  return { cardKey: pool?.cardKey ?? null, grader, grade, value: r.value, confidence: r.confidence, n: r.n, windowDays: r.windowDays, basis: r.basis };
+  return { cardKey: pool?.cardKey ?? null, grader, grade, value: r.value, confidence: r.confidence, n: r.n, collectors: r.collectors, windowDays: r.windowDays, basis: r.basis };
 }
 
-/** Browser-safe comps: no contributor, and links only for the viewer's own entries. */
-export function toPublicComps(comps: StoredComp[], r: FairValueResult, viewerId: string): PublicComp[] {
-  const usedIds = new Set(r.used.map((c) => c.id));
-  const outlierIds = new Set(r.outliers.map((c) => c.id));
-  return [...comps]
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-    .map((c) => {
-      const mine = c.addedBy != null && c.addedBy === viewerId;
-      return {
-        id: c.id,
-        price: c.price,
-        date: c.date,
-        source: c.source,
-        mine,
-        outlier: outlierIds.has(c.id),
-        used: usedIds.has(c.id),
-        url: mine ? c.url : null,
-      };
-    });
-}
+export { toPublicComps };
 
 export interface FairValueBundle {
   available: boolean;
@@ -54,14 +36,16 @@ export interface FairValueBundle {
   results: Map<string, { pool: PoolRef | null; result: FairValueResult; comps: StoredComp[] }>;
 }
 
-export async function fairValuesForSlabs(store: PricingStore, slabs: SlabForPricing[], today = utcToday()): Promise<FairValueBundle> {
+export { withViewer };
+
+export async function fairValuesForSlabs(store: PricingStore, slabs: SlabForPricing[], viewerId: string | null, today = utcToday()): Promise<FairValueBundle> {
   const pools = slabs.map((s) => poolForSpec(s.spec));
   const refs = pools.filter((p): p is PoolRef => p != null);
   const { available, byPool } = await store.listPoolComps(refs, daysBefore(today, 181));
   const results: FairValueBundle["results"] = new Map();
   slabs.forEach((s, i) => {
     const pool = pools[i] ?? null;
-    const comps = pool ? byPool.get(poolId(pool.cardKey, pool.grader, pool.grade)) ?? [] : [];
+    const comps = withViewer(pool ? byPool.get(poolId(pool.cardKey, pool.grader, pool.grade)) ?? [] : [], viewerId);
     const result = computeFairValue({ comps, today, myValue: s.my_value ?? null, costBasis: s.cost_basis });
     results.set(s.id, { pool, result, comps });
   });
@@ -69,12 +53,12 @@ export async function fairValuesForSlabs(store: PricingStore, slabs: SlabForPric
 }
 
 /** Values at each grade of a want item's range (0.5 steps). */
-export async function fairValuesForPools(store: PricingStore, pools: PoolRef[], today = utcToday()) {
+export async function fairValuesForPools(store: PricingStore, pools: PoolRef[], viewerId: string | null, today = utcToday()) {
   const { available, byPool } = await store.listPoolComps(pools, daysBefore(today, 181));
   const out = new Map<string, FairValueResult>();
   for (const p of pools) {
     const id = poolId(p.cardKey, p.grader, p.grade);
-    out.set(id, computeFairValue({ comps: byPool.get(id) ?? [], today }));
+    out.set(id, computeFairValue({ comps: withViewer(byPool.get(id) ?? [], viewerId), today }));
   }
   return { available, byPool: out };
 }

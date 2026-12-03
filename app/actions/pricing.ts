@@ -6,10 +6,13 @@ import { requireSession } from "@/lib/data";
 import { errorMessage } from "@/lib/utils";
 import { getPricingStore, PricingUnavailableError, type PoolRef } from "@/lib/pricing/store";
 import { fairValuesForSlabs, poolForSpec, summarize, toPublicComps, utcToday, daysBefore } from "@/lib/pricing/service";
-import { buildCardKey } from "@/lib/pricing/cardKey";
+import { buildCardKey, poolId } from "@/lib/pricing/cardKey";
 import type { SlabPricing } from "@/lib/pricing/types";
 import { COMP_LIMITS, COMP_MAX_AGE_DAYS as MAX_AGE_DAYS } from "@/lib/pricing/limits";
 import type { ActionResult } from "@/types/database";
+import { othersReference, outsideNormalRange } from "@/lib/pricing/fairValue";
+import { MAX_REPORTS_PER_DAY } from "@/config/pricing-pool";
+import type { PricingStore } from "@/lib/pricing/store";
 
 
 const IdSchema = z.string().uuid();
@@ -26,7 +29,7 @@ export async function getSlabPricing(slabId: string): Promise<ActionResult<SlabP
     const pricing = await getPricingStore();
     const myValue = slab.my_value == null ? null : Number(slab.my_value);
     const row = { id: slab.id, spec, my_value: myValue, cost_basis: Number(slab.cost_basis) };
-    const bundle = await fairValuesForSlabs(pricing, [row]);
+    const bundle = await fairValuesForSlabs(pricing, [row], userId);
     const fv = bundle.results.get(slab.id)!;
     return {
       ok: true,
@@ -115,6 +118,7 @@ export async function addManualComp(input: z.input<typeof AddCompSchema>): Promi
       sourceUrl: parsed.data.url ?? null,
       addedBy: userId,
     });
+    await autoFlagIfOutOfRange(pricing, pool, row.id, parsed.data.price, userId);
     revalidatePath("/");
     return { ok: true, data: row };
   } catch (err) {
@@ -132,6 +136,48 @@ export async function deleteManualComp(compId: string): Promise<ActionResult<{ d
     if (!deleted) return { ok: false, error: "Sale not found, or it wasn't added by you." };
     revalidatePath("/");
     return { ok: true, data: { deleted } };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/**
+ * Auto-flag a new sale for admin review when it is over 2x or under 0.5x the median of the OTHER
+ * collectors' votes for that exact card + grader + grade. The sale is still saved (the vote math
+ * already ignores it as an outlier); this only puts it on /admin/sales. Never blocks the user.
+ */
+async function autoFlagIfOutOfRange(pricing: PricingStore, pool: PoolRef, compId: string, price: number, userId: string) {
+  try {
+    const today = utcToday();
+    const { byPool } = await pricing.listPoolComps([pool], daysBefore(today, 181));
+    const comps = byPool.get(poolId(pool.cardKey, pool.grader, pool.grade)) ?? [];
+    const ref = othersReference(comps.filter((c) => c.id !== compId && c.addedBy !== userId), today, null);
+    if (outsideNormalRange(price, ref)) await pricing.flagComp(compId, "auto_out_of_range", null, `Entered ${price}; other collectors' median ${ref}`);
+  } catch (err) {
+    console.warn("[pricing] auto-flag skipped:", errorMessage(err));
+  }
+}
+
+const ReportSchema = z.object({
+  compId: z.string().uuid(),
+  note: z.string().trim().max(300).optional(),
+});
+
+/** "Report this sale": puts someone else's entered sale on the admin review list. */
+export async function reportManualComp(input: z.input<typeof ReportSchema>): Promise<ActionResult<{ reported: boolean }>> {
+  const parsed = ReportSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid report" };
+  try {
+    const { userId } = await requireSession();
+    const pricing = await getPricingStore();
+    const comp = await pricing.getCompPool(parsed.data.compId);
+    if (!comp) return { ok: false, error: "Sale not found." };
+    if (comp.addedBy === userId) return { ok: false, error: "That's your own sale. You can delete it instead." };
+    const recent = await pricing.countReportsBy(userId, new Date(Date.now() - 86_400_000).toISOString());
+    if (recent >= MAX_REPORTS_PER_DAY) return { ok: false, error: "You've sent a lot of reports today. Please try again tomorrow." };
+    const res = await pricing.flagComp(parsed.data.compId, "user_report", userId, parsed.data.note ?? null);
+    if (res === "unavailable") return { ok: false, error: "Reporting isn't switched on yet. Please email support instead." };
+    return { ok: true, data: { reported: true } };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }

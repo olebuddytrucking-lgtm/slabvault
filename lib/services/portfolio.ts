@@ -25,14 +25,14 @@ import type {
 const DAY = 86_400_000;
 
 /** Grade-isolated sales values for every slab. Never throws: on any problem the dashboard falls back to the old value order. */
-async function loadFairValues(slabs: { id: string; card_spec_id: string; my_value?: number | null; cost_basis: number }[], specById: Map<string, CardSpec>, pricing?: PricingStore): Promise<FairValueBundle> {
+async function loadFairValues(slabs: { id: string; card_spec_id: string; my_value?: number | null; cost_basis: number }[], specById: Map<string, CardSpec>, viewerId: string, pricing?: PricingStore): Promise<FairValueBundle> {
   try {
     const store = pricing ?? (await getPricingStore());
     const rows = slabs.flatMap((s) => {
       const spec = specById.get(s.card_spec_id);
       return spec ? [{ id: s.id, spec, my_value: s.my_value ?? null, cost_basis: Number(s.cost_basis) }] : [];
     });
-    return await fairValuesForSlabs(store, rows);
+    return await fairValuesForSlabs(store, rows, viewerId);
   } catch (err) {
     console.warn("[portfolio] smart pricing unavailable:", err instanceof Error ? err.message : String(err));
     return { available: false, results: new Map() };
@@ -70,7 +70,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
   const scanOpts = { feeRules, ownedSpecIds, watchedSpecIds, includeBelowThreshold: true };
 
   // ── Grade-isolated fair values (same card + grader + grade sales only) ──
-  const fair = await loadFairValues(slabs, specById, pricing);
+  const fair = await loadFairValues(slabs, specById, userId, pricing);
 
   // ── Enriched slabs ──
   // Value order when smart pricing is available (spec): sales-based value → your value → cost basis.
@@ -83,7 +83,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
     const latest = latestAny[spec.id] ?? {};
     const myValue = slab.my_value == null ? null : Number(slab.my_value);
     const fv = fair.available ? fair.results.get(slab.id) : undefined;
-    const sales = fv && fv.result.basis === "sales" && fv.result.value != null ? fv.result.value : null;
+    const sales = fv && (fv.result.basis === "sales" || fv.result.basis === "own_sales") && fv.result.value != null ? fv.result.value : null;
     const mv = fair.available ? null : marketValueFromQuotes(latest);
     const grossValue = sales ?? mv?.value ?? myValue ?? Number(slab.cost_basis);
     const netInCurrentVault = calculateNetLiquidation(grossValue, slab.vault_location, feeRules);
@@ -97,7 +97,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       latestQuotes: latest,
       valuation: {
         grossValue,
-        valueSource: sales != null ? "sales" : mv?.source ?? (myValue != null ? "my_value" : "cost_basis"),
+        valueSource: sales != null ? (fv!.result.basis === "own_sales" ? "own_sales" : "sales") : mv?.source ?? (myValue != null ? "my_value" : "cost_basis"),
         netInCurrentVault,
         exit,
         unrealizedPnl: pnl,

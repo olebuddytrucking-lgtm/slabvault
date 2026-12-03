@@ -10,6 +10,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { useAction } from "@/components/dashboard/use-action";
 import { useTwa } from "@/components/twa-provider";
 import { ConfidenceChip } from "@/components/pricing/ConfidenceChip";
+import { NOT_ENOUGH_SALES, valueSubline } from "@/lib/pricing/fairValue";
 import { ScanSheet } from "@/components/pricing/ScanSheet";
 import type { CardSearchHit } from "@/lib/pricing/store";
 import type { WantListData } from "@/lib/pricing/types";
@@ -320,10 +321,10 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
                     <li key={v.grade} className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5 text-xs">
                       <span className="text-slate-300">{w.grader} {formatGrade(v.grade)}</span>
                       <span className="flex items-center gap-1.5">
-                        <span className="tabular font-semibold text-amber-200">{v.value != null ? formatUsd(v.value) : "No sales yet"}</span>
+                        <span className="tabular font-semibold text-amber-200">{v.value != null ? formatUsd(v.value) : NOT_ENOUGH_SALES}</span>
                         <ConfidenceChip confidence={v.confidence} className="text-[10px]" />
                       </span>
-                      {v.n > 0 && <span className="w-full text-[10px] text-slate-500">Based on {v.n} sale{v.n === 1 ? "" : "s"}, last {v.windowDays} days</span>}
+                      {v.n > 0 && <span className="w-full text-[10px] text-slate-500">{valueSubline({ basis: "sales", n: v.n, collectors: v.collectors })}</span>}
                     </li>
                   ))}
                 </ul>

@@ -25,7 +25,7 @@ export interface GuideSlabInput {
   front_image_url?: string | null;
   spec: { grader: Grader | string; grade: number };
   valuation: { grossValue: number; valueSource: string };
-  pricing?: { basis: ValueBasis; confidence: Confidence; n: number } | null;
+  pricing?: { basis: ValueBasis; confidence: Confidence; n: number; collectors?: number } | null;
 }
 
 export type GuideAudience = "owner" | "contact";
@@ -99,8 +99,9 @@ function basisLabel(s: GuideSlabInput): { label: string; confident: boolean } {
   const p = s.pricing;
   if (p && p.basis === "sales") {
     const confident = (FAIR_OFFER_MIN_CONFIDENCE as readonly string[]).includes(p.confidence);
-    return { label: `Based on ${p.n} recent sale${p.n === 1 ? "" : "s"}${confident ? "" : " (low confidence)"}`, confident };
+    return { label: `Based on ${p.n} recent sale${p.n === 1 ? "" : "s"}${p.collectors ? ` from ${p.collectors} collector${p.collectors === 1 ? "" : "s"}` : ""}${confident ? "" : " (low confidence)"}`, confident };
   }
+  if (p && p.basis === "own_sales") return { label: "Based on your sales only", confident: false };
   if (p && p.basis === "your_value") return { label: "Your own estimate", confident: false };
   if (p && p.basis === "cost_basis") return { label: "What you paid", confident: false };
   if (s.valuation.valueSource === "my_value") return { label: "Your own estimate", confident: false };

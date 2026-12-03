@@ -1,12 +1,26 @@
-// Pure fair-value math (no I/O). Spec: median of same card + grader + grade sales in the last
-// 90 days (180 when fewer than 3), outliers outside 1.5×IQR ignored, confidence by sale count.
-//
-// The caller passes comps ALREADY filtered to one exact card_key + grader + grade pool.
-// Nothing in here can see another grade's sales, so a PSA 9 sale can never move a PSA 10 value.
+// Pure fair-value math (no I/O). One collector = one vote:
+//  1. Only sales of ONE exact card_key + grader + grade pool (the caller filters), in the last
+//     90 days (180 when fewer than MIN_COLLECTORS collectors have sales in 90).
+//  2. Each collector's most recent MAX_SALES_PER_COLLECTOR sales count; their median is their vote.
+//     Sales from accounts under MIN_ACCOUNT_AGE_DAYS don't count toward the shared value.
+//  3. Outlier votes are dropped (fewer than SMALL_POOL_COLLECTORS: over 2x / under 0.5x the median of
+//     the others; otherwise Tukey fences on the votes).
+//  4. The shared value is the median of the remaining votes, shown only with at least
+//     MIN_COLLECTORS_FOR_SHARED_VALUE collectors. Below that, a collector sees their own value
+//     ("Based on your sales only") and everyone else sees "Not enough sales yet".
+// Raw sales are never averaged. Nothing in here can see another grade's sales.
+import {
+  CONFIDENCE_BY_COLLECTORS,
+  MAX_SALES_PER_COLLECTOR,
+  MIN_COLLECTORS_FOR_SHARED_VALUE,
+  OUTLIER_HIGH_X,
+  OUTLIER_LOW_X,
+  SMALL_POOL_COLLECTORS,
+} from "@/config/pricing-pool";
 
 export type Confidence = "high" | "medium" | "low" | "none";
 export type CompSource = "manual" | "ebay_sold" | "other";
-export type ValueBasis = "sales" | "your_value" | "cost_basis";
+export type ValueBasis = "sales" | "own_sales" | "your_value" | "cost_basis";
 
 export interface PriceComp {
   id: string;
@@ -20,8 +34,10 @@ export interface PriceComp {
    * count. Stripped before anything is sent to the browser.
    */
   contributor?: string | null;
-  /** True when the signed-in user entered this sale (so they can delete it). */
+  /** True when the signed-in user entered this sale (so they can delete it, and see their own value). */
   mine?: boolean;
+  /** False when the account that added it is too new to count toward shared values. Default true. */
+  eligible?: boolean;
 }
 
 export interface FairValueInput {
@@ -32,14 +48,19 @@ export interface FairValueInput {
   costBasis?: number | null;
   /** Max sales one contributor can add to a pool's window (shared manual comps). Default 3. */
   maxPerContributor?: number;
+  /** Override MIN_COLLECTORS_FOR_SHARED_VALUE (tests). */
+  minCollectors?: number;
 }
 
 export interface FairValueResult {
-  /** Sales-based value, or the fallback (your value / cost basis) when confidence is None. */
+  /** Shared value, your own sales value, or the fallback (your value / cost basis). */
   value: number | null;
+  /** Based on collectors (M), not sales. */
   confidence: Confidence;
-  /** Sales actually used (after the window, the contributor cap and outlier trimming). */
+  /** Sales actually used (after the window, the contributor cap, account age and outlier trimming). */
   n: number;
+  /** Different collectors behind the value (M). 1 for "your sales only", 0 with no sales. */
+  collectors: number;
   windowDays: 90 | 180;
   /** Sales used, oldest first (for the chart). */
   used: PriceComp[];
@@ -50,13 +71,14 @@ export interface FairValueResult {
 
 export const PRIMARY_WINDOW_DAYS = 90;
 export const WIDE_WINDOW_DAYS = 180;
-export const MIN_FOR_PRIMARY = 3;
-export const DEFAULT_MAX_PER_CONTRIBUTOR = 3;
+export const MIN_FOR_PRIMARY = MIN_COLLECTORS_FOR_SHARED_VALUE;
+export const DEFAULT_MAX_PER_CONTRIBUTOR = MAX_SALES_PER_COLLECTOR;
 
-export function confidenceFor(n: number): Confidence {
-  if (n >= 8) return "high";
-  if (n >= 3) return "medium";
-  if (n >= 1) return "low";
+/** Confidence from the number of COLLECTORS behind a shared value. */
+export function confidenceFor(collectors: number, minCollectors: number = MIN_COLLECTORS_FOR_SHARED_VALUE): Confidence {
+  if (collectors >= CONFIDENCE_BY_COLLECTORS.high) return "high";
+  if (collectors >= CONFIDENCE_BY_COLLECTORS.medium) return "medium";
+  if (collectors >= minCollectors) return "low";
   return "none";
 }
 
@@ -133,30 +155,103 @@ function inWindow(comps: PriceComp[], today: string, days: number) {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** One vote per collector. Automatic rows (no contributor) each count as their own source. */
+export interface CollectorVote {
+  key: string;
+  comps: PriceComp[];
+  median: number;
+}
+
+export function votesOf(comps: PriceComp[]): CollectorVote[] {
+  const groups = new Map<string, PriceComp[]>();
+  for (const c of comps) {
+    const key = c.contributor ? `u:${c.contributor}` : `a:${c.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  return [...groups.entries()]
+    .map(([key, list]) => ({ key, comps: list, median: medianOf(list.map((c) => c.price).sort((x, y) => x - y))! }))
+    .sort((a, b) => a.median - b.median || a.key.localeCompare(b.key));
+}
+
+/** True when `price` is over OUTLIER_HIGH_X or under OUTLIER_LOW_X of `reference`. */
+export function outsideNormalRange(price: number, reference: number | null): boolean {
+  if (reference == null || !(reference > 0)) return false;
+  const r = price / reference;
+  return r > OUTLIER_HIGH_X || r < OUTLIER_LOW_X;
+}
+
+/**
+ * Drop outlier VOTES. With fewer than SMALL_POOL_COLLECTORS: a vote over 2x or under 0.5x the median
+ * of the OTHER votes is dropped, the most extreme first, then re-checked (so 10, 10, 1000 drops 1000,
+ * not the two 10s). With more: Tukey fences on the votes.
+ */
+export function splitOutlierVotes(votes: CollectorVote[]): { kept: CollectorVote[]; outliers: CollectorVote[] } {
+  if (votes.length >= SMALL_POOL_COLLECTORS) {
+    const asComps = votes.map((v) => ({ id: v.key, price: v.median, date: "2000-01-01", source: "other" as const }));
+    const { kept } = splitOutliers(asComps);
+    const keep = new Set(kept.map((c) => c.id));
+    return { kept: votes.filter((v) => keep.has(v.key)), outliers: votes.filter((v) => !keep.has(v.key)) };
+  }
+  let kept = [...votes];
+  const outliers: CollectorVote[] = [];
+  while (kept.length >= 2) {
+    const scored = kept.map((v) => {
+      const others = kept.filter((o) => o !== v).map((o) => o.median).sort((x, y) => x - y);
+      const ref = medianOf(others)!;
+      return { v, bad: outsideNormalRange(v.median, ref), dev: Math.abs(Math.log(v.median / ref)) };
+    });
+    const bad = scored.filter((x) => x.bad);
+    if (bad.length === 0) break;
+    const worst = Math.max(...bad.map((x) => x.dev));
+    const drop = new Set(bad.filter((x) => worst - x.dev < 1e-9).map((x) => x.v));
+    outliers.push(...drop);
+    kept = kept.filter((v) => !drop.has(v));
+  }
+  return { kept, outliers };
+}
+
+const distinctCollectors = (comps: PriceComp[]) => votesOf(comps).length;
+
 export function computeFairValue(input: FairValueInput): FairValueResult {
   const max = input.maxPerContributor ?? DEFAULT_MAX_PER_CONTRIBUTOR;
+  const minCollectors = input.minCollectors ?? MIN_COLLECTORS_FOR_SHARED_VALUE;
   const valid = input.comps.filter((c) => Number.isFinite(c.price) && c.price > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.date));
+  const shareable = (cs: PriceComp[]) => cs.filter((c) => c.eligible !== false);
 
   let windowDays: 90 | 180 = PRIMARY_WINDOW_DAYS;
   let pool = capPerContributor(inWindow(valid, input.today, PRIMARY_WINDOW_DAYS), max);
-  if (pool.length < MIN_FOR_PRIMARY) {
+  if (distinctCollectors(shareable(pool)) < minCollectors) {
     windowDays = WIDE_WINDOW_DAYS;
     pool = capPerContributor(inWindow(valid, input.today, WIDE_WINDOW_DAYS), max);
   }
 
-  const { kept, outliers } = splitOutliers(pool);
-  const n = kept.length;
-  const confidence = confidenceFor(n);
-  const used = [...kept].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const { kept, outliers } = splitOutlierVotes(votesOf(shareable(pool)));
+  const outlierComps = outliers.flatMap((v) => v.comps);
+  const byDate = (cs: PriceComp[]) => [...cs].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
-  if (n > 0) {
-    const med = medianOf(kept.map((c) => c.price));
-    return { value: med == null ? null : round2(med), confidence, n, windowDays, used, outliers, basis: "sales" };
+  if (kept.length >= minCollectors) {
+    const used = byDate(kept.flatMap((v) => v.comps));
+    const med = medianOf(kept.map((v) => v.median).sort((x, y) => x - y));
+    return { value: med == null ? null : round2(med), confidence: confidenceFor(kept.length, minCollectors), n: used.length, collectors: kept.length, windowDays, used, outliers: outlierComps, basis: "sales" };
+  }
+
+  // Not enough collectors for a shared value: the viewer sees only their own sales (if any).
+  const own = pool.filter((c) => c.mine);
+  if (own.length > 0) {
+    const med = medianOf(own.map((c) => c.price).sort((x, y) => x - y));
+    return { value: med == null ? null : round2(med), confidence: "low", n: own.length, collectors: 1, windowDays, used: byDate(own), outliers: [], basis: "own_sales" };
   }
   const my = input.myValue == null ? null : Number(input.myValue);
-  if (my != null && Number.isFinite(my)) return { value: my, confidence, n: 0, windowDays, used: [], outliers, basis: "your_value" };
+  if (my != null && Number.isFinite(my)) return { value: my, confidence: "none", n: 0, collectors: 0, windowDays, used: [], outliers: outlierComps, basis: "your_value" };
   const cost = input.costBasis == null ? null : Number(input.costBasis);
-  return { value: cost != null && Number.isFinite(cost) ? cost : null, confidence, n: 0, windowDays, used: [], outliers, basis: "cost_basis" };
+  return { value: cost != null && Number.isFinite(cost) ? cost : null, confidence: "none", n: 0, collectors: 0, windowDays, used: [], outliers: outlierComps, basis: "cost_basis" };
+}
+
+/** Median of the OTHER collectors' votes (eligible sales, capped), for auto-flagging a new sale. */
+export function othersReference(comps: PriceComp[], today: string, excludeContributor: string | null): number | null {
+  const pool = capPerContributor(inWindow(comps.filter((c) => c.eligible !== false && c.contributor !== excludeContributor), today, WIDE_WINDOW_DAYS));
+  const votes = votesOf(pool);
+  return votes.length ? medianOf(votes.map((v) => v.median).sort((x, y) => x - y)) : null;
 }
 
 // ─── Display wording (shared by UI and tests) ────────────────────────────────
@@ -166,13 +261,18 @@ export const CONFIDENCE_LABELS: Record<Confidence, string> = { high: "High", med
 /** Headline label for a value. Never says "market" when there are no sales. */
 export function valueLabel(r: Pick<FairValueResult, "basis">): string {
   if (r.basis === "sales") return "Sales-based value";
+  if (r.basis === "own_sales") return "Your sales only";
   if (r.basis === "your_value") return "Your value";
   return "Cost basis";
 }
 
-/** "Based on 5 sales, last 90 days" or "Your value · no sales yet". */
-export function valueSubline(r: Pick<FairValueResult, "basis" | "n" | "windowDays">): string {
-  if (r.basis === "sales") return `Based on ${r.n} sale${r.n === 1 ? "" : "s"}, last ${r.windowDays} days`;
-  if (r.basis === "your_value") return "Your value · no sales yet";
-  return "Cost basis · no sales yet";
+export const NOT_ENOUGH_SALES = "Not enough sales yet";
+export const YOUR_SALES_ONLY = "Based on your sales only";
+
+/** "Based on 5 sales from 3 collectors", "Based on your sales only" or "Your value · Not enough sales yet". */
+export function valueSubline(r: Pick<FairValueResult, "basis" | "n" | "collectors">): string {
+  if (r.basis === "sales") return `Based on ${r.n} sale${r.n === 1 ? "" : "s"} from ${r.collectors} collector${r.collectors === 1 ? "" : "s"}`;
+  if (r.basis === "own_sales") return YOUR_SALES_ONLY;
+  if (r.basis === "your_value") return `Your value · ${NOT_ENOUGH_SALES}`;
+  return `Cost basis · ${NOT_ENOUGH_SALES}`;
 }

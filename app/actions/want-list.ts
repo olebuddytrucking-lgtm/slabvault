@@ -48,11 +48,11 @@ export async function getWantList(): Promise<ActionResult<WantListData>> {
     if (!wants.available) return { ok: true, data: { available: false, items: [], alerts: [], settings: DEFAULT_ALERT_SETTINGS, ...base } };
 
     const pools: PoolRef[] = wants.rows.flatMap((w) => gradesInRange(w.grade_min, w.grade_max).map((grade) => ({ cardKey: w.card_key, grader: w.grader, grade })));
-    const fair = await fairValuesForPools(pricing, pools);
+    const fair = await fairValuesForPools(pricing, pools, userId);
     const items: WantListItem[] = wants.rows.map((w) => {
       const values = gradesInRange(w.grade_min, w.grade_max).map((grade) => {
         const r = fair.byPool.get(poolId(w.card_key, w.grader, grade));
-        return { grade, value: r && r.basis === "sales" ? r.value : null, confidence: r?.confidence ?? "none", n: r?.n ?? 0, windowDays: r?.windowDays ?? 90 };
+        return { grade, value: r && r.basis === "sales" ? r.value : null, confidence: r && r.basis === "sales" ? r.confidence : "none", n: r && r.basis === "sales" ? r.n : 0, collectors: r && r.basis === "sales" ? r.collectors : 0, windowDays: r?.windowDays ?? 90 };
       });
       // Alerts use the LOWEST qualifying threshold across the wanted grades (each grade is checked on its own when matching).
       const best = values.filter((v) => v.confidence === "medium" || v.confidence === "high");

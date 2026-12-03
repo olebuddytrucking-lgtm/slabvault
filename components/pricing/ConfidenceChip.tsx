@@ -1,5 +1,6 @@
 import { CONFIDENCE_LABELS, type Confidence } from "@/lib/pricing/fairValue";
 import { cn } from "@/lib/utils";
+import { CONFIDENCE_BY_COLLECTORS, MIN_COLLECTORS_FOR_SHARED_VALUE } from "@/config/pricing-pool";
 
 const STYLES: Record<Confidence, string> = {
   high: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
@@ -9,10 +10,10 @@ const STYLES: Record<Confidence, string> = {
 };
 
 const HELP: Record<Confidence, string> = {
-  high: "8 or more recent sales of this exact card, grade and grader",
-  medium: "3 to 7 recent sales of this exact card, grade and grader",
-  low: "1 or 2 recent sales of this exact card, grade and grader",
-  none: "No recent sales of this exact card, grade and grader yet",
+  high: `${CONFIDENCE_BY_COLLECTORS.high} or more different collectors have recent sales of this exact card, grade and grader`,
+  medium: `${CONFIDENCE_BY_COLLECTORS.medium} to ${CONFIDENCE_BY_COLLECTORS.high - 1} different collectors have recent sales of this exact card, grade and grader`,
+  low: `${MIN_COLLECTORS_FOR_SHARED_VALUE} to ${CONFIDENCE_BY_COLLECTORS.medium - 1} different collectors, or only your own sales`,
+  none: `Not enough sales yet: fewer than ${MIN_COLLECTORS_FOR_SHARED_VALUE} different collectors`,
 };
 
 /** `short` drops the word "confidence" on small tiles (the full meaning stays in the title/aria label). */

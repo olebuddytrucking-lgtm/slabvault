@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Loader2, Plus, Trash2, Users } from "lucide-react";
-import { addManualComp, deleteManualComp, getSlabPricing } from "@/app/actions/pricing";
+import { ExternalLink, Flag, Loader2, Plus, Trash2, Users } from "lucide-react";
+import { addManualComp, deleteManualComp, getSlabPricing, reportManualComp } from "@/app/actions/pricing";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { useAction } from "@/components/dashboard/use-action";
 import { ConfidenceChip } from "@/components/pricing/ConfidenceChip";
 import { CompsChart } from "@/components/pricing/CompsChart";
-import { valueLabel, valueSubline } from "@/lib/pricing/fairValue";
+import { NOT_ENOUGH_SALES, valueLabel, valueSubline } from "@/lib/pricing/fairValue";
+import { MIN_COLLECTORS_FOR_SHARED_VALUE } from "@/config/pricing-pool";
 import type { SlabPricing } from "@/lib/pricing/types";
 import { formatUsd } from "@/lib/utils";
 import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
@@ -60,6 +61,11 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
     act.run(() => deleteManualComp(id), { success: "Sale deleted", onSuccess: () => void load() });
   };
 
+  const report = (id: string) => {
+    if (!confirm("Report this sale as wrong or fake? We'll review it. The person who added it isn't told who reported it.")) return;
+    act.run(() => reportManualComp({ compId: id }), { success: "Thanks. We'll review that sale." });
+  };
+
   if (loading && !data) {
     return (
       <section className="rounded-lg border border-slate-800 p-3 text-xs text-slate-400">
@@ -78,7 +84,7 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
   }
 
   const mine = data.comps.filter((c) => c.mine);
-  const medianForChart = data.basis === "sales" ? data.value : null;
+  const medianForChart = data.basis === "sales" || data.basis === "own_sales" ? data.value : null;
 
   return (
     <section className="space-y-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.03] p-3" aria-labelledby="pricing-h">
@@ -87,6 +93,7 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
           <p id="pricing-h" className="text-[11px] uppercase tracking-wider text-slate-500">{valueLabel(data)} · {gradeLabel}</p>
           <p className="tabular mt-0.5 text-xl font-semibold text-amber-200">{data.value != null ? formatUsd(data.value) : "—"}</p>
           <p className="text-xs text-slate-400">{valueSubline(data)}</p>
+          {data.basis === "own_sales" && <p className="text-xs text-slate-500">Only you see this. Others see &ldquo;{NOT_ENOUGH_SALES}&rdquo; until {MIN_COLLECTORS_FOR_SHARED_VALUE} different collectors have sales of this card and grade.</p>}
           {data.basis === "sales" && data.myValue != null && <p className="text-xs text-slate-500">Your value: {formatUsd(data.myValue)}</p>}
         </div>
         <ConfidenceChip confidence={data.confidence} />
@@ -121,6 +128,11 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
                           <a href={c.url} target="_blank" rel="noopener noreferrer nofollow" className="mr-1 inline-flex size-8 items-center justify-center text-sky-400" aria-label="Open your sale link">
                             <ExternalLink className="size-3.5" />
                           </a>
+                        )}
+                        {c.reportable && (
+                          <button onClick={() => report(c.id)} disabled={act.pending} className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-amber-500/10 hover:text-amber-300" aria-label="Report this sale" title="Report this sale">
+                            <Flag className="size-3.5" />
+                          </button>
                         )}
                         {c.mine && (
                           <button onClick={() => remove(c.id)} disabled={act.pending} className="inline-flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-300" aria-label="Delete this sale you added">

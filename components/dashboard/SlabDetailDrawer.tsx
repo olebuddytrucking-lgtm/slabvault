@@ -110,7 +110,7 @@ export function SlabDetailDrawer({
           </div>
           <div className="grid grid-cols-2 content-start gap-2">
             <Stat
-              label={slab.valuation.valueSource === "sales" ? "Sales-based value" : slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Value (listings)"}
+              label={slab.valuation.valueSource === "sales" ? "Sales-based value" : slab.valuation.valueSource === "own_sales" ? "Your sales only" : slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Value (listings)"}
               value={<span className="flex flex-wrap items-center gap-1">{formatUsd(v.grossValue)}{slab.pricing && <ConfidenceChip short confidence={slab.pricing.confidence} className="text-[10px]" />}</span>}
             />
             <Stat label="Net here" value={formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />

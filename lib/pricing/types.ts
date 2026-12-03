@@ -15,6 +15,8 @@ export interface PublicComp {
   used: boolean;
   /** Sale link: only shown for the user's own entries and automatic sources (never another user's link). */
   url: string | null;
+  /** The viewer can report this sale (someone else's entered sale). */
+  reportable: boolean;
 }
 
 export interface PricingSummary {
@@ -25,6 +27,8 @@ export interface PricingSummary {
   value: number | null;
   confidence: Confidence;
   n: number;
+  /** Different collectors behind the value (a count only; never who they are). */
+  collectors: number;
   windowDays: 90 | 180;
   basis: ValueBasis;
 }
@@ -60,6 +64,7 @@ export interface WantGradeValue {
   value: number | null;
   confidence: Confidence;
   n: number;
+  collectors: number;
   windowDays: 90 | 180;
 }
 

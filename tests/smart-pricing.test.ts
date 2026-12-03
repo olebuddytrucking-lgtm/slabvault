@@ -60,9 +60,9 @@ describe("card key", () => {
 });
 
 describe("fair value", () => {
-  it("confidence bands: 0 None, 1–2 Low, 3–7 Medium, 8+ High", () => {
-    assert.deepEqual([0, 1, 2, 3, 7, 8, 30].map(confidenceFor), ["none", "low", "low", "medium", "medium", "high", "high"]);
-    for (const [n, want] of [[1, "low"], [2, "low"], [3, "medium"], [7, "medium"], [8, "high"]] as const) {
+  it("confidence bands by COLLECTORS: under 3 None, 3–4 Low, 5–7 Medium, 8+ High", () => {
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 7, 8, 30].map((m) => confidenceFor(m)), ["none", "none", "none", "low", "low", "medium", "medium", "high", "high"]);
+    for (const [n, want] of [[1, "none"], [2, "none"], [3, "low"], [5, "medium"], [7, "medium"], [8, "high"]] as const) {
       assert.equal(computeFairValue({ comps: many(n), today: TODAY }).confidence, want, `n=${n}`);
     }
   });
@@ -114,15 +114,19 @@ describe("fair value", () => {
     for (const r of [mine, cost]) {
       assert.doesNotMatch(valueLabel(r) + valueSubline(r), /market/i);
     }
-    assert.equal(valueSubline(computeFairValue({ comps: many(5), today: TODAY })), "Based on 5 sales, last 90 days");
+    assert.equal(valueSubline(computeFairValue({ comps: many(5), today: TODAY })), "Based on 5 sales from 5 collectors");
   });
-  it("one person's sales count at most 3 times per pool", () => {
+  it("one person's sales count at most 3 times per pool, as ONE vote", () => {
     const spam = Array.from({ length: 10 }, (_, i) => comp(1000, 1 + i, "user-a"));
     const honest = [comp(100, 2, "user-b"), comp(101, 3, "user-c"), comp(102, 4, null)];
     assert.equal(capPerContributor(spam).length, 3);
     const r = computeFairValue({ comps: [...spam, ...honest], today: TODAY });
-    assert.equal(r.used.filter((c) => c.contributor === "user-a").length, 3);
-    assert.equal(r.n, 6);
+    // Votes 100, 101, 102 and user-a's 1000: 1000 is over 2x the others' median, so it's ignored.
+    assert.equal(r.value, 101);
+    assert.equal(r.collectors, 3);
+    assert.equal(r.n, 3);
+    assert.equal(r.used.filter((c) => c.contributor === "user-a").length, 0);
+    assert.equal(r.outliers.filter((c) => c.contributor === "user-a").length, 3);
   });
   it("ignores bad rows (zero, negative, bad date)", () => {
     const r = computeFairValue({ comps: [comp(0), comp(-5), { ...comp(100), date: "12/01/2026" }], today: TODAY, costBasis: 10 });
