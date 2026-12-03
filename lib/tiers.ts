@@ -132,3 +132,10 @@ export function legacyPreviewMessage(previewSlabs: number): string {
 export function legacyLapsedMessage(): string {
   return "Your paid plan has ended, so your Legacy is read-only for now. Everything you planned is kept and your family's guide still works. Renew to make changes.";
 }
+
+/** Fair Split and the Snapshot PDF are paid-plan Legacy features (website only; hidden in Play). */
+export function legacyPaidFeatureMessage(feature: "split" | "snapshot"): string {
+  return feature === "split"
+    ? "Fair Split is part of Collector Pro. Upgrade to have SlabVault suggest an even split of your slabs."
+    : "The Legacy snapshot PDF is part of Collector Pro. Upgrade to download a printable copy of your plan.";
+}

@@ -13,9 +13,9 @@ import { z } from "zod";
 import { LEGACY_LIMITS, LEGACY_PREVIEW_SLABS, MAX_HEIRS, SECRET_BLOCKED_MESSAGE } from "@/config/legacy";
 import { canEditBinder, canEditSlab, legacyAccessMode } from "@/lib/legacy/access";
 import { scanFields } from "@/lib/legacy/secret-scan";
-import { LegacyUnavailableError, type LegacyStore } from "@/lib/legacy/store-core";
+import { LegacyUnavailableError, type AssignOutcome, type LegacyStore } from "@/lib/legacy/store-core";
 import type { LegacyEntry, LegacyHeir } from "@/lib/legacy/types";
-import { legacyLapsedMessage, legacyPreviewMessage } from "@/lib/tiers";
+import { legacyLapsedMessage, legacyPaidFeatureMessage, legacyPreviewMessage } from "@/lib/tiers";
 import type { ActionResult, Tier } from "@/types/database";
 
 export type LegacyResult<T> = ActionResult<T> | { ok: false; error: string; field: string };
@@ -187,4 +187,77 @@ export async function saveInstructionsRule(ctx: LegacyWriteContext, input: unkno
   if (!canEditBinder(mode)) return { ok: false, error: legacyLapsedMessage() };
   await ctx.legacy.upsertSettings(ctx.userId, { family_instructions: v.familyInstructions, attorney_name: v.attorneyName, attorney_contact: v.attorneyContact });
   return { ok: true, data: { saved: true } };
+}
+
+// ─── Phase 2: Fair Split (plan S3 + section 15) ──────────────────────────────
+// The suggestion is computed in the browser and nothing is saved until Accept. Accept
+// writes ONLY legacy_slab_entries.heir_id, only on slabs that have no heir yet (the
+// owner's own choices are never moved), and only for paid plans. Private slabs are
+// left out of the split. Undo puts back exactly what Accept changed.
+
+const MAX_SPLIT_ITEMS = 2000;
+const Assignment = z.object({ slabId: z.string().uuid(), heirId: z.string().uuid() });
+export const SplitAcceptSchema = z.object({ assignments: z.array(Assignment).min(1, "Nothing to accept.").max(MAX_SPLIT_ITEMS) });
+export const SplitUndoSchema = z.object({
+  assignments: z.array(Assignment).min(1).max(MAX_SPLIT_ITEMS),
+  created: z.array(z.string().uuid()).max(MAX_SPLIT_ITEMS).default([]),
+});
+
+export type SplitAcceptResult = AssignOutcome & { assignments: { slabId: string; heirId: string }[] };
+
+function paidOnly(mode: ReturnType<typeof legacyAccessMode>, feature: "split" | "snapshot"): { ok: false; error: string } | null {
+  if (mode === "full") return null;
+  return { ok: false, error: mode === "lapsed" ? legacyLapsedMessage() : legacyPaidFeatureMessage(feature) };
+}
+
+export async function acceptSplitRule(ctx: LegacyWriteContext, input: unknown): Promise<LegacyResult<SplitAcceptResult>> {
+  const parsed = SplitAcceptSchema.safeParse(input);
+  if (!parsed.success) return badInput(parsed.error);
+  const items = parsed.data.assignments;
+  if (new Set(items.map((i) => i.slabId)).size !== items.length) return { ok: false, error: "Each slab can only go to one person." };
+  const { rows, mode } = await loadRows(ctx);
+  const gate = paidOnly(mode, "split");
+  if (gate) return gate;
+  if (rows.heirs.length < 2) return { ok: false, error: "Add at least two people to use Fair Split." };
+  const owned = new Set(await ctx.ownedSlabIds());
+  if (items.some((i) => !owned.has(i.slabId))) return { ok: false, error: "That slab isn't in your vault." };
+  const heirIds = new Set(rows.heirs.map((h) => h.id));
+  if (items.some((i) => !heirIds.has(i.heirId))) return { ok: false, error: "Pick someone from your list." };
+  const entryBySlab = new Map(rows.entries.map((e) => [e.user_slab_id, e]));
+  // Never move a slab the owner already gave to someone; private slabs stay out of the split.
+  const skippedUp = items.filter((i) => entryBySlab.get(i.slabId)?.heir_id || entryBySlab.get(i.slabId)?.is_private).map((i) => i.slabId);
+  const toAssign = items.filter((i) => !skippedUp.includes(i.slabId));
+  const out = toAssign.length ? await ctx.legacy.assignHeirsIfUnassigned(ctx.userId, toAssign) : { assigned: [], created: [], skipped: [] };
+  console.info(`[legacy] split.accepted n=${out.assigned.length}`);
+  const done = new Set(out.assigned);
+  return {
+    ok: true,
+    data: {
+      assigned: out.assigned,
+      created: out.created,
+      skipped: [...skippedUp, ...out.skipped],
+      assignments: toAssign.filter((i) => done.has(i.slabId)),
+    },
+  };
+}
+
+export async function undoSplitRule(ctx: LegacyWriteContext, input: unknown): Promise<LegacyResult<{ restored: number }>> {
+  const parsed = SplitUndoSchema.safeParse(input);
+  if (!parsed.success) return badInput(parsed.error);
+  const { rows, mode } = await loadRows(ctx);
+  const gate = paidOnly(mode, "split");
+  if (gate) return gate;
+  const owned = new Set(await ctx.ownedSlabIds());
+  if (parsed.data.assignments.some((i) => !owned.has(i.slabId))) return { ok: false, error: "That slab isn't in your vault." };
+  const heirIds = new Set(rows.heirs.map((h) => h.id));
+  // Someone removed since the accept: their slabs are already unassigned, nothing to undo.
+  const items = parsed.data.assignments.filter((i) => heirIds.has(i.heirId));
+  if (!items.length) return { ok: true, data: { restored: 0 } };
+  return { ok: true, data: await ctx.legacy.undoAssignments(ctx.userId, items, parsed.data.created) };
+}
+
+/** Snapshot PDF access: paid plans only (lapsed → renew message, Free → upgrade message). */
+export function snapshotGate(tier: Tier, plannedSlabCount: number): { ok: true } | { ok: false; error: string; status: 403 } {
+  const g = paidOnly(legacyAccessMode(tier, plannedSlabCount), "snapshot");
+  return g ? { ...g, status: 403 } : { ok: true };
 }

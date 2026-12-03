@@ -9,17 +9,22 @@ import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/data";
 import { isLegacyModeEnabled } from "@/lib/env";
 import {
+  acceptSplitRule,
   addHeirRule,
   clearEntryRule,
   removeHeirRule,
   saveEntryRule,
   saveInstructionsRule,
+  undoSplitRule,
   updateHeirRule,
   type EntrySchema,
   type HeirSchema,
   type LegacyResult,
   type LegacyWriteContext,
   type SettingsSchema,
+  type SplitAcceptResult,
+  type SplitAcceptSchema,
+  type SplitUndoSchema,
 } from "@/lib/legacy/service";
 import { getLegacyStore, LegacyOwnershipError, LegacyUnavailableError } from "@/lib/legacy/store";
 import type { LegacyEntry, LegacyHeir } from "@/lib/legacy/types";
@@ -55,7 +60,10 @@ async function run<T>(rule: (ctx: LegacyWriteContext) => Promise<LegacyResult<T>
     const res = await rule(await guard());
     if (res.ok) {
       revalidatePath("/legacy");
-      if (guidePath) revalidatePath("/legacy/guide");
+      if (guidePath) {
+        revalidatePath("/legacy/guide");
+        revalidatePath("/legacy/split");
+      }
     }
     return res;
   } catch (err) {
@@ -86,4 +94,14 @@ export async function removeLegacyHeir(id: string): Promise<LegacyResult<{ unass
 
 export async function saveLegacyInstructions(input: z.input<typeof SettingsSchema>): Promise<LegacyResult<{ saved: true }>> {
   return run((ctx) => saveInstructionsRule(ctx, input));
+}
+
+/** Fair Split "Accept": writes only heir_id, only on slabs with no heir yet. Paid plans only. */
+export async function acceptLegacySplit(input: z.input<typeof SplitAcceptSchema>): Promise<LegacyResult<SplitAcceptResult>> {
+  return run((ctx) => acceptSplitRule(ctx, input));
+}
+
+/** Fair Split "Undo last accept": puts back exactly what the accept changed. */
+export async function undoLegacySplit(input: z.input<typeof SplitUndoSchema>): Promise<LegacyResult<{ restored: number }>> {
+  return run((ctx) => undoSplitRule(ctx, input));
 }

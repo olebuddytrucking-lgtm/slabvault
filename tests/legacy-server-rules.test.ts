@@ -260,7 +260,7 @@ describe("wiring: nothing reaches storage without the server rules", () => {
     assert.doesNotMatch(src, /legacy\.(upsertEntry|clearEntry|insertHeir|updateHeir|deleteHeir|upsertSettings)\(/);
     const exported = src.match(/export async function \w+/g) ?? [];
     const viaRun = src.match(/return run\(\(ctx\) => \w+Rule\(ctx/g) ?? [];
-    assert.equal(exported.length, 6);
+    assert.equal(exported.length, 8);
     assert.equal(viaRun.length, exported.length);
     assert.match(src, /tier: profile\.tier/);
     assert.match(src, /rule\(await guard\(\)\)/);
