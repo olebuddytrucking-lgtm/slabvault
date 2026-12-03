@@ -7,7 +7,7 @@ import { buildHeirGuide, LOWBALL_TIPS, UNSURE_OFFER_TEXT, type GuideSlabInput } 
 import { MASKED_TEXT } from "../lib/legacy/secret-scan";
 import type { LegacyEntry, LegacyHeir } from "../lib/legacy/types";
 import { findOptimalExitVault } from "../lib/services/fee-engine";
-import { TIER_LIMITS } from "../lib/constants";
+import { DEFAULT_FEE_RULES, TIER_LIMITS } from "../lib/constants";
 
 const U = "00000000-0000-4000-8000-000000000001";
 const slab = (id: string, over: Partial<GuideSlabInput> = {}): GuideSlabInput => ({
@@ -68,10 +68,14 @@ describe("Heir Guide: sell guidance", () => {
     }
   });
 
-  it("warns about the PSA withdrawal fee when the best place is elsewhere", () => {
-    const g = buildHeirGuide({ slabs: [slab("p", { vault_location: "psa_vault", valuation: { grossValue: 300, valueSource: "sales" } })], heirs: [], entries: [entry("p", { decision: "sell" })], settings: null, mode: "full" });
+  it("warns about the PSA withdrawal fee (table + early fee, with the after-90-days amount) when the best place is elsewhere", () => {
+    // Make eBay Vault free so a $1,000 slab at PSA is best moved there (rules passed in, config untouched).
+    const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "ebay_vault" ? { ...r, seller_fee_pct: 0, high_value_threshold: null, high_value_fee_pct: null } : r));
+    const g = buildHeirGuide({ slabs: [slab("p", { vault_location: "psa_vault", valuation: { grossValue: 1000, valueSource: "sales" } })], heirs: [], entries: [entry("p", { decision: "sell" })], settings: null, mode: "full", feeRules: rules });
     const s = g.toSell[0]!.sell!;
-    if (s.bestVault !== "psa_vault") assert.match(s.moveWarning ?? "", /PSA Vault charges \$5/);
+    assert.equal(s.bestVault, "ebay_vault");
+    assert.match(s.moveWarning ?? "", /PSA Vault charges \$29\.98: \$24\.99 insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that/);
+    assert.doesNotMatch(s.moveWarning ?? "", /charges \$5\b/);
   });
 
   it("no dollar figures when confidence is low or the value isn't from sales", () => {

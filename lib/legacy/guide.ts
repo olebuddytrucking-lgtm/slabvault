@@ -8,7 +8,7 @@
  * pieces in config/fees.ts). Legacy adds no fee numbers of its own.
  */
 import { COMMON_DEALER_RANGE, FAIR_OFFER_MIN_CONFIDENCE, LOWBALL_FLOOR_PCT } from "@/config/legacy";
-import { FEES_LAST_CHECKED, PLATFORM_FEES, moveInCostFor } from "@/config/fees";
+import { FEES_LAST_CHECKED, PLATFORM_FEES, moveInCostFor, withdrawalQuote } from "@/config/fees";
 import { VAULT_LABELS } from "@/lib/constants";
 import { maskSecrets } from "@/lib/legacy/secret-scan";
 import type { LegacyAccessMode, LegacyDecision, LegacyEntry, LegacyHeir, LegacySettings } from "@/lib/legacy/types";
@@ -94,6 +94,7 @@ export interface HeirGuide {
 
 const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 export const money = (n: number) => usd0.format(Math.round(n));
+const money2 = (n: number) => `$${n.toFixed(2)}`;
 
 function basisLabel(s: GuideSlabInput): { label: string; confident: boolean } {
   const p = s.pricing;
@@ -134,15 +135,25 @@ export function sellGuidanceFor(s: GuideSlabInput, feeRules: VaultFeeRule[] | un
   const counted = confident ? "That's already counted in the net." : "Count that cost when you compare offers.";
   if (best.vaultCode !== s.vault_location) {
     const from = s.vault_location;
-    const withdrawal = PLATFORM_FEES[from]?.withdrawalFee ?? 0;
+    // PSA Vault uses its published insured-shipping table for this slab's value (+ the early-withdrawal fee);
+    // other vaults keep their flat fee. Worded as a short parenthetical either way.
+    const quote = withdrawalQuote(from, value);
+    const withdrawal = quote?.total ?? PLATFORM_FEES[from]?.withdrawalFee ?? 0;
+    const withdrawalText = quote
+      ? quote.customQuote
+        ? ` (${VAULT_LABELS[from]} quotes withdrawals over $300,000 individually)`
+        : ` (${VAULT_LABELS[from]} charges ${money2(quote.total)}: ${money2(quote.shipping)} insured shipping plus ${money2(quote.earlyFee)} if it was vaulted under ${quote.earlyWindowDays} days ago; ${money2(quote.afterWindowTotal)} after that)`
+      : withdrawal > 0
+        ? ` (${VAULT_LABELS[from]} charges ${money(withdrawal)})`
+        : "";
     const moveIn = best.vaultCode === "physical" ? 0 : moveInCostFor(best.vaultCode);
     const estimated = PLATFORM_FEES[best.vaultCode]?.moveInEstimated ? ", an estimate" : "";
     if (from === "physical") {
       moveWarning = `It's at home now. To sell on ${bestLabel}, ship it insured to ${bestLabel} first (about ${money(moveIn)}${estimated}). ${counted}`;
     } else if (best.vaultCode === "physical") {
-      moveWarning = `This slab is in ${VAULT_LABELS[from]}. To sell it yourself it must be withdrawn first${withdrawal > 0 ? ` (${VAULT_LABELS[from]} charges ${money(withdrawal)})` : ""}. ${counted}`;
+      moveWarning = `This slab is in ${VAULT_LABELS[from]}. To sell it yourself it must be withdrawn first${withdrawalText}. ${counted}`;
     } else {
-      moveWarning = `This slab is in ${VAULT_LABELS[from]}. To sell on ${bestLabel} it must be withdrawn${withdrawal > 0 ? ` (${VAULT_LABELS[from]} charges ${money(withdrawal)})` : ""} and shipped insured (about ${money(moveIn)}${estimated}). ${counted}`;
+      moveWarning = `This slab is in ${VAULT_LABELS[from]}. To sell on ${bestLabel} it must be withdrawn${withdrawalText} and shipped insured (about ${money(moveIn)}${estimated}). ${counted}`;
     }
   }
   return {

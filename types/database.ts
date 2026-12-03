@@ -180,6 +180,8 @@ export interface ExitVaultOption extends NetLiquidationResult {
   /** false = not accepting new cards: shown in the comparison but never ranked as a move-and-sell option. */
   available: boolean;
   unavailableReason: string | null;
+  /** Plain-words note about what is inside `transferCost` (e.g. PSA's early-withdrawal fee and the after-90-days amount). */
+  transferNote?: string | null;
 }
 
 export interface ExitVaultRecommendation {

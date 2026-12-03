@@ -123,7 +123,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
               <li key={o.vaultCode} className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</p>
-                  <p className="text-right text-xs text-slate-400">{NOT_ACCEPTING_LABEL}</p>
+                  <p className="text-right text-xs text-slate-400">{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</p>
                 </div>
               </li>
             );
@@ -171,7 +171,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 return (
                   <tr key={o.vaultCode}>
                     <td className="p-3"><span className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</span></td>
-                    <td className="p-3 text-right text-slate-400" colSpan={basis != null ? 5 : 4}>{NOT_ACCEPTING_LABEL}</td>
+                    <td className="p-3 text-right text-slate-400" colSpan={basis != null ? 5 : 4}>{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</td>
                   </tr>
                 );
               }
@@ -210,6 +210,16 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
           </tbody>
         </table>
       </div>
+
+      {rec.options.some((o) => o.available && o.transferNote) && (
+        <ul className="space-y-1 text-xs text-slate-400" aria-label="What is in the move cost">
+          {rec.options.filter((o) => o.available && o.transferNote).map((o) => (
+            <li key={o.vaultCode}>
+              <span className="font-medium text-slate-300">Moving to {EXIT_LABELS[o.vaultCode]}:</span> {o.transferNote}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="flex items-start gap-1.5 text-xs text-slate-500">
         <Info className="mt-0.5 size-3.5 shrink-0" />

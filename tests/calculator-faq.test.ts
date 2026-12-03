@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PLATFORM_FEES } from "../config/fees";
+import { PLATFORM_FEES, withdrawalQuote } from "../config/fees";
 import { DEFAULT_FEE_RULES } from "../lib/constants";
 import { buildCalculatorFaqs, netByExit } from "../lib/calculator-faq";
 
@@ -8,8 +8,8 @@ const faqs = buildCalculatorFaqs(DEFAULT_FEE_RULES);
 const answer = (q: RegExp) => faqs.find((f) => q.test(f.q))!.a;
 
 describe("calculator FAQ matches the table", () => {
-  it("config still holds the PSA $5 withdrawal and $12 move cost the hand math below assumes", () => {
-    assert.equal(PLATFORM_FEES.psa_vault.withdrawalFee, 5);
+  it("config holds PSA's withdrawal table ($24.99 + $4.99 for a $1,000 slab) and the $12 move cost the hand math below assumes", () => {
+    assert.equal(withdrawalQuote("psa_vault", 1000)!.total, 29.98);
     assert.equal(PLATFORM_FEES.psa_vault.moveInCost, 12);
   });
 
@@ -32,14 +32,19 @@ describe("calculator FAQ matches the table", () => {
     assert.match(answer(/from my safe/), /about \$852\.50 net on \$1,000/);
   });
 
-  it("FAQ includes the PSA $5 withdrawal plus $12 move when starting in PSA Vault, and labels PSA as an estimate", () => {
-    assert.match(answer(/PSA Vault seller fees/), /selling there nets \$940\.00 with nothing to move; sending it to eBay Vault instead nets \$903\.00 after the \$5\.00 PSA withdrawal and the \$12\.00 move/); // 920 - 5 - 12
-    assert.match(answer(/PSA Vault seller fees/), /Estimate, verify with PSA/);
+  it("FAQ uses PSA's withdrawal table ($29.98 for a $1,000 slab, $24.99 after 90 days) plus the $12 move when starting in PSA Vault, and labels PSA as an estimate", () => {
+    const a = answer(/PSA Vault seller fees/);
+    assert.match(a, /selling there nets \$940\.00 with nothing to move; sending it to eBay Vault instead nets \$878\.02 after the \$29\.98 PSA withdrawal \(\$24\.99 PSA insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that\) and the \$12\.00 move/); // 920 - 29.98 - 12
+    assert.doesNotMatch(a, /\$5\.00 PSA withdrawal/);
+    assert.match(a, /Estimate, verify with PSA/);
+    assert.doesNotMatch(answer(/PSA Vault seller fees/), /to withdraw/); // no stale flat "$5 to withdraw" in the fee summary
+    assert.match(answer(/from my safe/), /\$29\.98 to take it out of PSA Vault/);
   });
 
-  it("FAQ numbers follow the fee rules (cannot drift): change PSA withdrawal and they change", () => {
-    const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, withdrawal_fee: 9 } : r));
+  it("a stale database withdrawal_fee for PSA can't change the FAQ (the table is the source)", () => {
+    const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, withdrawal_fee: 5 } : r));
     const a = buildCalculatorFaqs(rules)[0]!.a;
-    assert.match(a, /sending it to eBay Vault instead nets \$899\.00 after the \$9\.00 PSA withdrawal/); // 920 - 9 - 12
+    assert.match(a, /nets \$878\.02 after the \$29\.98 PSA withdrawal/);
+    assert.doesNotMatch(a, /\$5 to withdraw|\$5\.00 to withdraw/);
   });
 });

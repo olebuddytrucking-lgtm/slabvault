@@ -184,6 +184,13 @@ export function SlabDetailDrawer({
               </tbody>
             </table>
           </div>
+          {limits.exitOptimizer && v.exit.options.some((o) => o.available && o.transferNote) && (
+            <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
+              {v.exit.options.filter((o) => o.available && o.transferNote).map((o) => (
+                <li key={o.vaultCode}>Moving to {o.displayName}: {o.transferNote}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* Arbitrage on this spec */}

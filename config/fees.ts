@@ -27,6 +27,47 @@ export const NOT_ACCEPTING_LABEL = "Not accepting new cards right now";
 /** User-facing label for figures we have not been able to confirm against one agreed official source. */
 export const ESTIMATE_VERIFY_LABEL = "Estimate, verify with PSA";
 
+/** One band of a platform's withdrawal (ship-out) schedule, by the declared value of the shipment. */
+export interface WithdrawalBand {
+  /** Inclusive lower bound of declared value. */
+  minValue: number;
+  /** Exclusive upper bound, or null for the top band. */
+  maxValue: number | null;
+  /** Fee for a shipment in this band, or null when the platform quotes it individually (no number is invented). */
+  fee: number | null;
+  label: string;
+}
+
+/**
+ * How a platform charges to take a slab OUT. When set, it replaces the flat `withdrawalFee` (and any stale
+ * `vault_fee_rules.withdrawal_fee` database value) in the move math, so no data update is needed to use it.
+ */
+export interface WithdrawalSchedule {
+  /** U.S. shipping by declared value of the shipment. SlabVault treats one slab as one shipment. */
+  bands: WithdrawalBand[];
+  /** Extra per-item fee for taking a slab out within `earlyWindowDays` of first vaulting. Included in ranked math (conservative). */
+  earlyFeePerItem: number;
+  earlyWindowDays: number;
+  /** Shown as a note only; not used in single-slab math. */
+  notes: string[];
+}
+
+/** Result of looking up what it costs to take one slab out of a platform. */
+export interface WithdrawalQuote {
+  /** Insured shipping for this slab's band. For a custom-quote band this is the highest published band (a floor, not a price). */
+  shipping: number;
+  /** Early-withdrawal fee (within the early window). */
+  earlyFee: number;
+  /** Ranked-math amount: shipping + early fee (conservative, assumes it may be inside the early window). */
+  total: number;
+  /** What it costs once the early window has passed: shipping only. */
+  afterWindowTotal: number;
+  earlyWindowDays: number;
+  bandLabel: string;
+  /** true when the platform quotes this band individually; `shipping`/`total` are then only a floor. */
+  customQuote: boolean;
+}
+
 export interface PlatformFee {
   /** Where the slab sits (custody label). */
   label: string;
@@ -49,6 +90,8 @@ export interface PlatformFee {
    * never ranked as a move-and-sell option for slabs somewhere else.
    */
   acceptingNewCards: boolean;
+  /** Declared-value shipping table + early fee for taking a slab out (PSA). Replaces `withdrawalFee` when set. */
+  withdrawalSchedule?: WithdrawalSchedule | null;
   /** % of the slab's value charged to take it OUT (used in the move math). Conservative early-withdrawal rate. */
   withdrawalFeePct: number;
   /** Lower rate that applies after the early window, shown as a note only (the engine does not know how long a slab has been held). */
@@ -61,6 +104,30 @@ export interface PlatformFee {
   sources: FeeSource[];
 }
 
+/**
+ * PSA Vault U.S. Premium Insured Shipping (starting Oct 29, 2026) + early-withdrawal fee.
+ * Source: PSA Vault page FAQ "How do I retrieve items from my PSA Vault?" (https://www.psacard.com/info/psa-vault),
+ * also under "PSA Vault & eBay" on https://www.psacard.com/support/faq. Last checked December 3, 2026.
+ */
+export const PSA_WITHDRAWAL_SCHEDULE: WithdrawalSchedule = {
+  bands: [
+    { minValue: 0, maxValue: 500, fee: 19.99, label: "under $500" },
+    { minValue: 500, maxValue: 5000, fee: 24.99, label: "$500 to $4,999" },
+    { minValue: 5000, maxValue: 25000, fee: 42.99, label: "$5,000 to $24,999" },
+    { minValue: 25000, maxValue: 75000, fee: 57.99, label: "$25,000 to $74,999" },
+    { minValue: 75000, maxValue: 300000, fee: 139.99, label: "$75,000 to $299,999" },
+    { minValue: 300000, maxValue: null, fee: null, label: "$300,000+ (custom quote from PSA)" },
+  ],
+  earlyFeePerItem: 4.99,
+  earlyWindowDays: 90,
+  notes: [
+    "Shipping is by the total declared value of the shipment; SlabVault prices one slab as its own U.S. shipment.",
+    "$0.99 per item after the first 10 in a shipment (not used here).",
+    "International orders: the U.S. rate plus $24.99 (Canada) or $31.99 (other countries) handling (not used here).",
+  ],
+};
+export const PSA_WITHDRAWAL_CHECKED = "2026-12-03";
+
 export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
   psa_vault: {
     label: "PSA Vault",
@@ -70,19 +137,22 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     highValueFeePct: 0.06,
     flatFee: 0,
     shippingDeduction: 0,
-    withdrawalFee: 5,
+    // The old flat $5 estimate is replaced by PSA's published Premium Insured Shipping table below.
+    withdrawalFee: 0,
+    withdrawalSchedule: PSA_WITHDRAWAL_SCHEDULE,
     moveInCost: ESTIMATED_MOVE_IN_COST,
     moveInEstimated: true,
     acceptingNewCards: true,
     withdrawalFeePct: 0,
     withdrawalFeePctAfterEarlyWindow: null,
-    // PSA numbers are intentionally UNCHANGED in the 2026-12-03 refresh. PSA's own pages disagree with each other
-    // (and with what the owner saw), so these stay labeled as estimates until we agree on one source.
-    feeNote: "These PSA figures are estimates. PSA changes its fees, so verify with PSA before you sell or withdraw.",
+    // Seller fee (8% / 6%) is intentionally UNCHANGED: PSA's full consignment rate grid has not been captured from an
+    // official page yet, so it stays labeled as an estimate. Withdrawal now uses PSA's published shipping table.
+    feeNote:
+      "PSA's seller fee here is an estimate until we confirm PSA's full rate grid. Taking a slab out of PSA Vault uses PSA's published insured-shipping table plus a $4.99 early-withdrawal fee within 90 days (shipping only after that). PSA changes its fees, so verify with PSA before you sell or withdraw.",
     estimateLabel: ESTIMATE_VERIFY_LABEL,
     sources: [
-      { label: "PSA Vault page (FAQ: How do I retrieve items from my PSA Vault?)", url: "https://www.psacard.com/info/psa-vault", note: "Premium Insured Shipping by declared value, from $19.99 (starting Oct 29, 2026); $4.99 early-withdrawal fee within 90 days. NOT used in the numbers above." },
-      { label: "PSA Vault page (FAQ: What fees do I pay when selling on eBay through PSA?)", url: "https://www.psacard.com/info/psa-vault", note: "One consignment fee by sale price; the page's worked example is a $200 sale at 13% ($26). Full rate grid not readable in the page text. NOT used in the numbers above." },
+      { label: "PSA Vault page (FAQ: How do I retrieve items from my PSA Vault?)", url: "https://www.psacard.com/info/psa-vault", note: "USED for withdrawal (checked 2026-12-03): Premium Insured Shipping by declared value, $19.99 under $500 up to $139.99 at $75,000-$299,999, custom quote at $300,000+ (starting Oct 29, 2026); $4.99 early-withdrawal fee per item within 90 days of initial vaulting; $0.99 per item after the first 10." },
+      { label: "PSA Vault page (FAQ: What fees do I pay when selling on eBay through PSA?)", url: "https://www.psacard.com/info/psa-vault", note: "One consignment fee by sale price; the page's worked example is a $200 sale at 13% ($26). Full rate grid not readable in the page text. NOT used: seller fee stays an estimate." },
       { label: "PSA Consignment page", url: "https://www.psacard.com/info/consignment-rates", note: "Rate table did not render in the page text we could read. NOT used." },
     ],
   },
@@ -196,6 +266,46 @@ export const CONFIG_FEE_RULES: VaultFeeRule[] = PLATFORM_ORDER.map((code) => {
 });
 
 export const moveInCostFor = (code: VaultCode): number => PLATFORM_FEES[code]?.moveInCost ?? ESTIMATED_MOVE_IN_COST;
+
+const round2c = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/**
+ * What it costs to take ONE slab (worth `value`) out of `code`, from the platform's declared-value schedule.
+ * Returns null for platforms that don't have a schedule (they use the flat `withdrawalFee` / % fields instead).
+ * Only ever applied when a slab LEAVES the platform; selling through it has no withdrawal.
+ */
+export function withdrawalQuote(code: VaultCode, value: number): WithdrawalQuote | null {
+  const schedule = PLATFORM_FEES[code]?.withdrawalSchedule;
+  if (!schedule) return null;
+  const v = Math.max(0, Number(value) || 0);
+  const top = schedule.bands[schedule.bands.length - 1]!;
+  const band = schedule.bands.find((b) => v >= b.minValue && (b.maxValue == null || v < b.maxValue)) ?? top;
+  const customQuote = band.fee == null;
+  // Never invent a number for a custom-quote band: fall back to the highest published band as a floor.
+  const published = schedule.bands.filter((b) => b.fee != null);
+  const shipping = band.fee ?? published[published.length - 1]!.fee!;
+  return {
+    shipping,
+    earlyFee: schedule.earlyFeePerItem,
+    total: round2c(shipping + schedule.earlyFeePerItem),
+    afterWindowTotal: round2c(shipping),
+    earlyWindowDays: schedule.earlyWindowDays,
+    bandLabel: band.label,
+    customQuote,
+  };
+}
+
+/** Plain-words note shown wherever the ranked move cost includes the early-withdrawal fee. */
+export function withdrawalNote(code: VaultCode, value: number): string | null {
+  const q = withdrawalQuote(code, value);
+  if (!q) return null;
+  const label = PLATFORM_FEES[code].label;
+  const usd2 = (n: number) => `$${n.toFixed(2)}`;
+  if (q.customQuote) {
+    return `${label} quotes withdrawals over $300,000 individually, so SlabVault does not rank moving this slab out.`;
+  }
+  return `Includes ${label}'s ${usd2(q.shipping)} insured shipping (${q.bandLabel}) plus a ${usd2(q.earlyFee)} early-withdrawal fee if it has been there under ${q.earlyWindowDays} days. After ${q.earlyWindowDays} days: ${usd2(q.afterWindowTotal)} (shipping only).`;
+}
 
 const pct = (n: number) => `${(n * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;

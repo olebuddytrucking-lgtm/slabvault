@@ -38,7 +38,7 @@ export function SellSection() {
                   <li key={o.vaultCode}>
                     <div className="flex items-baseline justify-between gap-3 text-[15px]">
                       <span className="text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].exitLabel}</span>
-                      <span className="text-right text-[13px] text-[#9BA7B4]">{NOT_ACCEPTING_LABEL}</span>
+                      <span className="text-right text-[13px] text-[#9BA7B4]">{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</span>
                     </div>
                   </li>
                 );
@@ -83,7 +83,7 @@ export function SellSection() {
                     ) : (
                     <tr key={o.vaultCode}>
                       <td className="py-2 pr-2 text-[#E6EDF3]">{PLATFORM_FEES[o.vaultCode].exitLabel}</td>
-                      <td className="py-2 text-right" colSpan={4}>{NOT_ACCEPTING_LABEL}</td>
+                      <td className="py-2 text-right" colSpan={4}>{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</td>
                     </tr>
                     )
                   ))}
