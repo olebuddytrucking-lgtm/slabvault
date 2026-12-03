@@ -4,7 +4,6 @@
  * SOON_LABEL so nobody pays for something they think is live today.
  */
 
-import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 export const SOON_LABEL = "Coming soon, included when it ships";
 /** Inline form used right inside plan lists: "25 price alerts (coming soon, included when it ships)". */
 export const SOON_INLINE = "(coming soon, included when it ships)";
@@ -48,7 +47,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
     { text: IMPORT_LIMIT_TEXT.free },
     { text: "Portfolio value and P&L" },
     { text: "Net payout after fees" },
-    { text: "Sales-based values with confidence", note: VALUE_SOURCE_SENTENCE },
+    { text: "Sales-based values with confidence" },
     { text: "Scan slab labels" },
     { text: "3 want-list cards" },
     { text: "3 price alerts", soon: true, soonInline: SOON_INLINE_SHORT, note: "They start firing once live eBay prices ship." },
