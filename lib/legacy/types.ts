@@ -7,6 +7,7 @@ export interface LegacyHeir {
   relationship: string;
   email: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface LegacyEntry {

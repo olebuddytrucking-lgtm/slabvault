@@ -7,6 +7,15 @@
 -- statements below enable RLS on the three NEW tables.) No functions, no
 -- triggers, no cron. Safe to re-run.
 --
+-- Revision 2 (Trever's review, Dec 2 2026, 9:57 PM MST):
+--  * added legacy_slab_entries_slab_idx (user_slab_id)
+--  * legacy_heirs now has updated_at like the other two tables. There is no
+--    trigger: the app sets updated_at = now() on every insert and update.
+--  * Signed-in users can READ their own rows but cannot write directly. The
+--    browser's Supabase key cannot insert/update/delete these tables; every
+--    write goes through SlabVault's server, which enforces the Free 3-slab
+--    limit and the password/PIN/combination check before saving.
+--
 -- Data protection (Trever, Dec 2 2026): nothing tied to billing or plan changes
 -- deletes Legacy rows. The only ways rows go away are the owner's own actions
 -- (removing an heir, clearing a slab's plan, deleting that slab) or deleting
@@ -37,7 +46,8 @@ create table if not exists public.legacy_heirs (
   relationship  text not null check (char_length(btrim(relationship)) between 1 and 40),
   email         text check (email is null or (char_length(email) <= 254 and email = lower(email)
                                               and email ~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$')),
-  created_at    timestamptz not null default now()
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
 );
 create index if not exists legacy_heirs_user_idx on public.legacy_heirs (user_id);
 
@@ -63,9 +73,10 @@ create table if not exists public.legacy_slab_entries (
   constraint legacy_slab_entries_one_per_slab unique (user_id, user_slab_id)
 );
 create index if not exists legacy_slab_entries_user_idx on public.legacy_slab_entries (user_id);
+create index if not exists legacy_slab_entries_slab_idx on public.legacy_slab_entries (user_slab_id);
 create index if not exists legacy_slab_entries_heir_idx on public.legacy_slab_entries (heir_id) where heir_id is not null;
 
--- ─── Row level security: owner only ──────────────────────────────────────────
+-- ─── Row level security: owner can read; only the server writes ─────────────
 alter table public.legacy_settings     enable row level security;
 alter table public.legacy_heirs        enable row level security;
 alter table public.legacy_slab_entries enable row level security;
@@ -73,55 +84,21 @@ alter table public.legacy_slab_entries enable row level security;
 -- Nothing for anonymous visitors.
 revoke all on public.legacy_settings, public.legacy_heirs, public.legacy_slab_entries from anon;
 
+-- Signed-in users: read their own rows only. No direct writes from the browser,
+-- so the Free 3-slab limit and the password/PIN/combination check (enforced in
+-- SlabVault's server code) can't be skipped by calling the database directly.
+-- The server writes with the service role and always filters by the user's id.
+revoke all on public.legacy_settings, public.legacy_heirs, public.legacy_slab_entries from authenticated;
+grant select on public.legacy_settings, public.legacy_heirs, public.legacy_slab_entries to authenticated;
+
 do $$ begin
-  -- legacy_settings
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_settings' and policyname = 'legacy_settings_owner_select') then
     create policy legacy_settings_owner_select on public.legacy_settings for select to authenticated using (user_id = auth.uid());
   end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_settings' and policyname = 'legacy_settings_owner_insert') then
-    create policy legacy_settings_owner_insert on public.legacy_settings for insert to authenticated with check (user_id = auth.uid());
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_settings' and policyname = 'legacy_settings_owner_update') then
-    create policy legacy_settings_owner_update on public.legacy_settings for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_settings' and policyname = 'legacy_settings_owner_delete') then
-    create policy legacy_settings_owner_delete on public.legacy_settings for delete to authenticated using (user_id = auth.uid());
-  end if;
-
-  -- legacy_heirs
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_heirs' and policyname = 'legacy_heirs_owner_select') then
     create policy legacy_heirs_owner_select on public.legacy_heirs for select to authenticated using (user_id = auth.uid());
   end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_heirs' and policyname = 'legacy_heirs_owner_insert') then
-    create policy legacy_heirs_owner_insert on public.legacy_heirs for insert to authenticated with check (user_id = auth.uid());
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_heirs' and policyname = 'legacy_heirs_owner_update') then
-    create policy legacy_heirs_owner_update on public.legacy_heirs for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_heirs' and policyname = 'legacy_heirs_owner_delete') then
-    create policy legacy_heirs_owner_delete on public.legacy_heirs for delete to authenticated using (user_id = auth.uid());
-  end if;
-
-  -- legacy_slab_entries: the slab AND the heir must belong to the same user,
-  -- so a crafted request can't attach someone else's slab or heir.
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_slab_entries' and policyname = 'legacy_entries_owner_select') then
     create policy legacy_entries_owner_select on public.legacy_slab_entries for select to authenticated using (user_id = auth.uid());
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_slab_entries' and policyname = 'legacy_entries_owner_insert') then
-    create policy legacy_entries_owner_insert on public.legacy_slab_entries for insert to authenticated with check (
-      user_id = auth.uid()
-      and exists (select 1 from public.user_slabs s where s.id = user_slab_id and s.user_id = auth.uid())
-      and (heir_id is null or exists (select 1 from public.legacy_heirs h where h.id = heir_id and h.user_id = auth.uid()))
-    );
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_slab_entries' and policyname = 'legacy_entries_owner_update') then
-    create policy legacy_entries_owner_update on public.legacy_slab_entries for update to authenticated using (user_id = auth.uid()) with check (
-      user_id = auth.uid()
-      and exists (select 1 from public.user_slabs s where s.id = user_slab_id and s.user_id = auth.uid())
-      and (heir_id is null or exists (select 1 from public.legacy_heirs h where h.id = heir_id and h.user_id = auth.uid()))
-    );
-  end if;
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'legacy_slab_entries' and policyname = 'legacy_entries_owner_delete') then
-    create policy legacy_entries_owner_delete on public.legacy_slab_entries for delete to authenticated using (user_id = auth.uid());
   end if;
 end $$;

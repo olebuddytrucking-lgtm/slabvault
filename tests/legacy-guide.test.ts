@@ -36,8 +36,8 @@ const entry = (slabId: string, over: Partial<LegacyEntry> = {}): LegacyEntry => 
   updated_at: "2026-12-01T00:00:00Z",
   ...over,
 });
-const maria: LegacyHeir = { id: "h1", user_id: U, first_name: "Maria", relationship: "Daughter", email: "maria@example.com", created_at: "2026-12-01T00:00:00Z" };
-const jake: LegacyHeir = { id: "h2", user_id: U, first_name: "Jake", relationship: "Son", email: null, created_at: "2026-12-01T00:00:00Z" };
+const maria: LegacyHeir = { id: "h1", user_id: U, first_name: "Maria", relationship: "Daughter", email: "maria@example.com", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" };
+const jake: LegacyHeir = { id: "h2", user_id: U, first_name: "Jake", relationship: "Son", email: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" };
 
 describe("Heir Guide: sell guidance", () => {
   it("uses findOptimalExitVault for the net and puts the fair-offer line next to it", () => {
@@ -212,10 +212,12 @@ describe("Legacy wiring", () => {
     const src = read("app/actions/legacy.ts");
     assert.match(src, /if \(!isLegacyModeEnabled\(\)\) throw/);
     assert.match(src, /if \(await isTwaFromCookies\(\)\) throw/);
-    const writes = src.match(/await legacy\.(upsertEntry|clearEntry|insertHeir|updateHeir|deleteHeir|upsertSettings)\(/g) ?? [];
-    const guards = src.match(/await guard\(\)/g) ?? [];
-    assert.equal(guards.length, writes.length);
-    assert.doesNotMatch(src.replace(/\/\/.*$/gm, ""), /save anyway/i);
+    // All six actions run guard() first, then a server rule (lib/legacy/service.ts) that does the writing.
+    assert.match(src, /const res = await rule\(await guard\(\)\)/);
+    const svc = read("lib/legacy/service.ts");
+    const writes = svc.match(/await ctx\.legacy\.(upsertEntry|insertHeir|updateHeir|deleteHeir|upsertSettings)\(/g) ?? [];
+    assert.ok(writes.length >= 5);
+    assert.doesNotMatch((src + svc).replace(/\/\/.*$/gm, ""), /save anyway/i);
   });
   it("pages 404 when the switch is off and send Play home", () => {
     const src = read("lib/legacy/load.ts");
