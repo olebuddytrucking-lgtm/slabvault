@@ -13,7 +13,7 @@ export function Footer({ twa = false }: { twa?: boolean } = {}) {
       <div className={`${container} grid grid-cols-1 gap-8 py-12 md:grid-cols-[1.4fr_1fr]`}>
         <div className="space-y-3 text-sm text-[#9BA7B4]">
           <p className="flex items-center gap-2 text-[#E6EDF3]"><VaultDial className="size-6" /> <span className="font-display font-semibold">SlabVault</span></p>
-          <p>SlabVault · Operated by Trever Guilbeau Consulting LLC, an Arizona LLC · Adults 18+ · Not financial advice</p>
+          <p>© 2026 SlabVault · Adults 18+ · Not financial advice</p>
           <p>
             Support: <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[#E6EDF3] underline-offset-4 hover:underline">{SUPPORT_EMAIL}</a>
             <span aria-hidden="true"> · </span>
