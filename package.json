@@ -2,14 +2,14 @@
   "name": "slabvault",
   "version": "1.0.0",
   "private": true,
-  "description": "SlabVault / VaultPulse \u2014 cross-vault trading card portfolio & arbitrage tracker",
+  "description": "SlabVault / VaultPulse — cross-vault trading card portfolio & arbitrage tracker",
   "author": "Trever Guilbeau",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts tests/csv-import.test.ts tests/cert-parse.test.ts tests/portfolio-math.test.ts tests/insurance-format.test.ts tests/homepage-v2.test.ts tests/twa.test.ts tests/account-deletion.test.ts tests/slab-notes.test.ts tests/seo.test.ts tests/calculator-faq.test.ts",
+    "test": "tsx --test tests/fee-engine.test.ts tests/arbitrage-scanner.test.ts tests/ebay-title.test.ts tests/password-reset.test.ts tests/csv-import.test.ts tests/cert-parse.test.ts tests/portfolio-math.test.ts tests/insurance-format.test.ts tests/homepage-v2.test.ts tests/twa.test.ts tests/account-deletion.test.ts tests/slab-notes.test.ts tests/seo.test.ts tests/calculator-faq.test.ts tests/smart-pricing.test.ts tests/want-matcher.test.ts tests/cert-scan.test.ts",
     "test:handler": "node --conditions=react-server --experimental-test-module-mocks --import tsx --test tests/import-limits.handler.test.ts"
   },
   "dependencies": {
@@ -17,6 +17,7 @@
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.49.0",
     "@vercel/analytics": "^2.0.1",
+    "barcode-detector": "3.2.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.500.0",

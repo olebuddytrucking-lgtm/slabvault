@@ -91,8 +91,9 @@ describe("fees config", () => {
 });
 
 describe("honesty rules", () => {
-  it("only 3 feature cards are marked available", () => {
-    assert.deepEqual(FEATURE_CARDS.filter((f) => f.status === "available").map((f) => f.id), ["portfolio", "net-payout", "insurance"]);
+  it("only features that work today are marked available (smart pricing branch adds values, scan, want list)", () => {
+    assert.deepEqual(FEATURE_CARDS.filter((f) => f.status === "available").map((f) => f.id), ["portfolio", "net-payout", "insurance", "values", "scan", "want-list"]);
+    assert.equal(FEATURE_CARDS.find((f) => f.id === "alerts")!.status, "soon");
   });
   it("watchlist alerts are coming soon on every plan", () => {
     for (const plan of ["free", "pro", "flipper"] as const) {

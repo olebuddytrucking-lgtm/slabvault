@@ -50,9 +50,9 @@ export const VALUE_SOURCE_PRIORITY: QuoteSource[] = [
 export const DEFAULT_FEE_RULES: VaultFeeRule[] = CONFIG_FEE_RULES;
 
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
-  free: { maxSlabs: 25, insuranceReport: false, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3 },
-  pro: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25 },
-  flipper: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity },
+  free: { maxSlabs: 25, insuranceReport: false, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3, maxWantList: 3 },
+  pro: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25, maxWantList: 25 },
+  flipper: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity, maxWantList: Infinity },
 };
 
 export const TIER_PRICING: Record<Tier, { label: string; short: string; price: string; blurb: string }> = {

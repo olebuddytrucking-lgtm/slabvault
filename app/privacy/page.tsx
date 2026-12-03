@@ -14,13 +14,16 @@ const CONTACT = PRIVACY_EMAIL;
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated="December 1, 2026">
+    <LegalShell title="Privacy Policy" updated="December 2, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Account:</strong> the email address you sign in with. If you use a password, it is stored only as a secure hash by our sign-in provider.</li>
-        <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals. This includes user-entered financial information: cost basis and the values you set (or the market values we estimate) so we can show profit and net payout after fees.</li>
+        <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals. This includes user-entered financial information: cost basis and the values you set (or the sales-based values we calculate) so we can show profit and net payout after fees.</li>
+        <li><strong>Sales you enter (shared anonymously):</strong> if you add a sold price for a card (price, sale date and an optional link), that price and date join a shared pool used to calculate values for everyone who has the same card, grade and grader. Other users see only the price and date, never your name, email, account or link. We store which account added each sale so you can see and delete your own entries, to enforce entry limits, and to remove abuse; deleting a sale, or your account, removes it from the pool.</li>
+        <li><strong>Want list:</strong> the cards, grades, max prices and notes you save, and your alert settings (the under-value percentage and whether you want alert emails). Alert emails are not being sent yet.</li>
+        <li><strong>Slab Scan:</strong> when you scan a slab label, the camera image is read on your device to find the barcode or QR code. We don&apos;t upload or keep the image; only the cert number you confirm is saved.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
         <li><strong>Browser extension (optional):</strong> if you connect it, an access token and the slabs you choose to import.</li>
         <li><strong>Grade Check photos (when Grade Check launches):</strong> the card photos you take and the condition estimate made from them. See &ldquo;Photos and AI analysis&rdquo; below.</li>

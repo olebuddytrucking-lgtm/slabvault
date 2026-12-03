@@ -62,6 +62,13 @@ export function watchlistCapMessage(maxWatchlist: number, audience: LimitAudienc
   return `Your plan allows ${maxWatchlist} watchlist alerts. Upgrade for more.`;
 }
 
+export function wantListCapMessage(maxWantList: number, audience: LimitAudience = "web"): string {
+  if (audience === "play") {
+    return `You've reached the ${maxWantList}-card want list limit on this account.`;
+  }
+  return `Your plan allows ${maxWantList} want-list cards. Upgrade for more.`;
+}
+
 export function spreadAlertMessage(audience: LimitAudience = "web"): string {
   if (audience === "play") {
     return "Instant spread alerts aren't available in the Android app.";
@@ -83,7 +90,7 @@ export function insuranceReportMessage(audience: LimitAudience = "web"): string 
   return "The insurance report is a Collector Pro feature. Upgrade to unlock it.";
 }
 
-function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist">): "Pro" | "Flipper" {
+function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList">): "Pro" | "Flipper" {
   return TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
 }
 
@@ -108,7 +115,7 @@ export function assertCanAddSlabs(
 
 export function assertFeature(
   tier: Tier,
-  feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist">,
+  feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList">,
   label: string,
   audience: LimitAudience = "web",
 ) {

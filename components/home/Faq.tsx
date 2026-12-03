@@ -7,10 +7,14 @@ export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flip
   return `${foundingPriceLockSentence(proLabel, flipperLabel)} The first ${FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.`;
 }
 
+/** "How do you value my slabs?" (grade-isolated pricing). Shared by the web and Play FAQ. */
+export const VALUE_FAQ_ANSWER =
+  "Only from sales of the same card, in the same grade, from the same grader, so a PSA 9 sale never changes a PSA 10 value. We use the median of the last 90 days of sales (180 days when there are fewer than 3) and ignore outliers. Every value shows a confidence label: High (8 or more sales), Medium (3 to 7), Low (1 or 2) or None. With no sales, we show your own value or what you paid and say so; it's never called a market price. Until live eBay sales are connected, the sales come from collectors who add ones they've seen. Those are shared anonymously: other people see the price and date, never who added it or their link.";
+
 export const FAQ_ITEMS = [
-  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand or by spreadsheet today (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
+  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand, by spreadsheet, or by scanning the barcode on the slab label to fill in the cert number (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
   { q: "Do you hold my cards or log into my vaults?", a: "Never. You type in or upload what you own. SlabVault never asks for vault passwords and never touches your cards." },
-  { q: "How is my collection valued right now?", a: "You can enter your own value for each slab. If you don't, we use your cost basis. Live market prices arrive with eBay comps, so today's numbers are what your slabs are worth to you, not a market quote." },
+  { q: "How do you value my slabs?", a: VALUE_FAQ_ANSWER },
   { q: "What does Founding Member mean?", a: foundingMemberFaqAnswer() },
   { q: "Does SlabVault earn money from links?", a: "Yes. Some deal links are paid links: if you buy through them, SlabVault may earn a commission. It never changes the price you pay, and SlabVault never sells, holds or ships cards." },
   { q: "Can I cancel?", a: "Yes, anytime from Settings → Manage billing in the app. You keep access until the end of the period you paid for. There are no refunds for partial periods, except where required by law." },
@@ -22,7 +26,7 @@ export const FAQ_ITEMS = [
 const PLAY_FAQ_SKIP = new Set(["What does Founding Member mean?", "Does SlabVault earn money from links?", "Can I cancel?"]);
 
 const PLAY_FAQ_ANSWERS: Record<string, string> = {
-  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
+  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, by scanning the slab label, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
   "Can I delete my account?": `Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data. You can also use the Delete your account page (getslabvault.com/delete-account) or email ${PRIVACY_EMAIL} from the account address with the subject "Delete my account".`,
   "How do I reach you?": `Email ${SUPPORT_EMAIL} for help or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.`,
 };

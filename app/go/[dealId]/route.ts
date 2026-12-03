@@ -5,6 +5,7 @@ import { buildEpnLink } from "@/lib/affiliate/ebay";
 import { getLiveDeal, isPlatformEnabled } from "@/lib/deals/store";
 import { env, isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
+import { wantAlertTarget } from "@/lib/pricing/go";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ deal
   const fallback = NextResponse.redirect(new URL("/#deals", req.url), 302);
 
   const deal = await getLiveDeal(dealId);
-  if (!deal || !isPlatformEnabled(deal.platform)) return fallback;
+  if (!deal) {
+    // Want-list alert links share /go so they get the same Play-mode block and paid-link handling.
+    const alertTarget = await wantAlertTarget(dealId, section);
+    if (!alertTarget) return fallback;
+    const r = NextResponse.redirect(alertTarget, 302);
+    r.headers.set("Cache-Control", "no-store");
+    r.headers.set("X-Robots-Tag", "noindex, nofollow");
+    r.headers.set("Referrer-Policy", "no-referrer-when-downgrade");
+    return r;
+  }
+  if (!isPlatformEnabled(deal.platform)) return fallback;
 
   // eBay: rebuild the EPN link at click time so the custom id names the section.
   const target =

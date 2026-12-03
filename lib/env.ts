@@ -52,6 +52,18 @@ const EnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optional,
   SUPABASE_SERVICE_ROLE_KEY: optional,
   PSA_API_KEY: optional,
+  /** Kill switch: "true" lets PSA's official API auto-fill card details. Off = PSA is skipped even if PSA_API_KEY is set. */
+  PSA_CERT_LOOKUP: optional,
+  /** "true" pulls eBay sold listings into price_comps (needs eBay Marketplace Insights approval + written consent). */
+  COMPS_EBAY: optional,
+  /** "true" saves want-list alerts from live listings. Off = the matcher runs as a dry run only. */
+  WANT_ALERTS_LIVE: optional,
+  /** "true" emails the daily want-list digest. Also needs UNSUBSCRIBE_SECRET and ALERT_MAILING_ADDRESS. */
+  WANT_ALERT_EMAILS: optional,
+  /** HMAC key for signed unsubscribe links (secret, env only). */
+  UNSUBSCRIBE_SECRET: optional,
+  /** Postal address printed in alert email footers (CAN-SPAM). Emails stay off until it is set. */
+  ALERT_MAILING_ADDRESS: optional,
   PSA_DAILY_CALL_BUDGET: intWithDefault(100),
   PSA_FETCH_IMAGES: z
     .string()
@@ -99,7 +111,15 @@ export const isSupabaseConfigured = () => {
   const e = env();
   return Boolean(e.NEXT_PUBLIC_SUPABASE_URL && e.NEXT_PUBLIC_SUPABASE_ANON_KEY && e.SUPABASE_SERVICE_ROLE_KEY);
 };
-export const isPsaConfigured = () => Boolean(env().PSA_API_KEY);
+const isTrueFlag = (v: string | undefined) => (v ?? "").toLowerCase() === "true" || v === "1";
+/** PSA_CERT_LOOKUP must be "true" AND a key set; otherwise every PSA code path treats PSA as off. */
+export const isPsaCertLookup = () => isTrueFlag(env().PSA_CERT_LOOKUP);
+export const isPsaConfigured = () => Boolean(env().PSA_API_KEY) && isPsaCertLookup();
+export const isCompsEbay = () => isTrueFlag(env().COMPS_EBAY) && Boolean(env().EBAY_CLIENT_ID && env().EBAY_CLIENT_SECRET);
+export const isWantAlertsLive = () => isTrueFlag(env().WANT_ALERTS_LIVE);
+/** Alert emails need the flag, an unsubscribe secret and a mailing address (none set yet). */
+export const isWantAlertEmailsEnabled = () =>
+  isTrueFlag(env().WANT_ALERT_EMAILS) && Boolean(env().UNSUBSCRIBE_SECRET) && Boolean(env().ALERT_MAILING_ADDRESS);
 export const isEbayConfigured = () => Boolean(env().EBAY_CLIENT_ID && env().EBAY_CLIENT_SECRET);
 export const isStripeConfigured = () => Boolean(env().STRIPE_SECRET_KEY);
 export const isBillingConfigured = () =>
