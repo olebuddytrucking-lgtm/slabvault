@@ -6,6 +6,7 @@ import { formatPlanPriceLabel, foundingPriceLockSentence } from "@/lib/price-cop
 import { COMING_SOON_FEATURES, PLAN_FEATURES } from "@/lib/plan-features";
 import { PlanFeatureList } from "@/components/ui/plan-features";
 import { btnGold, btnOutline, container, eyebrow, h2, section } from "@/components/home/ui";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 export function Pricing({ pricing }: { pricing: PublicPricing }) {
   const seats = pricing.foundingSeatsLeft;
@@ -24,7 +25,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
         <p className={eyebrow}>Pricing</p>
         <h2 className={h2}>Start free. Upgrade when your collection does.</h2>
         <p className="mt-3 text-[17px] text-[#AEB8C4]">Cancel anytime. Anything marked coming soon is included in your plan when it ships.</p>
-        <p className="mt-2 text-[15px] text-[#AEB8C4]">Values currently come from sales you add. Live eBay prices are coming soon.</p>
+        <p className="mt-2 text-[15px] text-[#AEB8C4]">{VALUE_SOURCE_SENTENCE}</p>
         <div className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {plans.map((p) => (
             <div key={p.id} className={`flex flex-col rounded-3xl border p-6 sm:p-7 ${p.highlight ? "border-[#F2B544] bg-[#161B22] shadow-[0_0_0_1px_rgba(242,181,68,0.25)]" : "border-[#2A313C] bg-[#11161D]"}`}>

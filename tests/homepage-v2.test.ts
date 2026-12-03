@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEpnLink, normalizeEbayItemUrl } from "../lib/affiliate/ebay";
 import { asSection, buildAffiliateUrl, isAffiliateUrl, playSafeHref, validPastedLink } from "../lib/affiliate";
-import { FAQ_ITEMS, faqItemsFor } from "../components/home/Faq";
+import { FAQ_ITEMS, VALUE_FAQ_ANSWER, faqItemsFor } from "../components/home/Faq";
+import { VALUE_SOURCE_SENTENCE } from "../lib/value-source";
 import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
@@ -279,9 +280,19 @@ describe("recheck Dec 3 copy", () => {
     const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => f.text).join("\n");
     assert.doesNotMatch(all, /watchlist alerts|want-list (under-value )?alerts|spread alerts/i);
   });
-  it("says values come from sales you add, and live eBay prices are coming soon", () => {
-    assert.match(read("components/home/Pricing.tsx"), /Values currently come from sales you add\. Live eBay prices are coming soon\./);
-    assert.match(read("components/home/DashboardPreview.tsx"), /Values currently come from sales you add\. Live eBay prices are coming soon\./);
+  it("uses one value-source sentence everywhere and no older variants", () => {
+    const SENTENCE = "Right now, values come from what you paid or sales you add. Live eBay prices are coming soon.";
+    assert.equal(VALUE_SOURCE_SENTENCE, SENTENCE);
+    for (const f of ["components/home/Pricing.tsx", "components/home/DashboardPreview.tsx", "lib/plan-features.ts", "config/features.ts", "app/terms/page.tsx", "components/dashboard/DashboardShell.tsx", "components/home/Faq.tsx", "components/pricing/SlabPricingPanel.tsx", "components/dashboard/AddSlabModal.tsx"]) {
+      assert.match(read(f), /VALUE_SOURCE_SENTENCE/, f);
+      assert.doesNotMatch(read(f), /Values currently come from sales you add|values come from sales you add|Until live market data|until live eBay comps arrive|comes only from (recent )?sales/i, f);
+    }
+    assert.ok(PLAN_FEATURES.free.some((f) => f.note === SENTENCE));
+    assert.ok(VALUE_FAQ_ANSWER.startsWith(SENTENCE));
+  });
+  it("keeps the shared-sales disclosure because the shared pool is built", () => {
+    assert.match(read("lib/pricing/store.ts"), /price_comps/);
+    assert.match(read("components/pricing/SlabPricingPanel.tsx"), /shared anonymously/);
   });
   it("labels the Grade Check phone mock as an example", () => {
     assert.match(read("components/home/GradeCheckPanel.tsx"), />Example<\/p>/);
