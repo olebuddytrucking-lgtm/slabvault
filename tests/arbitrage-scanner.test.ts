@@ -59,8 +59,8 @@ describe("arbitrage-scanner", () => {
     assert.equal(opp!.bestExit.exitVault, "courtyard");
     assert.ok(opp!.qualifies);
     assert.equal(opp!.confidence, "high");
-    // 400 − 5% fee − $12 inbound − $200 all-in buy
-    assert.equal(opp!.netSpread, 168);
+    // 400 − 0% Courtyard fee (refreshed 2026-12-03) − $12 inbound − $200 all-in buy
+    assert.equal(opp!.netSpread, 188);
   });
 
   it("ignores a higher same-venue median and picks the cross-platform exit instead", () => {
@@ -72,8 +72,8 @@ describe("arbitrage-scanner", () => {
     const opp = evaluateArbitrage(spec, latest, feeOpts);
     assert.ok(opp);
     assert.equal(opp!.bestExit.source, "courtyard_buyback");
-    // 250 * 0.95 − 12 − 200 = 25.50
-    assert.equal(opp!.netSpread, 25.5);
+    // 250 − 0% fee − 12 − 200 = 38
+    assert.equal(opp!.netSpread, 38);
     assert.equal(opp!.qualifies, true);
   });
 

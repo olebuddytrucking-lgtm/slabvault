@@ -49,15 +49,16 @@ describe("Heir Guide: sell guidance", () => {
     assert.equal(sell.net, exit.best.netAfterTransfer);
     assert.equal(sell.label, "Rough guide, not an appraisal.");
     assert.equal(sell.offer.kind, "numbers");
-    // Fixture: $1,000 in the home safe → Courtyard 5% fee − ~$12 insured shipping = $938.
-    assert.equal(sell.bestLabel, "Courtyard");
-    assert.equal(sell.offer.text, "Selling it yourself on Courtyard nets about $938. A dealer offer of $750–$900 is fair for a fast sale; under $700 is likely a lowball.");
+    // Fixture: $1,000 in the home safe → PSA Vault 6% − ~$12 insured shipping = $928 (a tie with Fanatics; PSA is listed first).
+    // Courtyard (0% fee, $988) is not accepting new cards, so it is never the "best place" for a slab elsewhere.
+    assert.equal(sell.bestLabel, "PSA Vault");
+    assert.equal(sell.offer.text, "Selling it yourself on PSA Vault nets about $928. A dealer offer of $750–$900 is fair for a fast sale; under $700 is likely a lowball.");
     if (sell.offer.kind === "numbers") {
       assert.equal(sell.offer.dealerLow, Math.round(1000 * COMMON_DEALER_RANGE[0]));
       assert.equal(sell.offer.dealerHigh, Math.round(1000 * COMMON_DEALER_RANGE[1]));
       assert.equal(sell.offer.lowballUnder, Math.round(1000 * LOWBALL_FLOOR_PCT));
     }
-    assert.match(sell.moveWarning ?? "", /ship it insured to Courtyard/);
+    assert.match(sell.moveWarning ?? "", /ship it insured to PSA Vault/);
   });
 
   it("matches the dashboard's exit math for several values and vaults", () => {

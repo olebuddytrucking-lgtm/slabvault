@@ -110,6 +110,13 @@ export interface VaultFeeRule {
   flat_fee: number;
   shipping_deduction: number;
   withdrawal_fee: number;
+  /**
+   * Optional (config/fees.ts supplies them when a DB row doesn't). false = the platform is not taking new
+   * cards, so SlabVault won't rank it as a place to move a slab and sell.
+   */
+  accepting_new_cards?: boolean;
+  /** Optional % of the slab's value charged to take it OUT of this location (e.g. Fanatics retrieval). */
+  withdrawal_fee_pct?: number;
 }
 
 export interface WatchlistAlert {
@@ -170,6 +177,9 @@ export interface ExitVaultOption extends NetLiquidationResult {
   transferCost: number;
   netAfterTransfer: number;
   isCurrent: boolean;
+  /** false = not accepting new cards: shown in the comparison but never ranked as a move-and-sell option. */
+  available: boolean;
+  unavailableReason: string | null;
 }
 
 export interface ExitVaultRecommendation {

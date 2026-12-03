@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Award, Info } from "lucide-react";
 import { findOptimalExitVault } from "@/lib/services/fee-engine";
-import { MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES } from "@/config/fees";
+import { MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES } from "@/config/fees";
 import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
 
@@ -39,7 +39,8 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
   const gross = Math.max(0, Number(price) || 0);
   const basis = cost === "" ? null : Math.max(0, Number(cost) || 0);
   const rec = useMemo(() => findOptimalExitVault(gross, from, feeRules), [gross, from, feeRules]);
-  const worst = rec.options[rec.options.length - 1];
+  const rankedOptions = rec.options.filter((o) => o.available);
+  const worst = rankedOptions[rankedOptions.length - 1];
   const spreadBestWorst = worst ? round2(rec.best.netAfterTransfer - worst.netAfterTransfer) : 0;
 
   return (
@@ -105,7 +106,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 {rec.best.isCurrent
                   ? `Selling where it sits (${CUSTODY_LABELS[from]}) is already your best net.`
                   : `That's ${formatUsd(rec.upliftVsCurrent)} more than selling from ${CUSTODY_LABELS[from]}${rec.best.transferCost ? `, even after ${formatUsd(rec.best.transferCost)} to move it` : ""}.`}{" "}
-                Best vs. worst platform: {formatUsd(spreadBestWorst)}.
+                Best vs. worst ranked platform: {formatUsd(spreadBestWorst)}.
               </p>
             </div>
           </div>
@@ -115,13 +116,24 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
       {/* Comparison: stacked cards on a phone, table from md up so nothing clips. */}
       <ul className="space-y-2 md:hidden">
         {rec.options.map((o) => {
-          const isBest = o.vaultCode === rec.best.vaultCode;
+          const isBest = o.available && o.vaultCode === rec.best.vaultCode;
           const deductions = round2(o.flatDeductions + o.transferCost);
+          if (!o.available) {
+            return (
+              <li key={o.vaultCode} className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</p>
+                  <p className="text-right text-xs text-slate-400">{NOT_ACCEPTING_LABEL}</p>
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={o.vaultCode} className={cn("rounded-xl border p-3", isBest ? "border-emerald-500/40 bg-emerald-500/[0.07]" : "border-slate-800 bg-slate-900/70")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</p>
+                  {PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
                   <div className="mt-1 flex flex-wrap gap-1">
                     {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
                     {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
@@ -152,14 +164,23 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
           </thead>
           <tbody className="divide-y divide-slate-800">
             {rec.options.map((o) => {
-              const isBest = o.vaultCode === rec.best.vaultCode;
+              const isBest = o.available && o.vaultCode === rec.best.vaultCode;
               const deductions = round2(o.flatDeductions + o.transferCost);
               const profit = basis != null ? round2(o.netAfterTransfer - basis) : null;
+              if (!o.available) {
+                return (
+                  <tr key={o.vaultCode}>
+                    <td className="p-3"><span className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</span></td>
+                    <td className="p-3 text-right text-slate-400" colSpan={basis != null ? 5 : 4}>{NOT_ACCEPTING_LABEL}</td>
+                  </tr>
+                );
+              }
               return (
                 <tr key={o.vaultCode} className={cn(isBest && "bg-emerald-500/[0.07]")}>
                   <td className="p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</span>
+                      {PLATFORM_FEES[o.vaultCode].estimateLabel && <span className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</span>}
                       {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
                       {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                     </div>

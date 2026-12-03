@@ -15,26 +15,31 @@ describe("calculator FAQ matches the table", () => {
 
   it("table (from safe, $1,000) equals the hand-computed values", () => {
     const t = netByExit(DEFAULT_FEE_RULES, "physical");
-    assert.equal(t.psa_vault.netAfterTransfer, 1000 - 1000 * 0.06 - 12); // 928
+    assert.equal(t.psa_vault.netAfterTransfer, 1000 - 1000 * 0.06 - 12); // 928 (PSA figures unchanged, labeled estimate)
     assert.equal(t.ebay_vault.netAfterTransfer, 1000 - 1000 * 0.08 - 12); // 908
-    assert.equal(t.courtyard.netAfterTransfer, 1000 - 1000 * 0.05 - 12); // 938
+    assert.equal(t.fanatics.netAfterTransfer, 1000 - 1000 * 0.06 - 12); // 928 (6% Buy Now)
+    assert.equal(t.courtyard.netAfterTransfer, 1000 - 1000 * 0 - 12); // 988 on paper, but...
+    assert.equal(t.courtyard.available, false); // ...Courtyard is not accepting new cards, so it is not ranked
     assert.equal(t.physical.netAfterTransfer, 1000 - 1000 * 0.1325 - 15); // 852.5
   });
 
   it("FAQ shows the same after-move numbers as the table", () => {
     assert.match(answer(/PSA Vault seller fees/), /about \$928\.00 through PSA Vault vs \$908\.00 through eBay Vault/);
-    assert.match(answer(/Courtyard/), /nets about \$938\.00 after the estimated \$12\.00/);
+    assert.match(answer(/Courtyard/), /Courtyard charges 0%/);
+    assert.match(answer(/Courtyard/), /not accepting new cards/);
+    assert.match(answer(/Courtyard/), /already at Courtyard, a \$1,000 sale nets about \$1,000\.00 with nothing to move/);
+    assert.doesNotMatch(answer(/Courtyard/), /\$988/); // never advertises the unranked move-in number
     assert.match(answer(/from my safe/), /about \$852\.50 net on \$1,000/);
   });
 
-  it("FAQ includes the PSA $5 withdrawal plus $12 move when starting in PSA Vault", () => {
+  it("FAQ includes the PSA $5 withdrawal plus $12 move when starting in PSA Vault, and labels PSA as an estimate", () => {
     assert.match(answer(/PSA Vault seller fees/), /selling there nets \$940\.00 with nothing to move; sending it to eBay Vault instead nets \$903\.00 after the \$5\.00 PSA withdrawal and the \$12\.00 move/); // 920 - 5 - 12
-    assert.match(answer(/Courtyard/), /From PSA Vault it nets \$933\.00, because the \$5\.00 PSA withdrawal is added to the \$12\.00 move/); // 950 - 5 - 12
+    assert.match(answer(/PSA Vault seller fees/), /Estimate, verify with PSA/);
   });
 
   it("FAQ numbers follow the fee rules (cannot drift): change PSA withdrawal and they change", () => {
     const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "psa_vault" ? { ...r, withdrawal_fee: 9 } : r));
-    const a = buildCalculatorFaqs(rules)[1]!.a;
-    assert.match(a, /From PSA Vault it nets \$929\.00, because the \$9\.00 PSA withdrawal/); // 950 - 9 - 12
+    const a = buildCalculatorFaqs(rules)[0]!.a;
+    assert.match(a, /sending it to eBay Vault instead nets \$899\.00 after the \$9\.00 PSA withdrawal/); // 920 - 9 - 12
   });
 });
