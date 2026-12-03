@@ -13,7 +13,8 @@ import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATF
 import { FEATURE_CARDS, featureCardLine } from "../config/features";
 import { COMING_SOON_FEATURES, PLAN_FEATURES, soonSuffix } from "../lib/plan-features";
 import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, formatPlanPriceLabel, foundingPriceLockSentence } from "../lib/price-copy";
-import { findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
+import { DEFAULT_FEE_RULES } from "../lib/constants";
+import { calculateNetLiquidation, findOptimalExitVault, transferCost } from "../lib/services/fee-engine";
 
 describe("EPN link builder", () => {
   it("normalizes ebay item URLs and rejects others", () => {
@@ -75,9 +76,11 @@ describe("founding seats", () => {
 describe("fees config", () => {
   it("matches the DB schedule and uses per-platform move-in costs", () => {
     assert.equal(CONFIG_FEE_RULES.length, 5);
-    assert.equal(PLATFORM_FEES.fanatics.sellerFeePct, 0.1);
-    assert.equal(PLATFORM_FEES.fanatics.highValueFeePct, 0.08);
-    assert.equal(tierRuleText("fanatics"), "10% under $1,000 · 8% at $1,000+");
+    assert.equal(PLATFORM_FEES.fanatics.sellerFeePct, 0.06); // Buy Now, listed under 120% of market value (2026-12-03 refresh)
+    assert.equal(PLATFORM_FEES.fanatics.highValueFeePct, null); // the higher band is not published, so it is not invented
+    assert.equal(tierRuleText("fanatics"), "6%");
+    assert.equal(PLATFORM_FEES.courtyard.sellerFeePct, 0);
+    assert.equal(PLATFORM_FEES.courtyard.acceptingNewCards, false);
     assert.equal(PLATFORM_FEES.physical.moveInCost, 0);
     assert.equal(ESTIMATED_MOVE_IN_COST, 12);
     assert.match(MOVE_IN_ESTIMATE_LABEL, /not published by platform/);
@@ -86,8 +89,8 @@ describe("fees config", () => {
   });
   it("homepage sell section = calculator math", () => {
     const rec = findOptimalExitVault(1000, "physical");
-    assert.equal(rec.best.vaultCode, "courtyard");
-    assert.equal(rec.best.netAfterTransfer, 938); // 1000 − 5% − $12 move
+    assert.notEqual(rec.best.vaultCode, "courtyard"); // paused: never ranked as a move-and-sell option
+    assert.equal(rec.best.netAfterTransfer, 928); // 1000 − 6% − $12 move (PSA Vault, tied with Fanatics Collect)
   });
 });
 
@@ -164,12 +167,25 @@ describe("homepage polish (t339u)", async () => {
     assert.equal(seatsLeftFrom(30), 0);
   });
 
-  it("where-to-sell headline is computed from the fee config: $85", () => {
+  it("where-to-sell headline is computed from the fee config: $75", () => {
     const r = sellExample();
-    assert.equal(r.best, 938);
-    assert.equal(r.worst, 852.5);
-    assert.equal(r.spread, 85.5);
-    assert.equal(r.headlineDollars, 85);
+    assert.equal(r.best, 928); // best RANKED platform (Courtyard is paused and not ranked)
+    assert.equal(r.worst, 852.5); // your safe, ship it yourself
+    assert.equal(r.spread, 75.5);
+    assert.equal(r.headlineDollars, 75);
+  });
+
+  it("headline = floor(max − min net) over ranked options, so it follows config (nothing typed in)", () => {
+    // Hand formula straight from the fee rules.
+    const ranked = ["physical", "psa_vault", "ebay_vault", "fanatics"] as const;
+    const nets = ranked.map((c) => calculateNetLiquidation(1000, c, DEFAULT_FEE_RULES).netPayout - transferCost("physical", c, DEFAULT_FEE_RULES));
+    assert.equal(sellExample().headlineDollars, Math.floor(Math.max(...nets) - Math.min(...nets)));
+    // Change a fee in config-shaped rules: the headline moves with it.
+    const richer = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "fanatics" ? { ...r, seller_fee_pct: 0.01 } : r));
+    assert.equal(sellExample(1000, "physical", richer).headlineDollars, 125); // 1000 − 1% − 12 = 978 vs 852.5
+    // Un-pausing Courtyard puts it back in the ranking: 988 − 852.5 = 135.5
+    const open = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "courtyard" ? { ...r, accepting_new_cards: true } : r));
+    assert.equal(sellExample(1000, "physical", open).headlineDollars, 135);
   });
 
   it("hero slabs come from the dashboard example with the same grader + grade", () => {

@@ -164,7 +164,9 @@ export function SlabDetailDrawer({
                         {o.isCurrent && <span className="ml-1 text-[10px] text-amber-400">current</span>}
                         {i === 0 && !locked && <Check className="ml-1 inline size-3 text-emerald-400" />}
                       </td>
-                      {locked ? (
+                      {!o.available ? (
+                        <td colSpan={4} className="p-2 text-right text-slate-500">{o.unavailableReason}</td>
+                      ) : locked ? (
                         <td colSpan={4} className="p-2 text-right text-slate-500">
                           {twa ? <span className="inline-flex items-center gap-1"><Lock className="size-3" /> Locked</span> : <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>}
                         </td>

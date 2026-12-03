@@ -2,7 +2,7 @@
 // Cross-Vault Net-Liquidation Fee Engine (pure, no I/O — safe on client & server)
 // ─────────────────────────────────────────────────────────────────────────────
 import { DEFAULT_FEE_RULES, VAULT_LABELS } from "@/lib/constants";
-import { moveInCostFor } from "@/config/fees";
+import { moveInCostFor, NOT_ACCEPTING_LABEL, PLATFORM_FEES } from "@/config/fees";
 import { round2 } from "@/lib/utils";
 import type {
   ExitVaultOption,
@@ -21,7 +21,13 @@ function ruleFor(vaultCode: VaultCode, feeRules: FeeRuleSet): VaultFeeRule {
   const fallback = DEFAULT_FEE_RULES.find((r) => r.vault_code === vaultCode);
   const resolved = rule ?? fallback;
   if (!resolved) throw new Error(`No fee rule configured for vault "${vaultCode}"`);
-  return resolved;
+  // Availability and %-of-value retrieval come from config/fees.ts when a DB row doesn't carry them.
+  const cfg = PLATFORM_FEES[vaultCode];
+  return {
+    ...resolved,
+    accepting_new_cards: resolved.accepting_new_cards ?? cfg?.acceptingNewCards ?? true,
+    withdrawal_fee_pct: resolved.withdrawal_fee_pct ?? cfg?.withdrawalFeePct ?? 0,
+  };
 }
 
 /** Percentage fee for a sale price: bracketed by `high_value_threshold`. */
@@ -60,7 +66,8 @@ export function calculateNetLiquidation(
 /**
  * Cost to move a slab from one custody location to another before selling.
  * - Same location: free.
- * - Leaving a vault: that vault's withdrawal fee (PSA charges $5 retrieval).
+ * - Leaving a vault: that vault's flat withdrawal fee (PSA estimate: $5) plus any % of the slab's value
+ *   (Fanatics retrieval), when `grossValue` is passed.
  * - Arriving somewhere else: that platform's move-in cost from config/fees.ts
  *   (insured inbound shipping; $0 for your own safe). The physical rule's own
  *   $15 shipping deduction covers outbound shipping to the buyer.
@@ -70,9 +77,11 @@ export function transferCost(
   to: VaultCode,
   feeRules: FeeRuleSet = DEFAULT_FEE_RULES,
   inboundShipping?: number,
+  grossValue = 0,
 ): number {
   if (from === to) return 0;
-  const withdrawal = Number(ruleFor(from, feeRules).withdrawal_fee) || 0;
+  const fromRule = ruleFor(from, feeRules);
+  const withdrawal = round2((Number(fromRule.withdrawal_fee) || 0) + (Number(fromRule.withdrawal_fee_pct) || 0) * Math.max(0, Number(grossValue) || 0));
   const inbound = to === "physical" ? 0 : (inboundShipping ?? moveInCostFor(to));
   return round2(withdrawal + inbound);
 }
@@ -91,18 +100,29 @@ export function findOptimalExitVault(
 
   const options: ExitVaultOption[] = vaults.map((rule) => {
     const net = calculateNetLiquidation(grossValue, rule.vault_code, vaults);
-    const tCost = transferCost(currentVault, rule.vault_code, vaults);
+    const tCost = transferCost(currentVault, rule.vault_code, vaults, undefined, grossValue);
+    const isCurrent = rule.vault_code === currentVault;
+    // A platform that is not taking new cards can still be used by slabs already there, but is never a move target.
+    const available = isCurrent || ruleFor(rule.vault_code, vaults).accepting_new_cards !== false;
     return {
       ...net,
       vaultCode: rule.vault_code,
       displayName: VAULT_LABELS[rule.vault_code] ?? rule.display_name,
       transferCost: tCost,
       netAfterTransfer: round2(Math.max(0, net.netPayout - tCost)),
-      isCurrent: rule.vault_code === currentVault,
+      isCurrent,
+      available,
+      unavailableReason: available ? null : NOT_ACCEPTING_LABEL,
     };
   });
 
-  options.sort((a, b) => b.netAfterTransfer - a.netAfterTransfer || Number(b.isCurrent) - Number(a.isCurrent));
+  // Ranked options first (best net after transfer), then the ones that are not accepting new cards.
+  options.sort(
+    (a, b) =>
+      Number(b.available) - Number(a.available) ||
+      b.netAfterTransfer - a.netAfterTransfer ||
+      Number(b.isCurrent) - Number(a.isCurrent),
+  );
 
   const current =
     options.find((o) => o.isCurrent) ??
@@ -113,8 +133,10 @@ export function findOptimalExitVault(
       transferCost: 0,
       netAfterTransfer: calculateNetLiquidation(grossValue, currentVault, vaults).netPayout,
       isCurrent: true,
+      available: true,
+      unavailableReason: null,
     } satisfies ExitVaultOption);
-  const best = options[0] ?? current;
+  const best = options.find((o) => o.available) ?? current;
   const uplift = round2(best.netAfterTransfer - current.netAfterTransfer);
 
   return {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, PLATFORM_ORDER, tierRuleText } from "@/config/fees";
+import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, PLATFORM_ORDER, tierRuleText } from "@/config/fees";
 import { sellExample, SELL_EXAMPLE } from "@/components/home/sell-math";
 import { formatUsd } from "@/lib/utils";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
@@ -11,7 +11,7 @@ const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString
 /** Same fee engine and fee rules as /calculator (findOptimalExitVault + config/fees.ts). Nothing hard-coded. */
 export function SellSection() {
   const { rec, headlineDollars } = sellExample();
-  const max = Math.max(...rec.options.map((o) => o.netAfterTransfer), 1);
+  const max = Math.max(...rec.options.filter((o) => o.available).map((o) => o.netAfterTransfer), 1);
   return (
     <section id="sell" className={`${section} scroll-mt-20`}>
       <div className={`${container} grid grid-cols-1 gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center`}>
@@ -32,7 +32,17 @@ export function SellSection() {
           </p>
           <ul className="mt-5 space-y-3.5">
             {rec.options.map((o) => {
-              const best = o.vaultCode === rec.best.vaultCode;
+              const best = o.available && o.vaultCode === rec.best.vaultCode;
+              if (!o.available) {
+                return (
+                  <li key={o.vaultCode}>
+                    <div className="flex items-baseline justify-between gap-3 text-[15px]">
+                      <span className="text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].exitLabel}</span>
+                      <span className="text-right text-[13px] text-[#9BA7B4]">{NOT_ACCEPTING_LABEL}</span>
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li key={o.vaultCode}>
                   <div className="flex items-baseline justify-between gap-3 text-[15px]">
@@ -46,6 +56,7 @@ export function SellSection() {
                   <div className="mt-1.5 h-2.5 rounded-full bg-[#161B22]" aria-hidden="true">
                     <div className={`h-2.5 rounded-full ${best ? "bg-[#F2B544]" : "bg-[#4A5563]"}`} style={{ width: `${(o.netAfterTransfer / max) * 100}%` }} />
                   </div>
+                  {PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="mt-1 text-[11px] text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
                 </li>
               );
             })}
@@ -61,6 +72,7 @@ export function SellSection() {
                 </thead>
                 <tbody className="divide-y divide-[#2A313C] text-[#AEB8C4]">
                   {rec.options.map((o) => (
+                    o.available ? (
                     <tr key={o.vaultCode}>
                       <td className="py-2 pr-2 text-[#E6EDF3]">{PLATFORM_FEES[o.vaultCode].exitLabel}</td>
                       <td className="tabular py-2 pr-2">−{formatUsd(o.feeAmount)} ({(o.feePct * 100).toFixed(2).replace(/\.?0+$/, "")}%)</td>
@@ -68,6 +80,12 @@ export function SellSection() {
                       <td className="tabular py-2 pr-2">{o.transferCost ? `−${formatUsd(o.transferCost)}${PLATFORM_FEES[o.vaultCode].moveInEstimated ? "*" : ""}` : "$0"}</td>
                       <td className="tabular py-2 text-right text-[#E6EDF3]">{formatUsd(o.netAfterTransfer)}</td>
                     </tr>
+                    ) : (
+                    <tr key={o.vaultCode}>
+                      <td className="py-2 pr-2 text-[#E6EDF3]">{PLATFORM_FEES[o.vaultCode].exitLabel}</td>
+                      <td className="py-2 text-right" colSpan={4}>{NOT_ACCEPTING_LABEL}</td>
+                    </tr>
+                    )
                   ))}
                 </tbody>
               </table>
@@ -75,6 +93,9 @@ export function SellSection() {
               <ul className="mt-2 space-y-1 text-xs text-[#9BA7B4]">
                 {PLATFORM_ORDER.filter((c) => PLATFORM_FEES[c].highValueThreshold != null).map((c) => (
                   <li key={c}>{PLATFORM_FEES[c].exitLabel}: {tierRuleText(c)}</li>
+                ))}
+                {PLATFORM_ORDER.filter((c) => PLATFORM_FEES[c].feeNote).map((c) => (
+                  <li key={`${c}-note`}>{PLATFORM_FEES[c].exitLabel}: {PLATFORM_FEES[c].feeNote}</li>
                 ))}
               </ul>
             </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { VaultDial } from "@/components/home/Logo";
 import { PublicFeeCalculator } from "@/components/calculator/PublicFeeCalculator";
-import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
+import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, tierRuleText } from "@/config/fees";
 import { DEFAULT_FEE_RULES, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import { buildCalculatorFaqs, netByExit } from "@/lib/calculator-faq";
 import { siteUrl } from "@/lib/site";
@@ -13,7 +13,7 @@ export const revalidate = 3600;
 
 const TITLE = "PSA Vault vs eBay Vault vs Courtyard Fees: Trading Card Seller Fee Calculator";
 const DESCRIPTION =
-  "Free calculator comparing PSA Vault, eBay Vault, Courtyard buyback, Fanatics Collect and eBay self-ship seller fees. Enter a sale price and see your true net take-home payout and the best exit platform for graded sports cards and Pokémon slabs.";
+  "Free calculator comparing PSA Vault, eBay Vault, Courtyard, Fanatics Collect and eBay self-ship seller fees. Enter a sale price and see your true net take-home payout and the best exit platform for graded sports cards and Pokémon slabs.";
 const PATH = "/calculator";
 const APP_URL = siteUrl();
 
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   keywords: [
     "PSA Vault vs eBay Vault fees",
     "trading card seller fee calculator",
-    "Courtyard buyback fee calculator",
+    "Courtyard fee calculator",
     "Fanatics Collect fees",
     "PSA Vault seller fee",
     "eBay graded card fees",
@@ -98,7 +98,7 @@ export default async function CalculatorPage() {
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-emerald-400">Free tool · no sign-up</p>
         <h1 className="text-3xl font-semibold tracking-tight text-slate-50 sm:text-4xl">Cross-Vault Slab Fee &amp; Net Payout Calculator</h1>
         <p className="mt-3 text-base text-slate-300">
-          Compare <strong className="text-slate-100">PSA Vault vs eBay Vault fees</strong>, Courtyard buyback fees, Fanatics Collect and selling on eBay yourself, all side by side. Enter a sale price to see what you actually take home after seller fees, shipping and withdrawal costs, and which platform pays the most.
+          Compare <strong className="text-slate-100">PSA Vault vs eBay Vault fees</strong>, Courtyard fees, Fanatics Collect and selling on eBay yourself, all side by side. Enter a sale price to see what you actually take home after seller fees, shipping and withdrawal costs, and which platform pays the most.
         </p>
       </header>
 
@@ -122,13 +122,27 @@ export default async function CalculatorPage() {
                       <span className="block text-slate-300">Seller fee: {tierRuleText(r.vault_code)}</span>
                       {r.shipping_deduction > 0 && <span className="block">Shipping to buyer: {formatUsd(r.shipping_deduction)}</span>}
                       {r.withdrawal_fee > 0 && <span className="block">To withdraw from here: {formatUsd(r.withdrawal_fee)}</span>}
+                      {PLATFORM_FEES[r.vault_code].withdrawalFeePct > 0 && (
+                        <span className="block">
+                          To take it out of here: {(PLATFORM_FEES[r.vault_code].withdrawalFeePct * 100).toFixed(0)}% of its value within 90 days
+                          {PLATFORM_FEES[r.vault_code].withdrawalFeePctAfterEarlyWindow != null && `, ${(PLATFORM_FEES[r.vault_code].withdrawalFeePctAfterEarlyWindow! * 100).toFixed(0)}% after`}
+                        </span>
+                      )}
+                      {PLATFORM_FEES[r.vault_code].feeNote && <span className="block text-slate-500">{PLATFORM_FEES[r.vault_code].feeNote}</span>}
+
                       {PLATFORM_FEES[r.vault_code].moveInCost > 0 && (
                         <span className="block">To move a slab in: {PLATFORM_FEES[r.vault_code].moveInEstimated ? MOVE_IN_ESTIMATE_LABEL : formatUsd(PLATFORM_FEES[r.vault_code].moveInCost)}</span>
                       )}
                     </td>
                     <td className="tabular p-3 text-right text-slate-100">
-                      {formatUsd(fromSafe[r.vault_code]?.netAfterTransfer ?? 0)}
-                      {(fromSafe[r.vault_code]?.transferCost ?? 0) > 0 && <span className="block text-[11px] text-slate-400">after {formatUsd(fromSafe[r.vault_code]?.transferCost ?? 0)} move</span>}
+                      {fromSafe[r.vault_code]?.available === false ? (
+                        <span className="text-sm text-slate-400">{NOT_ACCEPTING_LABEL}</span>
+                      ) : (
+                        <>
+                          {formatUsd(fromSafe[r.vault_code]?.netAfterTransfer ?? 0)}
+                          {(fromSafe[r.vault_code]?.transferCost ?? 0) > 0 && <span className="block text-[11px] text-slate-400">after {formatUsd(fromSafe[r.vault_code]?.transferCost ?? 0)} move</span>}
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}
