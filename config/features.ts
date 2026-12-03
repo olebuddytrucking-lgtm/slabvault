@@ -4,6 +4,8 @@
 // Rule: "available" ONLY when it works in the app today (checked 2026-12-02, smart pricing branch).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
+
 export type FeatureStatus = "available" | "soon";
 export type FeatureIcon = "chart" | "scale" | "shield" | "bell" | "mail" | "clipboard" | "heart" | "sparkles" | "gauge" | "scan";
 
@@ -19,7 +21,7 @@ export const FEATURE_CARDS: FeatureCard[] = [
   { id: "portfolio", title: "Portfolio value and profit", line: "Total value, cost basis and gain or loss across every vault, with daily history.", icon: "chart", status: "available" },
   { id: "net-payout", title: "Net payout after fees", line: "What you'd take home selling each slab, every fee shown line by line.", icon: "scale", status: "available" },
   { id: "insurance", title: "Insurance report", line: "A printable PDF inventory with values, certs and locations. Collector Pro and Flipper.", icon: "shield", status: "available" },
-  { id: "values", title: "Values with a confidence label", line: "Each slab's value comes only from sales of the same card, grade and grader, with High, Medium or Low confidence and the number of sales behind it. Live eBay sales are coming soon; until then, collectors add sales they've seen.", icon: "gauge", status: "available" },
+  { id: "values", title: "Values with a confidence label", line: `Each value has a High, Medium or Low confidence label and the number of sales behind it. Sales are matched to the same card, grade and grader. ${VALUE_SOURCE_SENTENCE}`, icon: "gauge", status: "available" },
   { id: "scan", title: "Slab Scan", line: "Scan the barcode or QR on the slab label to fill in the cert number, then check it on the grader's own site. PSA auto-fill of card details is coming soon.", icon: "scan", status: "available" },
   { id: "alerts", title: "Price alerts", line: "Get a price alert when a watchlist card hits your target price or a want-list card is listed under its value. They start when live listings are connected.", icon: "bell", status: "soon" },
   { id: "digest", title: "Weekly vault digest", line: "One email a week: what moved, what you'd net, what to watch.", icon: "mail", status: "soon" },

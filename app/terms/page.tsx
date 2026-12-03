@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 import { SUPPORT_EMAIL } from "@/lib/constants";
 import { isTwaServer } from "@/lib/twa";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 export const metadata: Metadata = {
   title: "Terms of Use — SlabVault",
@@ -25,7 +26,7 @@ export default async function TermsPage() {
       </p>
 
       <h2>1. What SlabVault is</h2>
-      <p>SlabVault is a portfolio and fee-math tool for graded trading cards. Values, comps, fee estimates and arbitrage spreads are informational. They are not an offer to buy or sell cards, financial, investment or tax advice, an appraisal, or a guarantee of what you will receive if you sell. Until live market data is available, values are the ones you enter or what you paid. Always check current fees and listings yourself before you trade.</p>
+      <p>SlabVault is a portfolio and fee-math tool for graded trading cards. Values, comps, fee estimates and arbitrage spreads are informational. They are not an offer to buy or sell cards, financial, investment or tax advice, an appraisal, or a guarantee of what you will receive if you sell. {VALUE_SOURCE_SENTENCE} Always check current fees and listings yourself before you trade.</p>
 
       <h2>2. Your account</h2>
       <p>You must be 18 or older. You are responsible for the cert numbers and details you enter and for keeping your sign-in secure. Don&apos;t misuse the service, scrape it, interfere with it, or try to access other people&apos;s data.</p>

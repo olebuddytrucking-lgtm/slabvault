@@ -14,6 +14,7 @@ import { useTwa } from "@/components/twa-provider";
 import { CertEntryPanel } from "@/components/dashboard/CertEntryPanel";
 import { BULK_IMPORT_MAX, VAULT_LABELS } from "@/lib/constants";
 import { GRADERS, VAULT_CODES, type CertLookupResult, type TierLimits, type VaultCode } from "@/types/database";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 type Mode = "cert" | "single" | "manual" | "csv" | "bulk";
 
@@ -293,7 +294,7 @@ export function AddSlabModal({
           </div>
         ) : mode === "manual" ? (
           <div className="space-y-4">
-            <p className="text-[11px] text-slate-500">Type the details from the slab label. Works for any grader, with no PSA lookup needed. Prices fill in once market data is available for the card.</p>
+            <p className="text-[11px] text-slate-500">Type the details from the slab label. Works for any grader, with no PSA lookup needed. {VALUE_SOURCE_SENTENCE}</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <Label htmlFor="m-subject">Player or character *</Label>

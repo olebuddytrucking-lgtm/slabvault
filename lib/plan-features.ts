@@ -3,6 +3,8 @@
  * `soon` marks features that are NOT built yet. They're shown with
  * SOON_LABEL so nobody pays for something they think is live today.
  */
+
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 export const SOON_LABEL = "Coming soon, included when it ships";
 /** Inline form used right inside plan lists: "25 price alerts (coming soon, included when it ships)". */
 export const SOON_INLINE = "(coming soon, included when it ships)";
@@ -36,7 +38,7 @@ export function soonSuffix(feature: PlanFeature): string | null {
 export type PlanId = "free" | "pro" | "flipper";
 
 const PSA_LOOKUP: PlanFeature = { text: "PSA cert lookup", soon: true, note: "Pending PSA's API approval. Paste a cert and the card details fill in." };
-const EBAY_COMPS: PlanFeature = { text: "Live eBay comps", soon: true, note: "Keeps values current automatically. Until then, values come from sales you add." };
+const EBAY_COMPS: PlanFeature = { text: "Live eBay comps", soon: true, note: "Keeps values current automatically." };
 
 export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   free: [
@@ -46,7 +48,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
     { text: IMPORT_LIMIT_TEXT.free },
     { text: "Portfolio value and P&L" },
     { text: "Net payout after fees" },
-    { text: "Sales-based values with confidence", note: "Values currently come from sales you add. Live eBay prices are coming soon." },
+    { text: "Sales-based values with confidence", note: VALUE_SOURCE_SENTENCE },
     { text: "Scan slab labels" },
     { text: "3 want-list cards" },
     { text: "3 price alerts", soon: true, soonInline: SOON_INLINE_SHORT, note: "They start firing once live eBay prices ship." },

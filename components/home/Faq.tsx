@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { FOUNDING_MEMBER_SEATS, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/lib/constants";
 import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, foundingPriceLockSentence } from "@/lib/price-copy";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flipperLabel = DEFAULT_FLIPPER_PRICE_LABEL): string {
   return `${foundingPriceLockSentence(proLabel, flipperLabel)} The first ${FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.`;
@@ -9,7 +10,7 @@ export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flip
 
 /** "How do you value my slabs?" (grade-isolated pricing). Shared by the web and Play FAQ. */
 export const VALUE_FAQ_ANSWER =
-  "Only from sales of the same card, in the same grade, from the same grader, so a PSA 9 sale never changes a PSA 10 value. We use the median of the last 90 days of sales (180 days when there are fewer than 3) and ignore outliers. Every value shows a confidence label: High (8 or more sales), Medium (3 to 7), Low (1 or 2) or None. With no sales, we show your own value or what you paid and say so; it's never called a market price. Until live eBay sales are connected, the sales come from collectors who add ones they've seen. Those are shared anonymously: other people see the price and date, never who added it or their link.";
+  `${VALUE_SOURCE_SENTENCE} Sales are only matched to the same card, in the same grade, from the same grader, so a PSA 9 sale never changes a PSA 10 value. We use the median of the last 90 days of sales (180 days when there are fewer than 3) and ignore outliers. Every value shows a confidence label: High (8 or more sales), Medium (3 to 7), Low (1 or 2) or None. With no sales, we show your own value or what you paid and say so; it's never called a market price. Sales you add are shared anonymously: other people see the price and date, never who added it or your link.`;
 
 export const FAQ_ITEMS = [
   { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand, by spreadsheet, or by scanning the barcode on the slab label to fill in the cert number (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },

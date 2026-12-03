@@ -10,6 +10,7 @@ import { CompsChart } from "@/components/pricing/CompsChart";
 import { valueLabel, valueSubline } from "@/lib/pricing/fairValue";
 import type { SlabPricing } from "@/lib/pricing/types";
 import { formatUsd } from "@/lib/utils";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 const todayIso = () => {
   const d = new Date();
@@ -137,7 +138,7 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
           {!adding ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-500">
-                {mine.length > 0 ? `You've added ${mine.length} sale${mine.length === 1 ? "" : "s"} here. ` : ""}Live eBay sales: coming soon.
+                {mine.length > 0 ? `You've added ${mine.length} sale${mine.length === 1 ? "" : "s"} here. ` : ""}{VALUE_SOURCE_SENTENCE}
               </p>
               <Button size="sm" variant="secondary" className="h-10" onClick={() => setAdding(true)}><Plus />Add a sale</Button>
             </div>

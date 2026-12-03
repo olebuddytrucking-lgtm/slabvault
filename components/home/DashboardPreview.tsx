@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { EXAMPLE_SLABS, gradeText, type ExampleLoc } from "@/components/home/example-portfolio";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 type Loc = "all" | ExampleLoc;
 const TABS: { id: Loc; label: string }[] = [
@@ -61,7 +62,7 @@ export function DashboardPreview() {
         ))}
       </ul>
       </div>
-      <p className="mt-3 text-center text-xs text-[#9BA7B4]">Example data. Values currently come from sales you add. Live eBay prices are coming soon.</p>
+      <p className="mt-3 text-center text-xs text-[#9BA7B4]">Example data. {VALUE_SOURCE_SENTENCE}</p>
     </div>
   );
 }

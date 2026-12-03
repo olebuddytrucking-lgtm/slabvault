@@ -25,6 +25,7 @@ import { SUPPORT_EMAIL, TIER_PRICING } from "@/lib/constants";
 import { overLimitMessage } from "@/lib/tiers";
 import { useTwa } from "@/components/twa-provider";
 import type { DashboardData, VaultCode } from "@/types/database";
+import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 
 type Tab = "inventory" | "arbitrage" | "watchlist" | "want" | "legacy";
 
@@ -184,8 +185,8 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
           <div>
             <h2 className="text-lg font-semibold text-slate-50">Your cross-vault portfolio starts here</h2>
             <p className="mx-auto mt-1 max-w-lg text-sm text-slate-400">
-              Add a slab by hand or upload a spreadsheet to see your portfolio value, P&amp;L and what you&apos;d take home after every vault&apos;s fees. Values are the ones you enter (or what you paid) until live eBay comps arrive
-              {data.mode === "memory" ? " — or load the demo portfolio to explore every feature in one click." : "."}
+              Add a slab by hand or upload a spreadsheet to see your portfolio value, P&amp;L and what you&apos;d take home after every vault&apos;s fees. {VALUE_SOURCE_SENTENCE}
+              {data.mode === "memory" ? " Or load the demo portfolio to explore every feature in one click." : ""}
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
@@ -204,7 +205,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
         <div className="space-y-5">
           <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-3 py-2 text-xs leading-5 text-sky-100">
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
-            <span>{data.pricingAvailable ? <>Each value comes only from recent sales of the same card, grade and grader, with a confidence label. With no sales yet, it&apos;s your value (or what you paid). Tap any slab to see the sales or add one you&apos;ve seen.</> : <>Values here are the ones you enter for each slab (or what you paid, if you haven&apos;t set one) until live eBay comps arrive. Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
+            <span>{data.pricingAvailable ? <>{VALUE_SOURCE_SENTENCE} Sales are matched to the same card, grade and grader, and each value has a confidence label. Tap any slab to see the sales or add one you&apos;ve seen.</> : <>{VALUE_SOURCE_SENTENCE} Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
           </p>
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} exitOptimizer={data.limits.exitOptimizer} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
