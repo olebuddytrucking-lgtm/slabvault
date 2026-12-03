@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookHeart, Info, ScrollText } from "lucide-react";
+import { BookHeart, FileText, Info, Scale, ScrollText } from "lucide-react";
 import { LEGACY_PREVIEW_SLABS, LEGACY_TAGLINE } from "@/config/legacy";
 import { useTwa } from "@/components/twa-provider";
 import type { LegacyAccessMode } from "@/lib/legacy/types";
@@ -17,7 +17,7 @@ export function LegacyFrame({
   demo,
   children,
 }: {
-  active: "binder" | "guide";
+  active: "binder" | "guide" | "split" | "snapshot";
   mode: LegacyAccessMode;
   available: boolean;
   demo: boolean;
@@ -34,6 +34,8 @@ export function LegacyFrame({
   const tabs = [
     { key: "binder", href: "/legacy", label: "Binder", icon: BookHeart },
     { key: "guide", href: "/legacy/guide", label: "Heir Guide", icon: ScrollText },
+    { key: "split", href: "/legacy/split", label: "Fair Split", icon: Scale },
+    { key: "snapshot", href: "/legacy/snapshot", label: "Snapshot", icon: FileText },
   ] as const;
 
   return (

@@ -48,7 +48,38 @@ export interface LegacyStore {
   updateHeir(userId: string, id: string, heir: Pick<LegacyHeir, "first_name" | "relationship" | "email">): Promise<boolean>;
   deleteHeir(userId: string, id: string): Promise<boolean>;
   upsertSettings(userId: string, s: LegacySettingsInput): Promise<void>;
+  /**
+   * Fair Split "Accept": sets ONLY heir_id, and only on slabs that have no heir yet
+   * (a slab the owner already assigned is never moved). A slab with no plan row gets a
+   * new row holding just heir_id (every other column keeps its database default).
+   */
+  assignHeirsIfUnassigned(userId: string, items: SplitAssignment[]): Promise<AssignOutcome>;
+  /**
+   * Fair Split "Undo last accept": clears heir_id only where it is still the heir the
+   * accept set, and removes rows that accept created if they are still untouched.
+   */
+  undoAssignments(userId: string, items: SplitAssignment[], createdSlabIds: string[]): Promise<{ restored: number }>;
 }
+
+export interface SplitAssignment {
+  slabId: string;
+  heirId: string;
+}
+
+export interface AssignOutcome {
+  /** Slabs whose heir_id was set. */
+  assigned: string[];
+  /** Of those, slabs that had no plan row before (a new row was created). */
+  created: string[];
+  /** Slabs skipped because they already had an heir. */
+  skipped: string[];
+}
+
+/** A plan row that holds nothing but defaults (+ maybe heir_id): safe to remove on undo. */
+export const isPristineEntry = (e: Pick<LegacyEntry, "decision" | "personal_note" | "note_private" | "account_email" | "safe_location" | "safe_location_private" | "is_private">) =>
+  e.decision === "undecided" && !e.personal_note && !e.note_private && !e.account_email && !e.safe_location && e.safe_location_private && !e.is_private;
+
+const chunks = <T,>(xs: T[], n = 150): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 const ENTRY_COLS = "id, user_id, user_slab_id, heir_id, decision, personal_note, note_private, account_email, safe_location, safe_location_private, is_private, created_at, updated_at";
 
@@ -136,6 +167,102 @@ export class SupabaseLegacyStore implements LegacyStore {
     const { error } = await this.writer.from("legacy_settings").upsert({ user_id: userId, ...s, updated_at: nowIso() }, { onConflict: "user_id" });
     check(error, "Saving your instructions");
   }
+
+  /** Batch ownership re-check (the service role skips RLS): every slab and heir must be this user's. */
+  private async assertOwnsAll(userId: string, items: SplitAssignment[]) {
+    const slabIds = [...new Set(items.map((i) => i.slabId))];
+    const heirIds = [...new Set(items.map((i) => i.heirId))];
+    let slabsFound = 0;
+    for (const part of chunks(slabIds)) {
+      const r = await this.writer.from("user_slabs").select("id").eq("user_id", userId).in("id", part);
+      check(r.error, "Saving the split");
+      slabsFound += new Set(((r.data ?? []) as { id: string }[]).map((x) => x.id).filter((id) => part.includes(id))).size;
+    }
+    if (slabsFound !== slabIds.length) throw new LegacyOwnershipError();
+    const h = await this.writer.from("legacy_heirs").select("id").eq("user_id", userId).in("id", heirIds);
+    check(h.error, "Saving the split");
+    const heirsFound = new Set(((h.data ?? []) as { id: string }[]).map((x) => x.id).filter((id) => heirIds.includes(id))).size;
+    if (heirsFound !== heirIds.length) throw new LegacyOwnershipError();
+  }
+
+  async assignHeirsIfUnassigned(userId: string, items: SplitAssignment[]): Promise<AssignOutcome> {
+    if (!items.length) return { assigned: [], created: [], skipped: [] };
+    await this.assertOwnsAll(userId, items);
+    const now = nowIso();
+    const assigned = new Set<string>();
+    // 1. Existing rows with no heir: set heir_id only (one update per heir, ≤ 12).
+    const byHeir = new Map<string, string[]>();
+    for (const i of items) byHeir.set(i.heirId, [...(byHeir.get(i.heirId) ?? []), i.slabId]);
+    for (const [heirId, slabIds] of byHeir) {
+      for (const part of chunks(slabIds)) {
+        const r = await this.writer
+          .from("legacy_slab_entries")
+          .update({ heir_id: heirId, updated_at: now })
+          .eq("user_id", userId)
+          .is("heir_id", null)
+          .in("user_slab_id", part)
+          .select("user_slab_id");
+        check(r.error, "Saving the split");
+        for (const row of (r.data ?? []) as { user_slab_id: string }[]) assigned.add(row.user_slab_id);
+      }
+    }
+    // 2. Slabs with no row yet: insert a row with only heir_id. "Ignore duplicates" means a row
+    //    that exists (e.g. already assigned, or created a moment ago) is never overwritten.
+    const rest = items.filter((i) => !assigned.has(i.slabId));
+    const created: string[] = [];
+    for (const part of chunks(rest)) {
+      const r = await this.writer
+        .from("legacy_slab_entries")
+        .upsert(part.map((i) => ({ user_id: userId, user_slab_id: i.slabId, heir_id: i.heirId, updated_at: now })), { onConflict: "user_id,user_slab_id", ignoreDuplicates: true })
+        .select("user_slab_id");
+      check(r.error, "Saving the split");
+      for (const row of (r.data ?? []) as { user_slab_id: string }[]) {
+        assigned.add(row.user_slab_id);
+        created.push(row.user_slab_id);
+      }
+    }
+    return { assigned: items.map((i) => i.slabId).filter((id) => assigned.has(id)), created, skipped: items.map((i) => i.slabId).filter((id) => !assigned.has(id)) };
+  }
+
+  async undoAssignments(userId: string, items: SplitAssignment[], createdSlabIds: string[]) {
+    if (!items.length) return { restored: 0 };
+    await this.assertOwnsAll(userId, items);
+    const now = nowIso();
+    let restored = 0;
+    const byHeir = new Map<string, string[]>();
+    for (const i of items) byHeir.set(i.heirId, [...(byHeir.get(i.heirId) ?? []), i.slabId]);
+    for (const [heirId, slabIds] of byHeir) {
+      for (const part of chunks(slabIds)) {
+        const r = await this.writer
+          .from("legacy_slab_entries")
+          .update({ heir_id: null, updated_at: now })
+          .eq("user_id", userId)
+          .eq("heir_id", heirId)
+          .in("user_slab_id", part)
+          .select("user_slab_id");
+        check(r.error, "Undoing the split");
+        restored += (r.data ?? []).length;
+      }
+    }
+    const created = createdSlabIds.filter((id) => items.some((i) => i.slabId === id));
+    for (const part of chunks(created)) {
+      const r = await this.writer
+        .from("legacy_slab_entries")
+        .delete()
+        .eq("user_id", userId)
+        .in("user_slab_id", part)
+        .is("heir_id", null)
+        .eq("decision", "undecided")
+        .is("personal_note", null)
+        .is("account_email", null)
+        .is("safe_location", null)
+        .eq("note_private", false)
+        .eq("safe_location_private", true)
+        .eq("is_private", false);
+      check(r.error, "Undoing the split");
+    }
+    return { restored };
+  }
 }
 
 // ─── Memory (demo mode) ──────────────────────────────────────────────────────
@@ -212,6 +339,43 @@ export class MemoryLegacyStore implements LegacyStore {
   async upsertSettings(userId: string, st: LegacySettingsInput) {
     const s = mem();
     s.settings[userId] = { user_id: userId, display_name: s.settings[userId]?.display_name ?? null, ...st, updated_at: nowIso() };
+  }
+
+  async assignHeirsIfUnassigned(userId: string, items: SplitAssignment[]): Promise<AssignOutcome> {
+    const s = mem();
+    if (items.some((i) => !s.heirs.some((h) => h.id === i.heirId && h.user_id === userId))) throw new LegacyOwnershipError();
+    const out: AssignOutcome = { assigned: [], created: [], skipped: [] };
+    const now = nowIso();
+    for (const i of items) {
+      const row = s.entries.find((e) => e.user_id === userId && e.user_slab_id === i.slabId);
+      if (row && row.heir_id) out.skipped.push(i.slabId);
+      else if (row) {
+        Object.assign(row, { heir_id: i.heirId, updated_at: now });
+        out.assigned.push(i.slabId);
+      } else {
+        s.entries.push({
+          id: randomUUID(), user_id: userId, user_slab_id: i.slabId, heir_id: i.heirId, decision: "undecided", personal_note: null, note_private: false,
+          account_email: null, safe_location: null, safe_location_private: true, is_private: false, created_at: now, updated_at: now,
+        });
+        out.assigned.push(i.slabId);
+        out.created.push(i.slabId);
+      }
+    }
+    return out;
+  }
+
+  async undoAssignments(userId: string, items: SplitAssignment[], createdSlabIds: string[]) {
+    const s = mem();
+    let restored = 0;
+    const now = nowIso();
+    for (const i of items) {
+      const row = s.entries.find((e) => e.user_id === userId && e.user_slab_id === i.slabId && e.heir_id === i.heirId);
+      if (!row) continue;
+      Object.assign(row, { heir_id: null, updated_at: now });
+      restored++;
+      if (createdSlabIds.includes(i.slabId) && isPristineEntry(row)) s.entries.splice(s.entries.indexOf(row), 1);
+    }
+    return { restored };
   }
 }
 
