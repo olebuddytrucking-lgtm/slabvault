@@ -224,9 +224,9 @@ export function ScanSheet({
   const vl = grader && digitsOk ? verifyLink(grader, cert) : null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950" role="dialog" aria-modal="true" aria-label="Scan slab">
+    <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950" role="dialog" aria-modal="true" aria-label="Slab Scan">
       <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
-        <h2 className="text-base font-semibold text-slate-100">Scan slab</h2>
+        <h2 className="text-base font-semibold text-slate-100">Slab Scan</h2>
         <button onClick={close} className="inline-flex size-11 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-100" aria-label="Close scanner">
           <X className="size-5" />
         </button>

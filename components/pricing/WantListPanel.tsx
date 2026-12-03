@@ -227,7 +227,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="secondary" className={TAP} onClick={() => setScanOpen(true)}><ScanBarcode />Scan slab</Button>
+                      <Button size="sm" variant="secondary" className={TAP} onClick={() => setScanOpen(true)}><ScanBarcode />Slab Scan</Button>
                       <Button size="sm" variant="secondary" className={TAP} disabled={!cert.trim() || lookup.pending} onClick={() => doCertLookup(cert, certGrader)}>
                         {lookup.pending ? <Loader2 className="animate-spin" /> : <Search />}Look up
                       </Button>
