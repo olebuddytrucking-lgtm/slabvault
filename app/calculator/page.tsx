@@ -121,7 +121,12 @@ export default async function CalculatorPage() {
                     <td className="p-3 text-slate-400">
                       <span className="block text-slate-300">Seller fee: {tierRuleText(r.vault_code)}</span>
                       {r.shipping_deduction > 0 && <span className="block">Shipping to buyer: {formatUsd(r.shipping_deduction)}</span>}
-                      {r.withdrawal_fee > 0 && <span className="block">To withdraw from here: {formatUsd(r.withdrawal_fee)}</span>}
+                      {r.withdrawal_fee > 0 && !PLATFORM_FEES[r.vault_code].withdrawalSchedule && <span className="block">To withdraw from here: {formatUsd(r.withdrawal_fee)}</span>}
+                      {PLATFORM_FEES[r.vault_code].withdrawalSchedule && (
+                        <span className="block">
+                          To take it out of here: PSA insured shipping {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.bands.filter((b) => b.fee != null).map((b) => `${formatUsd(b.fee!)} (${b.label})`).join(", ")}, custom quote at $300,000+; plus {formatUsd(PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyFeePerItem)} if vaulted under {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyWindowDays} days.
+                        </span>
+                      )}
                       {PLATFORM_FEES[r.vault_code].withdrawalFeePct > 0 && (
                         <span className="block">
                           To take it out of here: {(PLATFORM_FEES[r.vault_code].withdrawalFeePct * 100).toFixed(0)}% of its value within 90 days
@@ -136,7 +141,7 @@ export default async function CalculatorPage() {
                     </td>
                     <td className="tabular p-3 text-right text-slate-100">
                       {fromSafe[r.vault_code]?.available === false ? (
-                        <span className="text-sm text-slate-400">{NOT_ACCEPTING_LABEL}</span>
+                        <span className="text-sm text-slate-400">{fromSafe[r.vault_code]?.unavailableReason ?? NOT_ACCEPTING_LABEL}</span>
                       ) : (
                         <>
                           {formatUsd(fromSafe[r.vault_code]?.netAfterTransfer ?? 0)}

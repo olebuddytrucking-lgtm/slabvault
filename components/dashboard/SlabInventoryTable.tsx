@@ -59,6 +59,7 @@ function OptimizerCell({ s, enabled }: { s: EnrichedSlab; enabled: boolean }) {
           <p className="flex justify-between gap-6"><span>Net here ({VAULT_LABELS[ex.currentVault]})</span><span className="tabular">{formatUsd(ex.current.netAfterTransfer)}</span></p>
           <p className="flex justify-between gap-6"><span>Net in {ex.best.displayName}</span><span className="tabular">{formatUsd(ex.best.netPayout)}</span></p>
           <p className="flex justify-between gap-6"><span>Transfer cost</span><span className="tabular text-rose-300">−{formatUsd(ex.best.transferCost)}</span></p>
+          {ex.best.transferNote && <p className="max-w-[260px] text-[11px] text-slate-400">{ex.best.transferNote}</p>}
           <p className="flex justify-between gap-6 border-t border-slate-800 pt-1 font-semibold"><span>Uplift</span><span className="tabular text-emerald-300">+{formatUsd(ex.upliftVsCurrent)}</span></p>
         </div>
       }

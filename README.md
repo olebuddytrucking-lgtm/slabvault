@@ -197,7 +197,7 @@ Safeguards: a 6-hour cooldown per alert (`last_triggered_at`), a Resend idempote
 
 - **Market value** = the latest quote, checked in this order: eBay median → Fanatics comp → Courtyard buyback → PSA offer → lowest BIN. Falls back to cost basis.
 - **If you sold today (net take-home)** = gross − gross × fee% (fee% depends on the vault's price bracket) − flat fee − shipping deduction. Rules live in `vault_fee_rules`, so you can edit fees in SQL with no deploy.
-- **Exit optimizer** compares net payout in every vault minus transfer costs (the vault's withdrawal fee + $12 insured ship-in). It recommends a move only when the gain is at least $5 and at least 0.5%.
+- **Exit optimizer** compares net payout in every vault minus transfer costs (the vault's withdrawal cost + $12 insured ship-in; for PSA Vault that is its published insured-shipping table by the slab's value plus a $4.99 early-withdrawal fee, with the after-90-days amount shown as a note). It recommends a move only when the gain is at least $5 and at least 0.5%.
 - **Arbitrage** = best *cross-platform* net exit − (lowest BIN + shipping). Same-venue eBay median-ask is never treated as an exit (that would just be the bid–ask of active listings). Exits into Courtyard, PSA or Fanatics subtract $12 inbound shipping. A spread qualifies for the feed when it's over **$15** and ROI is over **12%**. Confidence is **HIGH** when an instant buyback beats the ask and **MEDIUM** when comps do.
 - **Unrealized P&L** is measured on *net* value (after current-vault fees), not gross.
 

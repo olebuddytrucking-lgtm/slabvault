@@ -2,7 +2,7 @@
 // Cross-Vault Net-Liquidation Fee Engine (pure, no I/O — safe on client & server)
 // ─────────────────────────────────────────────────────────────────────────────
 import { DEFAULT_FEE_RULES, VAULT_LABELS } from "@/lib/constants";
-import { moveInCostFor, NOT_ACCEPTING_LABEL, PLATFORM_FEES } from "@/config/fees";
+import { moveInCostFor, NOT_ACCEPTING_LABEL, PLATFORM_FEES, sellerFeeBandFor, withdrawalNote, withdrawalQuote } from "@/config/fees";
 import { round2 } from "@/lib/utils";
 import type {
   ExitVaultOption,
@@ -30,8 +30,13 @@ function ruleFor(vaultCode: VaultCode, feeRules: FeeRuleSet): VaultFeeRule {
   };
 }
 
-/** Percentage fee for a sale price: bracketed by `high_value_threshold`. */
+/**
+ * Percentage fee for a sale price. A platform with a published band grid (PSA / eBay Vault consignment) uses the
+ * grid from config/fees.ts (a stale database row is ignored); everything else is bracketed by `high_value_threshold`.
+ */
 export function feePctFor(grossValue: number, rule: VaultFeeRule): number {
+  const band = sellerFeeBandFor(rule.vault_code, grossValue);
+  if (band) return band.pct;
   if (rule.high_value_threshold != null && rule.high_value_fee_pct != null && grossValue >= rule.high_value_threshold) {
     return Number(rule.high_value_fee_pct);
   }
@@ -41,6 +46,7 @@ export function feePctFor(grossValue: number, rule: VaultFeeRule): number {
 /**
  * Exact net payout if a slab with market value `grossValue` sells through `vaultCode`.
  * net = gross − gross × fee% − flat_fee − shipping_deduction   (never below 0)
+ * For PSA / eBay Vault the band's own flat fee (PSA: $3 under $100) is the flat_fee.
  */
 export function calculateNetLiquidation(
   grossValue: number,
@@ -51,7 +57,8 @@ export function calculateNetLiquidation(
   const rule = ruleFor(vaultCode, feeRules);
   const feePct = feePctFor(gross, rule);
   const feeAmount = round2(gross * feePct);
-  const flatDeductions = round2(Number(rule.flat_fee) + Number(rule.shipping_deduction));
+  const band = sellerFeeBandFor(vaultCode, gross);
+  const flatDeductions = round2((band ? band.flat : Number(rule.flat_fee)) + Number(rule.shipping_deduction));
   const netPayout = gross === 0 ? 0 : round2(Math.max(0, gross - feeAmount - flatDeductions));
   return {
     grossValue: round2(gross),
@@ -66,8 +73,10 @@ export function calculateNetLiquidation(
 /**
  * Cost to move a slab from one custody location to another before selling.
  * - Same location: free.
- * - Leaving a vault: that vault's flat withdrawal fee (PSA estimate: $5) plus any % of the slab's value
- *   (Fanatics retrieval), when `grossValue` is passed.
+ * - Leaving a vault: that vault's withdrawal cost. PSA Vault uses its published insured-shipping table for this
+ *   slab's value plus the $4.99 early-withdrawal fee (conservative: the engine doesn't know how long the slab
+ *   has been vaulted). Other vaults use a flat fee plus any % of the slab's value (Fanatics retrieval).
+ *   Only applies when the slab LEAVES the vault; selling where it sits costs $0 to transfer.
  * - Arriving somewhere else: that platform's move-in cost from config/fees.ts
  *   (insured inbound shipping; $0 for your own safe). The physical rule's own
  *   $15 shipping deduction covers outbound shipping to the buyer.
@@ -81,7 +90,11 @@ export function transferCost(
 ): number {
   if (from === to) return 0;
   const fromRule = ruleFor(from, feeRules);
-  const withdrawal = round2((Number(fromRule.withdrawal_fee) || 0) + (Number(fromRule.withdrawal_fee_pct) || 0) * Math.max(0, Number(grossValue) || 0));
+  // A platform with a published withdrawal schedule (PSA) ignores the flat database value, which can be stale.
+  const quote = withdrawalQuote(from, grossValue);
+  const withdrawal = quote
+    ? quote.total
+    : round2((Number(fromRule.withdrawal_fee) || 0) + (Number(fromRule.withdrawal_fee_pct) || 0) * Math.max(0, Number(grossValue) || 0));
   const inbound = to === "physical" ? 0 : (inboundShipping ?? moveInCostFor(to));
   return round2(withdrawal + inbound);
 }
@@ -103,7 +116,14 @@ export function findOptimalExitVault(
     const tCost = transferCost(currentVault, rule.vault_code, vaults, undefined, grossValue);
     const isCurrent = rule.vault_code === currentVault;
     // A platform that is not taking new cards can still be used by slabs already there, but is never a move target.
-    const available = isCurrent || ruleFor(rule.vault_code, vaults).accepting_new_cards !== false;
+    let available = isCurrent || ruleFor(rule.vault_code, vaults).accepting_new_cards !== false;
+    let unavailableReason: string | null = available ? null : NOT_ACCEPTING_LABEL;
+    // Leaving a platform whose withdrawal for this slab needs an individual quote: don't rank it with a made-up number.
+    const leaving = isCurrent ? null : withdrawalQuote(currentVault, grossValue);
+    if (leaving && leaving.customQuote) {
+      available = false;
+      unavailableReason = withdrawalNote(currentVault, grossValue);
+    }
     return {
       ...net,
       vaultCode: rule.vault_code,
@@ -112,7 +132,8 @@ export function findOptimalExitVault(
       netAfterTransfer: round2(Math.max(0, net.netPayout - tCost)),
       isCurrent,
       available,
-      unavailableReason: available ? null : NOT_ACCEPTING_LABEL,
+      unavailableReason,
+      transferNote: !isCurrent && !leaving?.customQuote ? withdrawalNote(currentVault, grossValue) : null,
     };
   });
 
@@ -135,6 +156,7 @@ export function findOptimalExitVault(
       isCurrent: true,
       available: true,
       unavailableReason: null,
+      transferNote: null,
     } satisfies ExitVaultOption);
   const best = options.find((o) => o.available) ?? current;
   const uplift = round2(best.netAfterTransfer - current.netAfterTransfer);
