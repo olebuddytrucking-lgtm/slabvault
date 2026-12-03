@@ -33,7 +33,7 @@ export function reportTotals(items: Pick<ReportItem, "value" | "cost">[]): Repor
 }
 
 export const BASIS_CODE: Record<ReportValueBasis, string> = { market: "M", my_value: "O", cost_basis: "C" };
-export const BASIS_LEGEND = "Value basis: M = recent market sale or listing data, O = owner's own estimate, C = purchase price (no market data yet).";
+export const BASIS_LEGEND = "Value basis: M = values you entered from recent sales, O = owner's own estimate, C = purchase price (no values entered yet).";
 
 export function basisFromSource(source: string): ReportValueBasis {
   if (source === "my_value") return "my_value";

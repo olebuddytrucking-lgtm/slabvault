@@ -280,15 +280,35 @@ describe("recheck Dec 3 copy", () => {
     const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => f.text).join("\n");
     assert.doesNotMatch(all, /watchlist alerts|want-list (under-value )?alerts|spread alerts/i);
   });
-  it("uses one value-source sentence everywhere and no older variants", () => {
-    const SENTENCE = "Right now, values come from what you paid or sales you add. Live eBay prices are coming soon.";
+  it("uses one value-source sentence: once on the homepage body, once in the FAQ, and none of the older variants", () => {
+    const SENTENCE = "Right now, values come from what you paid, a value you set, or sales you add. Live eBay prices are coming soon.";
     assert.equal(VALUE_SOURCE_SENTENCE, SENTENCE);
-    for (const f of ["components/home/Pricing.tsx", "components/home/DashboardPreview.tsx", "lib/plan-features.ts", "config/features.ts", "app/terms/page.tsx", "components/dashboard/DashboardShell.tsx", "components/home/Faq.tsx", "components/pricing/SlabPricingPanel.tsx", "components/dashboard/AddSlabModal.tsx"]) {
-      assert.match(read(f), /VALUE_SOURCE_SENTENCE/, f);
-      assert.doesNotMatch(read(f), /Values currently come from sales you add|values come from sales you add|Until live market data|until live eBay comps arrive|comes only from (recent )?sales/i, f);
+    // Homepage body: only the dashboard-preview caption. Pricing, plan lists and feature cards must not repeat it.
+    assert.match(read("components/home/DashboardPreview.tsx"), /VALUE_SOURCE_SENTENCE/);
+    for (const f of ["components/home/Pricing.tsx", "lib/plan-features.ts", "config/features.ts"]) {
+      assert.doesNotMatch(read(f), /VALUE_SOURCE_SENTENCE/, f);
     }
-    assert.ok(PLAN_FEATURES.free.some((f) => f.note === SENTENCE));
+    const homeText = [...PLAN_FEATURES.free, ...PLAN_FEATURES.pro, ...PLAN_FEATURES.flipper, ...COMING_SOON_FEATURES].map((f) => `${f.text} ${f.note ?? ""}`).join(" ") + FEATURE_CARDS.map((c) => c.line).join(" ");
+    assert.equal(homeText.split("Live eBay prices are coming soon.").length - 1, 0);
+    // FAQ: exactly once.
+    assert.equal(VALUE_FAQ_ANSWER.split(SENTENCE).length - 1, 1);
     assert.ok(VALUE_FAQ_ANSWER.startsWith(SENTENCE));
+    // Signed-in and terms pages keep it.
+    for (const f of ["app/terms/page.tsx", "components/dashboard/DashboardShell.tsx", "components/pricing/SlabPricingPanel.tsx", "components/dashboard/AddSlabModal.tsx"]) {
+      assert.match(read(f), /VALUE_SOURCE_SENTENCE/, f);
+    }
+    for (const f of ["components/home/DashboardPreview.tsx", "components/home/Faq.tsx", "app/terms/page.tsx", "components/dashboard/DashboardShell.tsx"]) {
+      assert.doesNotMatch(read(f), /Values currently come from sales you add|Until live market data|until live eBay comps arrive|comes only from (recent )?sales/i, f);
+    }
+  });
+  it("insurance PDF says values you entered, not market data", async () => {
+    const { BASIS_LEGEND } = await import("../lib/insurance-format");
+    const report = read("lib/services/insurance-report.ts"); // server-only module, so read the source
+    const disclaimer = report.slice(report.indexOf("export const DISCLAIMER"), report.indexOf("const PAGE_W"));
+    assert.doesNotMatch(disclaimer + BASIS_LEGEND, /market/i);
+    assert.match(disclaimer, /from values you entered, sales that collectors entered, or purchase prices/);
+    assert.match(BASIS_LEGEND, /values you entered/);
+    assert.ok(BASIS_LEGEND.length <= 135, "legend is not wrapped in the PDF, keep it on one line");
   });
   it("keeps the shared-sales disclosure because the shared pool is built", () => {
     assert.match(read("lib/pricing/store.ts"), /price_comps/);
