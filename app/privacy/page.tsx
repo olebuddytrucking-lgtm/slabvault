@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 import { PRIVACY_EMAIL } from "@/lib/constants";
+import { isLegacyModeEnabled } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — SlabVault",
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 const CONTACT = PRIVACY_EMAIL;
 
 export default function PrivacyPage() {
+  const legacy = isLegacyModeEnabled();
   return (
     <LegalShell title="Privacy Policy" updated="December 2, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
@@ -23,6 +25,7 @@ export default function PrivacyPage() {
         <li><strong>Your collection:</strong> the cert numbers and card details you add, vault location, acquired date, notes, your watchlist, and daily snapshots of your portfolio totals. This includes user-entered financial information: cost basis and the values you set (or the sales-based values we calculate) so we can show profit and net payout after fees.</li>
         <li><strong>Sales you enter (shared anonymously):</strong> if you add a sold price for a card (price, sale date and an optional link), that price and date join a shared pool used to calculate values for everyone who has the same card, grade and grader. Other users see only the price and date, never your name, email, account or link. We store which account added each sale so you can see and delete your own entries, to enforce entry limits, and to remove abuse; deleting a sale, or your account, removes it from the pool.</li>
         <li><strong>Want list:</strong> the cards, grades, max prices and notes you save, and your alert settings (the under-value percentage and whether you want alert emails). Alert emails are not being sent yet.</li>
+        {legacy && <li><strong>Legacy Mode (website only, optional):</strong> the names, relationships and optional emails of the people you list, your notes, Keep or Sell choices, where each slab is (including which account email holds it and where it is in a home safe), and your &ldquo;start here&rdquo; note and attorney or executor details. See &ldquo;Legacy Mode&rdquo; below.</li>}
         <li><strong>Slab Scan:</strong> when you scan a slab label, the camera image is read on your device to find the barcode or QR code. We don&apos;t upload or keep the image; only the cert number you confirm is saved.</li>
         <li><strong>Plan status:</strong> if you subscribe, your plan and a Stripe customer reference. Stripe processes the payment; we never see or store your full card number.</li>
         <li><strong>Browser extension (optional):</strong> if you connect it, an access token and the slabs you choose to import.</li>
@@ -54,6 +57,22 @@ export default function PrivacyPage() {
         <li><strong>Crash reports:</strong> we use Sentry to collect crash reports so we can fix bugs; these include technical details about the error but not your card collection or payment info. The app is configured not to send default personal information (<code>sendDefaultPii</code> is off), and we strip cookies, auth headers, query strings, and user fields other than a user id before a report is sent. Sentry does not store IP addresses: the project setting &ldquo;Prevent storing of IP addresses&rdquo; is on. Crash reports expire on Sentry&apos;s normal schedule.</li>
       </ul>
 
+      {legacy && (
+        <>
+          <h2 id="legacy">Legacy Mode</h2>
+          <p>Legacy Mode is an optional, website-only part of SlabVault where you record who gets which slab and leave a plain-English guide for your family. If you don&apos;t use it, we store nothing for it.</p>
+          <ul>
+            <li><strong>What we store:</strong> for each person you add, a first name, how they&apos;re related to you, and an email address only if you choose to add one; for each slab you plan, who it goes to, Keep or Sell, your personal note, which account email holds it, and where it is in your home safe; and your &ldquo;If you&apos;re my family, start here&rdquo; note and your preferred estate attorney or executor (name and phone or email), if you add them.</li>
+            <li><strong>Other people&apos;s details:</strong> the people you list don&apos;t have SlabVault accounts and haven&apos;t signed up with us. Only add details you have a right to share, and keep it to what your family needs. We use their details only to show your own guide back to you. <strong>We never email or contact the people you list</strong>, never sell their details, and never use them for marketing.</li>
+            <li><strong>Who can see it:</strong> only you, when signed in. It is protected by the same account security as the rest of your collection, and our database only lets your own account read these rows, and changes are saved only through SlabVault&apos;s own server after its checks. Nothing in Legacy Mode is shared with anyone today.</li>
+            <li><strong>Private by default:</strong> the home-safe location is marked private unless you change it, and you can mark any note or whole slab private. Keep the home-safe location vague (for example &ldquo;second shelf, blue folder&rdquo;).</li>
+            <li><strong>We never ask for passwords:</strong> Legacy Mode never asks for or stores passwords, PINs, safe combinations, two-factor or recovery codes, and it blocks saving text that looks like one. Tell your family where to find those instead.</li>
+            <li><strong>Processors:</strong> the same providers as the rest of SlabVault store and serve this data: Supabase (database) and Vercel (hosting).</li>
+            <li><strong>Keeping and deleting it:</strong> you can edit or remove any person, note or slab plan at any time. If a paid plan ends, nothing is deleted; your binder and guide stay readable. Deleting your account permanently deletes all of your Legacy Mode data.</li>
+          </ul>
+        </>
+      )}
+
       <h2>Photos and AI analysis</h2>
       <p>When Grade Check is available, the photos you take are used only to estimate your card&apos;s condition (centering, corners, edges and surface). Photos are stored privately in your account, never made public unless you choose to share a result. We don&apos;t use your photos to train AI models. The analysis is done by an AI model through our hosting provider&apos;s AI gateway, which processes the image only to return the estimate. You can delete any check and its photos at any time, and deleting your account deletes all of them.</p>
 
@@ -80,7 +99,7 @@ export default function PrivacyPage() {
         <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       <p>
-        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history, extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, portfolio history,{legacy ? " Legacy Mode data (heirs, notes, instructions)," : ""} extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
       <p>
         You can also delete your account without the app. Instructions, including what we keep and for how long, are on the{" "}

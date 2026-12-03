@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 import { PRIVACY_EMAIL } from "@/lib/constants";
+import { isLegacyModeEnabled } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Delete your account — SlabVault",
@@ -20,6 +21,8 @@ export const metadata: Metadata = {
 const DELETE_MAIL = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent("Delete my account")}`;
 
 export default function DeleteAccountPage() {
+  // Legacy Mode lines appear only where the Legacy switch is on (Preview today), like the privacy policy.
+  const legacy = isLegacyModeEnabled();
   return (
     <LegalShell title="Delete your account" updated="December 1, 2026">
       <p>
@@ -32,8 +35,13 @@ export default function DeleteAccountPage() {
       <ul>
         <li>
           <strong>Slabs:</strong> sign in, open your collection, open the slab, and choose <em>Remove</em>.
-          You can also remove a slab from the inventory list. This can&apos;t be undone, and it also deletes any notes on that slab.
+          You can also remove a slab from the inventory list. This can&apos;t be undone, and it also deletes any notes on that slab{legacy ? " and that slab's Legacy Mode plan" : ""}.
         </li>
+        {legacy && (
+          <li>
+            <strong>Legacy Mode:</strong> sign in, open <em>Legacy</em>, and edit or remove any person, note or slab plan, or clear your &ldquo;start here&rdquo; instructions.
+          </li>
+        )}
         <li>
           <strong>Notes:</strong> sign in, open the slab, and choose <em>Delete note</em>.
           This removes the note and keeps the slab. Removing a slab also deletes its notes.
@@ -65,6 +73,7 @@ export default function DeleteAccountPage() {
         <li>The login and the email address on the account</li>
         <li>Your collection: cert numbers, card details, notes, cost basis and values</li>
         <li>Your watchlist and portfolio history</li>
+        {legacy && <li>Legacy Mode data (heirs, notes, instructions)</li>}
         <li>Play tester waitlist and Grade Check waitlist entries for that email</li>
         <li>Extension tokens and any Grade Check photos once that feature is live</li>
       </ul>

@@ -90,7 +90,7 @@ export function insuranceReportMessage(audience: LimitAudience = "web"): string 
   return "The insurance report is a Collector Pro feature. Upgrade to unlock it.";
 }
 
-function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList">): "Pro" | "Flipper" {
+function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList" | "legacy" | "legacyPreviewSlabs">): "Pro" | "Flipper" {
   return TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
 }
 
@@ -115,11 +115,20 @@ export function assertCanAddSlabs(
 
 export function assertFeature(
   tier: Tier,
-  feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList">,
+  feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "maxWatchlist" | "maxWantList" | "legacy" | "legacyPreviewSlabs">,
   label: string,
   audience: LimitAudience = "web",
 ) {
   if (!limitsFor(tier)[feature]) {
     throw new TierLimitError(featureGateMessage(label, neededTier(feature), audience));
   }
+}
+
+/** Legacy Mode is website only, so there is no Play wording (it's hidden in Play). */
+export function legacyPreviewMessage(previewSlabs: number): string {
+  return `The Free plan lets you plan ${previewSlabs} slabs. Upgrade to Collector Pro to plan all your slabs.`;
+}
+
+export function legacyLapsedMessage(): string {
+  return "Your paid plan has ended, so your Legacy is read-only for now. Everything you planned is kept and your family's guide still works. Renew to make changes.";
 }

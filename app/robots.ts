@@ -22,6 +22,7 @@ export default function robots(): MetadataRoute.Robots {
           "/reset-password",
           "/purchase-unavailable",
           "/offline",
+          "/legacy",
         ],
       },
     ],

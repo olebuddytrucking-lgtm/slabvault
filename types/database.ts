@@ -281,6 +281,9 @@ export interface TierLimits {
   maxWatchlist: number;
   /** Want-list cards (same numbers as the watchlist: 3 / 25 / unlimited). */
   maxWantList: number;
+  /** Legacy Mode (website only): Free gets a 3-slab preview, paid plans every slab. */
+  legacy: "preview" | "full";
+  legacyPreviewSlabs: number;
 }
 
 export interface DashboardData {

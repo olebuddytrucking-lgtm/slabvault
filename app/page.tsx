@@ -4,7 +4,7 @@ import { buildDashboardData } from "@/lib/services/portfolio";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { Home } from "@/components/home/Home";
 import { listPublicDeals } from "@/lib/deals/store";
-import { isGradeCheckLive } from "@/lib/env";
+import { isGradeCheckLive, isLegacyModeEnabled } from "@/lib/env";
 import { getPublicPricing } from "@/lib/pricing";
 import { errorMessage } from "@/lib/utils";
 import { isTwaServer } from "@/lib/twa";
@@ -33,7 +33,7 @@ export default async function HomePage() {
 
   try {
     const data = await buildDashboardData(ctx.store, ctx.userId, ctx.email);
-    return <DashboardShell data={data} twa={twa} />;
+    return <DashboardShell data={data} twa={twa} legacyEnabled={isLegacyModeEnabled() && !twa} />;
   } catch (err) {
     return (
       <main className="mx-auto max-w-xl p-8">
