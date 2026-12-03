@@ -125,7 +125,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
             return (
               <li key={o.vaultCode} className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</p>
+                  <p className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</p>{" "}
                   <p className="text-right text-xs text-slate-400">{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</p>
                 </div>
               </li>
@@ -175,7 +175,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 return (
                   <tr key={o.vaultCode}>
                     <td className="p-3"><span className="font-medium text-slate-400">{EXIT_LABELS[o.vaultCode]}</span></td>
-                    <td className="p-3 text-right text-slate-400" colSpan={basis != null ? 5 : 4}>{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</td>
+                    <td className="p-3 text-right text-slate-400" colSpan={basis != null ? 5 : 4}>{" "}{o.unavailableReason ?? NOT_ACCEPTING_LABEL}</td>
                   </tr>
                 );
               }

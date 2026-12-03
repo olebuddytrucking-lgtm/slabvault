@@ -59,3 +59,18 @@ describe("confidence labels list all four", () => {
     assert.ok(read("components/home/Faq.tsx").includes("High (8 or more sales), Medium (3 to 7), Low (1 or 2) or None"));
   });
 });
+
+describe("Courtyard 'Not accepting new cards' spacing", () => {
+  it("keeps a space between the platform name and the reason in every row so copied/read text does not run together", () => {
+    assert.ok(read("components/home/SellSection.tsx").includes('{" "}{o.unavailableReason ?? NOT_ACCEPTING_LABEL}'));
+    assert.ok(read("components/calculator/PublicFeeCalculator.tsx").includes('{" "}{o.unavailableReason ?? NOT_ACCEPTING_LABEL}'));
+    assert.ok(read("app/calculator/page.tsx").includes('<>{" "}<span className="text-sm text-slate-400">{fromSafe'));
+  });
+});
+
+describe("Grade Check example", () => {
+  it("Verdict label has the verdict text under it", () => {
+    const g = read("components/home/GradeCheckPanel.tsx");
+    assert.ok(g.includes(">Verdict</p>") && g.includes(">Grade it</p>"));
+  });
+});
