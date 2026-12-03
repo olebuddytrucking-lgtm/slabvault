@@ -11,8 +11,8 @@ export function GradeBadge({ spec }: { spec: Pick<CardSpec, "grader" | "grade"> 
   return <Badge variant="grade">{spec.grader} {formatGrade(spec.grade)}</Badge>;
 }
 
-export function VaultBadge({ vault }: { vault: VaultCode }) {
-  return <Badge variant="vault">{VAULT_LABELS[vault]}</Badge>;
+export function VaultBadge({ vault, label }: { vault?: VaultCode; label?: string }) {
+  return <Badge variant="vault">{label ?? (vault ? VAULT_LABELS[vault] : "")}</Badge>;
 }
 
 export function CategoryBadge({ spec }: { spec: Pick<CardSpec, "category" | "sport_or_game"> }) {

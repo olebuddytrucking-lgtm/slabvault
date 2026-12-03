@@ -3,6 +3,8 @@
  * Pure and dependency-free so the browser preview and the server action run the same checks.
  */
 import { GRADERS, VAULT_CODES, type Grader, type VaultCode } from "@/types/database";
+import { CUSTODY_PLATFORM_CODES, fallbackVaultLocation, isCustodyPlatform, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+
 
 export const CSV_MAX_ROWS = 500;
 export const CSV_MAX_BYTES = 1_000_000;
@@ -50,6 +52,8 @@ const ALIASES: Record<string, keyof CsvRowInput> = {
   myvalue: "myValue", currentvalue: "myValue", value: "myValue", estimatedvalue: "myValue", marketvalue: "myValue",
   sportorgame: "sportOrGame", sport: "sportOrGame", game: "sportOrGame", category: "sportOrGame",
   vault: "vault", location: "vault", vaultlocation: "vault",
+  customname: "customName", vaultname: "customName", locationname: "customName",
+  underlyingvault: "underlyingVault", heldat: "underlyingVault",
 };
 
 export interface CsvRowInput {
@@ -67,6 +71,8 @@ export interface CsvRowInput {
   myValue: string;
   sportOrGame: string;
   vault: string;
+  customName: string;
+  underlyingVault: string;
 }
 
 export interface CsvSlab {
@@ -85,6 +91,7 @@ export interface CsvSlab {
   myValue: number | null;
   sportOrGame: string;
   vault: VaultCode | null;
+  custody: CustodyInput | null;
 }
 
 export type CsvRowResult = { line: number; ok: true; slab: CsvSlab } | { line: number; ok: false; errors: string[]; raw: Partial<CsvRowInput> };
@@ -195,10 +202,41 @@ export function validateRow(r: Partial<CsvRowInput>, line: number): CsvRowResult
 
   const vaultRaw = get("vault");
   let vault: VaultCode | null = null;
+  let custody: CustodyInput | null = null;
   if (vaultRaw) {
-    const v = vaultRaw.toLowerCase();
-    vault = (VAULT_CODES as readonly string[]).includes(v) ? (v as VaultCode) : VAULT_ALIASES[v.replace(/[^a-z]/g, "")] ?? null;
-    if (!vault) errors.push(`Vault must be one of ${VAULT_CODES.join(", ")}`);
+    const v = vaultRaw.toLowerCase().replace(/[^a-z]/g, "");
+    const raw = vaultRaw.toLowerCase();
+    const CUSTODY_ALIASES: Record<string, CustodyInput["platform"]> = {
+      ...VAULT_ALIASES,
+      powerpacks: "power_packs",
+      powerpack: "power_packs",
+      gamestop: "power_packs",
+      trove: "trove",
+      stadiumvault: "stadium_vault",
+      stadium: "stadium_vault",
+      thecollectibles: "the_collectibles",
+      collectibles: "the_collectibles",
+      other: "other",
+    };
+    const platform = (isCustodyPlatform(raw) ? raw : CUSTODY_ALIASES[v] ?? ((VAULT_CODES as readonly string[]).includes(raw) ? raw : null)) as CustodyInput["platform"] | null;
+    if (!platform) {
+      errors.push(`Location must be one of ${[...VAULT_CODES, "power_packs", "trove", "stadium_vault", "the_collectibles", "other"].join(", ")}`);
+    } else {
+      const underlyingRaw = get("underlyingVault").toLowerCase().replace(/[^a-z]/g, "");
+      const underlying = underlyingRaw === "psavault" || underlyingRaw === "psa" ? "psa_vault"
+        : underlyingRaw === "fanatics" || underlyingRaw === "fanaticsvault" ? "fanatics"
+        : null;
+      try {
+        custody = validateCustodyInput({
+          platform,
+          customName: get("customName") || undefined,
+          underlyingVaultCode: underlying,
+        });
+        vault = fallbackVaultLocation(custody);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : "Invalid location");
+      }
+    }
   }
 
   if (errors.length || !grader || cost === "bad" || myValue === "bad" || purchaseDate === "bad") return { line, ok: false, errors, raw: r };
@@ -221,6 +259,7 @@ export function validateRow(r: Partial<CsvRowInput>, line: number): CsvRowResult
       myValue,
       sportOrGame: get("sportOrGame").slice(0, 40),
       vault,
+      custody,
     },
   };
 }

@@ -10,6 +10,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CategoryBadge, GradeBadge, PnlBadge, SlabThumb, VaultBadge } from "@/components/dashboard/shared";
 import { useAction } from "@/components/dashboard/use-action";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
+import { FEES_UNKNOWN_LABEL } from "@/lib/custody";
 import { useTwa } from "@/components/twa-provider";
 import { hideLockedExitUi } from "@/lib/play-exit-ui";
 import { formatUsd } from "@/lib/utils";
@@ -21,11 +22,19 @@ type SortKey = "value" | "pnl" | "net" | "recent";
 
 function NetCell({ s }: { s: EnrichedSlab }) {
   const n = s.valuation.netInCurrentVault;
+  const loc = s.displayLocationLabel ?? VAULT_LABELS[s.vault_location];
+  if (s.valuation.feesKnown === false) {
+    return (
+      <Tooltip content={<p>{FEES_UNKNOWN_LABEL}</p>}>
+        <span className="cursor-help border-b border-dotted border-slate-600 text-xs text-amber-300">{FEES_UNKNOWN_LABEL}</span>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip
       content={
         <div className="space-y-1">
-          <p className="font-semibold">Sell in {VAULT_LABELS[s.vault_location]}</p>
+          <p className="font-semibold">Sell in {loc}</p>
           <p className="flex justify-between gap-6"><span>Gross</span><span className="tabular">{formatUsd(n.grossValue)}</span></p>
           <p className="flex justify-between gap-6"><span>Seller fee ({(n.feePct * 100).toFixed(2)}%)</span><span className="tabular text-rose-300">−{formatUsd(n.feeAmount)}</span></p>
           {n.flatDeductions > 0 && <p className="flex justify-between gap-6"><span>Shipping / flat</span><span className="tabular text-rose-300">−{formatUsd(n.flatDeductions)}</span></p>}
@@ -56,7 +65,7 @@ function OptimizerCell({ s, enabled }: { s: EnrichedSlab; enabled: boolean }) {
       content={
         <div className="space-y-1">
           <p className="font-semibold">Move to {ex.best.displayName}</p>
-          <p className="flex justify-between gap-6"><span>Net here ({VAULT_LABELS[ex.currentVault]})</span><span className="tabular">{formatUsd(ex.current.netAfterTransfer)}</span></p>
+          <p className="flex justify-between gap-6"><span>Net here ({s.displayLocationLabel ?? VAULT_LABELS[ex.currentVault]})</span><span className="tabular">{formatUsd(ex.current.netAfterTransfer)}</span></p>
           <p className="flex justify-between gap-6"><span>Net in {ex.best.displayName}</span><span className="tabular">{formatUsd(ex.best.netPayout)}</span></p>
           <p className="flex justify-between gap-6"><span>Transfer cost</span><span className="tabular text-rose-300">−{formatUsd(ex.best.transferCost)}</span></p>
           {ex.best.transferNote && <p className="max-w-[260px] text-[11px] text-slate-400">{ex.best.transferNote}</p>}
@@ -87,7 +96,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
     const needle = q.trim().toLowerCase();
     const filtered = slabs.filter((s) => {
       if (cat !== "all" && s.spec.category !== cat) return false;
-      if (vault !== "all" && s.vault_location !== vault) return false;
+      if (vault !== "all" && (s.displayLocationKey ?? s.vault_location) !== vault) return false;
       if (grader !== "all" && s.grader !== grader) return false;
       if (arb === "spread" && !s.arbitrage) return false;
       if (arb === "move" && !s.valuation.exit.shouldMove) return false;
@@ -136,7 +145,9 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
           </div>
           <Select value={vault} onChange={(e) => setVault(e.target.value)} className="sm:w-40" aria-label="Vault filter">
             <option value="all">All vaults</option>
-            {VAULT_CODES.map((v) => <option key={v} value={v}>{VAULT_LABELS[v]}</option>)}
+            {[...new Set(slabs.map((s) => s.displayLocationKey ?? s.vault_location))].sort().map((v) => (
+              <option key={v} value={v}>{slabs.find((s) => (s.displayLocationKey ?? s.vault_location) === v)?.displayLocationLabel ?? VAULT_LABELS[v as keyof typeof VAULT_LABELS] ?? v}</option>
+            ))}
           </Select>
           <Select value={grader} onChange={(e) => setGrader(e.target.value)} className="sm:w-32" aria-label="Grader filter">
             <option value="all">All graders</option>
@@ -192,7 +203,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
                         </div>
                       </div>
                     </td>
-                    <td className="p-3"><VaultBadge vault={s.vault_location} /></td>
+                    <td className="p-3"><VaultBadge vault={s.vault_location} label={s.displayLocationLabel} /></td>
                     <td className="tabular p-3 text-right text-slate-300">{formatUsd(s.cost_basis)}</td>
                     <td className="tabular p-3 text-right text-slate-100">{formatUsd(s.valuation.grossValue)}</td>
                     <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}><NetCell s={s} /></td>
@@ -228,7 +239,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
                     <p className="truncate text-xs text-slate-400">{s.spec.brand_set}</p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <GradeBadge spec={s.spec} />
-                      <VaultBadge vault={s.vault_location} />
+                      <VaultBadge vault={s.vault_location} label={s.displayLocationLabel} />
                       {s.arbitrage?.qualifies && <Badge variant="gain"><Zap className="size-3" />Arb</Badge>}
                     </div>
                   </div>
