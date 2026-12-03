@@ -133,7 +133,7 @@ describe("spreadsheet import limits (t336u)", async () => {
     for (const p of ["free", "pro"] as const) assert.ok(PLAN_FEATURES[p].some((f) => f.text === IMPORT_LIMIT_TEXT[p]));
     // Flipper inherits Pro's 500-per-import limit ("Everything in Collector Pro"), so it must not repeat the line.
     assert.ok(!PLAN_FEATURES.flipper.some((f) => /import/i.test(f.text) && /500/.test(f.text)));
-    assert.ok(PLAN_FEATURES.flipper.some((f) => f.text === "Unlimited want-list cards"));
+    assert.ok(PLAN_FEATURES.flipper.some((f) => f.text === "Unlimited want list cards"));
     assert.match(IMPORT_LIMIT_TEXT.free, /25 slabs total/);
     assert.match(IMPORT_LIMIT_TEXT.pro, /500 slabs per import/);
     const free = PLAN_FEATURES.free.find((f) => f.text === "3 price alerts");
@@ -280,6 +280,21 @@ describe("recheck Dec 3 copy", () => {
     const all = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES].map((f) => f.text).join("\n");
     assert.doesNotMatch(all, /watchlist alerts|want-list (under-value )?alerts|spread alerts/i);
   });
+  it("uses want list (no hyphen) and Slab Scan in plan and feature copy", () => {
+    const rows = [...Object.values(PLAN_FEATURES).flat(), ...COMING_SOON_FEATURES];
+    const all = rows.map((f) => `${f.text} ${f.note ?? ""}`).join("\n") + "\n" + FEATURE_CARDS.map((c) => `${c.title} ${c.line}`).join("\n");
+    assert.doesNotMatch(all, /watchlist|watch list|want-list|SlabScan|slab-scan/i);
+    assert.doesNotMatch(all, /slab scan/);
+    assert.match(all, /Slab Scan/);
+    assert.ok(rows.some((f) => f.text === "Slab Scan"));
+    assert.ok(!rows.some((f) => f.text === "Scan slab labels"));
+    const flip = PLAN_FEATURES.flipper.find((f) => f.text === "Unlimited want list cards");
+    assert.equal(flip?.note, "Collector Pro has 25.");
+    assert.doesNotMatch(flip?.text ?? "", /Collector Pro has 25/);
+    const list = read("components/ui/plan-features.tsx");
+    assert.match(list, /f\.note && /);
+    assert.match(list, /block /);
+  });
   it("uses one value-source sentence: once on the homepage body, once in the FAQ, and none of the older variants", () => {
     const SENTENCE = "Right now, values come from what you paid, a value you set, or sales you add. Live eBay prices are coming soon.";
     assert.equal(VALUE_SOURCE_SENTENCE, SENTENCE);
@@ -361,5 +376,15 @@ describe("website review copy (pricing punctuation and founding price)", () => {
     assert.match(pricing, /mt-1 block[^>]*>Live count\. A spot reopens if a Founding Member cancels\./);
     assert.doesNotMatch(pricing, /spots left\s*\n\s*<span className="ml-2/);
     assert.match(pricing, /foundingPriceLockSentence\(proPrice, flipperPrice\)/);
+  });
+});
+
+describe("want list / Slab Scan copy (t458u)", () => {
+  it("FAQ says barcode or QR on the web and in Play mode", () => {
+    const web = FAQ_ITEMS.find((f) => f.q === "Do I need PSA or eBay accounts?");
+    assert.match(web?.a ?? "", /barcode or QR/);
+    const play = faqItemsFor(true).find((f) => f.q === "Do I need PSA or eBay accounts?");
+    assert.match(play?.a ?? "", /barcode or QR/);
+    assert.doesNotMatch((play?.a ?? "") + (web?.a ?? ""), /watchlist|want-list/i);
   });
 });

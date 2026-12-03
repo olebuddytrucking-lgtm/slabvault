@@ -21,7 +21,7 @@ export const FEATURE_CARDS: FeatureCard[] = [
   { id: "insurance", title: "Insurance report", line: "A printable PDF inventory with values, certs and locations. Collector Pro and Flipper.", icon: "shield", status: "available" },
   { id: "values", title: "Values with a confidence label", line: "Each value has a High, Medium or Low confidence label and the number of sales behind it. Sales are matched to the same card, grade and grader.", icon: "gauge", status: "available" },
   { id: "scan", title: "Slab Scan", line: "Scan the barcode or QR on the slab label to fill in the cert number, then check it on the grader's own site. PSA auto-fill of card details is coming soon.", icon: "scan", status: "available" },
-  { id: "alerts", title: "Price alerts", line: "Get a price alert when a watchlist card hits your target price or a want-list card is listed under its value. They start when live listings are connected.", icon: "bell", status: "soon" },
+  { id: "alerts", title: "Price alerts", line: "Get a price alert when a want list card hits your target price or is listed under its value. They start when live listings are connected.", icon: "bell", status: "soon" },
   { id: "digest", title: "Weekly vault digest", line: "One email a week: what moved, what you'd net, what to watch.", icon: "mail", status: "soon" },
   { id: "submissions", title: "Grading submission tracker", line: "Track raw cards out at PSA, BGS, SGC or CGC until they come back slabbed.", icon: "clipboard", status: "soon" },
   { id: "want-list", title: "Want list", line: "Save the cards and grades you're hunting, with a max price for each, and see each grade's sales-based value.", icon: "heart", status: "available" },

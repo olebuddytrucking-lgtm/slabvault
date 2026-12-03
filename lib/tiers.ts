@@ -66,7 +66,7 @@ export function wantListCapMessage(maxWantList: number, audience: LimitAudience 
   if (audience === "play") {
     return `You've reached the ${maxWantList}-card want list limit on this account.`;
   }
-  return `Your plan allows ${maxWantList} want-list cards. Upgrade for more.`;
+  return `Your plan allows ${maxWantList} want list cards. Upgrade for more.`;
 }
 
 export function spreadAlertMessage(audience: LimitAudience = "web"): string {
