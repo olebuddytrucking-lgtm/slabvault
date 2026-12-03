@@ -205,7 +205,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
         <div className="space-y-5">
           <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-3 py-2 text-xs leading-5 text-sky-100">
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
-            <span>{data.pricingAvailable ? <>{VALUE_SOURCE_SENTENCE} Sales are matched to the same card, grade and grader, and each value has a confidence label. Tap any slab to see the sales or add one you&apos;ve seen.</> : <>{VALUE_SOURCE_SENTENCE} Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
+            <span>{data.pricingAvailable ? <>{VALUE_SOURCE_SENTENCE} Sales are matched to the same card, grade and grader, and each value has a confidence label (High, Medium, Low or None). Tap any slab to see the sales or add one you&apos;ve seen.</> : <>{VALUE_SOURCE_SENTENCE} Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
           </p>
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} exitOptimizer={data.limits.exitOptimizer} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />

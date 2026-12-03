@@ -108,6 +108,9 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                   : `That's ${formatUsd(rec.upliftVsCurrent)} more than selling from ${CUSTODY_LABELS[from]}${rec.best.transferCost ? `, even after ${formatUsd(rec.best.transferCost)} to move it` : ""}.`}{" "}
                 Best vs. worst ranked platform: {formatUsd(spreadBestWorst)}.
               </p>
+              {PLATFORM_FEES[rec.best.vaultCode].assumption && (
+                <p className="mt-1 text-xs text-slate-400">{EXIT_LABELS[rec.best.vaultCode]} {PLATFORM_FEES[rec.best.vaultCode].assumption}.</p>
+              )}
             </div>
           </div>
         </div>
@@ -134,6 +137,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 <div className="min-w-0">
                   <p className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</p>
                   {PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
+                  {PLATFORM_FEES[o.vaultCode].assumption && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].assumption}</p>}
                   <div className="mt-1 flex flex-wrap gap-1">
                     {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
                     {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
@@ -181,6 +185,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</span>
                       {PLATFORM_FEES[o.vaultCode].estimateLabel && <span className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</span>}
+                      {PLATFORM_FEES[o.vaultCode].assumption && <span className="basis-full text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].assumption}</span>}
                       {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
                       {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                     </div>

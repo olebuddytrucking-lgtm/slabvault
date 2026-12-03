@@ -16,7 +16,7 @@ const CONTACT = PRIVACY_EMAIL;
 export default function PrivacyPage() {
   const legacy = isLegacyModeEnabled();
   return (
-    <LegalShell title="Privacy Policy" updated="December 2, 2026">
+    <LegalShell title="Privacy Policy" updated="December 3, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <li><strong>Grade Check photos (when Grade Check launches):</strong> the card photos you take and the condition estimate made from them. See &ldquo;Photos and AI analysis&rdquo; below.</li>
         <li><strong>Grade Check waitlist:</strong> if you ask to be notified, we store the email address you enter, when you joined, the page you signed up from, and your account id if you were signed in. A &ldquo;notified at&rdquo; time is stored if we have already sent the launch email. We use this only to email you once when Grade Check launches. We keep the entry until the program ends or you ask us to delete it (including when you delete your account).</li>
         <li><strong>Play tester waitlist:</strong> if you join the testers list on the <Link className="text-emerald-400 underline" href="/get">Get the app</Link> page, we store the email address you enter, when you joined, and that you signed up from that page. We use it only to email you an invite when Android closed testing is open. We keep the entry until the testing program ends or you ask us to delete it (including when you delete your account).</li>
-        <li><strong>Deal link clicks:</strong> when you click a deal, we record which deal, which part of the site it was on, the time, and your account id if you&apos;re signed in. We do <em>not</em> record your IP address or browser details for clicks.</li>
+        <li><strong>Deal link clicks:</strong> when you click a deal, we record which deal, which part of the site it was on, the time, and your account id if you&apos;re signed in. SlabVault doesn&apos;t store your IP with deal clicks; our host&apos;s short-lived logs (1 hour) may include it.</li>
         <li><strong>Basic technical logs and sign-in session data:</strong> our hosting and sign-in providers record limited technical data, which can include your IP address, for security and debugging. We do not write IP addresses into our own application tables. On our current plans the retention is:
           <ul>
             <li><strong>Vercel</strong> (hosting): runtime and request logs can include your IP address (Vercel can match logs to a request by IP address and browser). On our current Hobby plan, runtime logs are kept for 1 hour. We have not enabled Observability Plus (which would keep them for 30 days) and we have not configured any log drains that would keep them longer.</li>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To run the app: show your portfolio, fee math, price alerts you set, and keep you signed in.</li>
-        <li>To send emails you asked for: sign-in links, password resets, and price alerts.</li>
+        <li>To send emails you asked for: sign-in links and password resets.</li>
         <li>To manage a paid plan if you have one.</li>
         <li>To count visits and which pages are viewed, using Vercel Web Analytics, a cookieless first-party service. The data is aggregated, is not used to identify you, and is not used for advertising or cross-site tracking.</li>
       </ul>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <a className="text-emerald-400 underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       <p>
-        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, want list, portfolio history,{legacy ? " Legacy Mode data (heirs, notes, instructions)," : ""} extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
+        <strong>Delete your account yourself:</strong> sign in, open <Link className="text-emerald-400 underline" href="/settings">Settings</Link> and choose <em>Delete my account</em>. After you confirm, we immediately cancel any subscription and permanently delete your login, email, collection, notes, cost basis, values, watchlist, want list, the sold-price entries you added to the shared price pool (they are removed from the pool), portfolio history,{legacy ? " Legacy Mode data (heirs, notes, instructions)," : ""} extension tokens and any Play tester or Grade Check waitlist entries; deal clicks stay only as anonymous counts with your account id removed. This can&apos;t be undone. The IP address on your login session is deleted with the session. Vercel runtime logs that can include an IP are deleted after 1 hour on our current plan; Supabase API/edge logs that include an IP are deleted after 1 day, and auth audit logs after 24 hours. Crash reports expire on Sentry&apos;s normal schedule, and Stripe keeps its own payment records as tax and payment law require.
       </p>
       <p>
         You can also delete your account without the app. Instructions, including what we keep and for how long, are on the{" "}

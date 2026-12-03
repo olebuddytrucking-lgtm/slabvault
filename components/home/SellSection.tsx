@@ -57,6 +57,7 @@ export function SellSection() {
                     <div className={`h-2.5 rounded-full ${best ? "bg-[#F2B544]" : "bg-[#4A5563]"}`} style={{ width: `${(o.netAfterTransfer / max) * 100}%` }} />
                   </div>
                   {PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="mt-1 text-[11px] text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
+                  {PLATFORM_FEES[o.vaultCode].assumption && <p className="mt-1 text-[11px] text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].exitLabel} {PLATFORM_FEES[o.vaultCode].assumption}.</p>}
                 </li>
               );
             })}
@@ -75,7 +76,7 @@ export function SellSection() {
                     o.available ? (
                     <tr key={o.vaultCode}>
                       <td className="py-2 pr-2 text-[#E6EDF3]">{PLATFORM_FEES[o.vaultCode].exitLabel}</td>
-                      <td className="tabular py-2 pr-2">−{formatUsd(o.feeAmount)} ({(o.feePct * 100).toFixed(2).replace(/\.?0+$/, "")}%)</td>
+                      <td className="tabular py-2 pr-2">−{formatUsd(o.feeAmount)} ({(o.feePct * 100).toFixed(2).replace(/\.?0+$/, "")}%){PLATFORM_FEES[o.vaultCode].assumption && <span className="block text-[11px] text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].assumption}</span>}</td>
                       <td className="tabular py-2 pr-2">{o.flatDeductions ? `−${formatUsd(o.flatDeductions)}` : "$0"}</td>
                       <td className="tabular py-2 pr-2">{o.transferCost ? `−${formatUsd(o.transferCost)}${PLATFORM_FEES[o.vaultCode].moveInEstimated ? "*" : ""}` : "$0"}</td>
                       <td className="tabular py-2 text-right text-[#E6EDF3]">{formatUsd(o.netAfterTransfer)}</td>
