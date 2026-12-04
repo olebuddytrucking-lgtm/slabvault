@@ -54,7 +54,7 @@ describe("evening review Dec 3: shipping labels", () => {
   });
   it("move-in shipping is labeled an estimate", () => {
     assert.match(MOVE_IN_ESTIMATE_LABEL, /^Estimate: ~\$12 insured shipping/);
-    assert.match(MOVE_IN_ESTIMATE_LABEL, /not published by platform/);
+    assert.match(MOVE_IN_ESTIMATE_LABEL, /our estimate, not a published rate/);
     assert.ok(read("components/calculator/PublicFeeCalculator.tsx").includes('"(estimate)"'));
   });
 });
@@ -76,5 +76,39 @@ describe("evening review Dec 3: $14.99/mo price style", () => {
 describe("evening review Dec 3: spacing", () => {
   it("plan feature notes are separated from the feature text", () => {
     assert.ok(read("components/ui/plan-features.tsx").includes('{f.note && <>{" "}<span'));
+  });
+});
+
+describe("Dec 4 triple check: remaining fixes", () => {
+  it("Fanatics Best badge says '(Buy Now under 120% of market value)' on the homepage and calculator", async () => {
+    const { FANATICS_BEST_LABEL } = await import("../config/fees");
+    assert.equal(FANATICS_BEST_LABEL, "(Buy Now under 120% of market value)");
+    assert.ok(read("components/home/SellSection.tsx").includes("{FANATICS_BEST_LABEL}"));
+    assert.equal((read("components/calculator/PublicFeeCalculator.tsx").match(/\{FANATICS_BEST_LABEL\}/g) ?? []).length, 3);
+  });
+  it("eBay self-ship $15 is labeled an estimate", async () => {
+    const { EBAY_SHIPPING_ESTIMATE_LABEL, PLATFORM_FEES } = await import("../config/fees");
+    assert.equal(PLATFORM_FEES.physical.estimateLabel, EBAY_SHIPPING_ESTIMATE_LABEL);
+    assert.match(EBAY_SHIPPING_ESTIMATE_LABEL, /^Estimate: ~\$15/);
+    assert.ok(read("components/calculator/PublicFeeCalculator.tsx").includes('" (estimate)"'));
+    assert.ok(read("components/home/SellSection.tsx").includes('" (estimate)"'));
+  });
+  it("PSA 'published' and move-in 'estimate' labels do not contradict each other", () => {
+    assert.ok(!MOVE_IN_ESTIMATE_LABEL.includes("published by"));
+    assert.ok(!/not published by platform/.test(MOVE_IN_ESTIMATE_LABEL));
+  });
+  const terms = read("app/terms/page.tsx");
+  it("Terms section 1 matches section 4 on where values come from", () => {
+    assert.ok(terms.includes("VALUE_SOURCE_SENTENCE_SHARED"));
+    assert.ok(read("lib/value-source.ts").includes("what you paid, a value you set, or sales you and other collectors add"));
+  });
+  it("Terms: Founding price lock is an explicit exception to the price-change clause", () => {
+    assert.ok(terms.includes("The one exception is Founding Member pricing"));
+  });
+  it("Terms: sections 11 and 12 survive termination", () => {
+    assert.ok(terms.includes("Sections 5, 7, 8, 9, 10, 11 and 12 survive termination."));
+  });
+  it("README uses $/mo", () => {
+    assert.ok(!/\/month recurring/.test(read("README.md")));
   });
 });

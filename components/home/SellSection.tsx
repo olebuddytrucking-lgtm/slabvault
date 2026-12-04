@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, PLATFORM_ORDER, tierRuleText } from "@/config/fees";
+import { FANATICS_BEST_LABEL, FEES_LAST_CHECKED, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, PLATFORM_ORDER, tierRuleText } from "@/config/fees";
 import { sellExample, SELL_EXAMPLE } from "@/components/home/sell-math";
 import { formatUsd } from "@/lib/utils";
 import { container, eyebrow, h2, section } from "@/components/home/ui";
@@ -54,7 +54,7 @@ export function SellSection() {
                       {best && PLATFORM_FEES[o.vaultCode].assumption && (
                         <span className="ml-1 inline-flex flex-wrap items-baseline gap-x-1.5 rounded-xl bg-[#F2B544] px-2 py-0.5 align-middle text-[#0A0D12]" data-best-badge>
                           <span className="text-[11px] font-bold uppercase">Best</span>{" "}
-                          <span className="text-[11px] font-semibold normal-case">{PLATFORM_FEES[o.vaultCode].assumption}</span>
+                          <span className="text-[11px] font-semibold normal-case">{FANATICS_BEST_LABEL}</span>
                         </span>
                       )}
                     </span>{" "}
@@ -84,7 +84,7 @@ export function SellSection() {
                     <tr key={o.vaultCode}>
                       <td className="py-2 pr-2 text-[#E6EDF3]">{PLATFORM_FEES[o.vaultCode].exitLabel}</td>
                       <td className="tabular py-2 pr-2">−{formatUsd(o.feeAmount)} ({(o.feePct * 100).toFixed(2).replace(/\.?0+$/, "")}%){PLATFORM_FEES[o.vaultCode].assumption && <>{" "}<span className="block text-[11px] text-[#9BA7B4]">{PLATFORM_FEES[o.vaultCode].assumption}</span></>}</td>
-                      <td className="tabular py-2 pr-2">{o.flatDeductions ? `−${formatUsd(o.flatDeductions)}` : "$0"}</td>
+                      <td className="tabular py-2 pr-2">{o.flatDeductions ? `−${formatUsd(o.flatDeductions)}${o.vaultCode === "physical" ? " (estimate)" : ""}` : "$0"}</td>
                       <td className="tabular py-2 pr-2">{o.transferCost ? `−${formatUsd(o.transferCost)}${PLATFORM_FEES[o.vaultCode].moveInEstimated ? "*" : ""}` : "$0"}</td>
                       <td className="tabular py-2 text-right text-[#E6EDF3]">{formatUsd(o.netAfterTransfer)}</td>
                     </tr>

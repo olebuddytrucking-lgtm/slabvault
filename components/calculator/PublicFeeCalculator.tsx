@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Award, Info } from "lucide-react";
 import { findOptimalExitVault } from "@/lib/services/fee-engine";
-import { MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, moveInCostFor } from "@/config/fees";
+import { FANATICS_BEST_LABEL, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, moveInCostFor } from "@/config/fees";
 import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
 
@@ -110,7 +110,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
             <div>
               <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
                 <span>Best exit platform</span>{" "}
-                {PLATFORM_FEES[rec.best.vaultCode].assumption && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-emerald-200" data-best-badge>{PLATFORM_FEES[rec.best.vaultCode].assumption}</span>}
+                {PLATFORM_FEES[rec.best.vaultCode].assumption && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-emerald-200" data-best-badge>{FANATICS_BEST_LABEL}</span>}
               </p>
               <p className="text-lg font-semibold text-slate-50">
                 {EXIT_LABELS[rec.best.vaultCode]}: <span className="tabular text-emerald-300">{formatUsd(rec.best.netAfterTransfer)}</span> take-home
@@ -152,7 +152,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                   {PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
                   {!isBest && PLATFORM_FEES[o.vaultCode].assumption && <p className="text-[10px] text-slate-400">{EXIT_LABELS[o.vaultCode]} {PLATFORM_FEES[o.vaultCode].assumption}</p>}
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode].assumption && <span className="font-medium normal-case"> · {PLATFORM_FEES[o.vaultCode].assumption}</span>}</span>}
+                    {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode].assumption && <span className="font-medium normal-case"> {FANATICS_BEST_LABEL}</span>}</span>}
                     {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                   </div>
                 </div>
@@ -200,7 +200,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                       <span className="font-medium text-slate-100">{EXIT_LABELS[o.vaultCode]}</span>
                       {PLATFORM_FEES[o.vaultCode].estimateLabel && <span className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</span>}
                       {!isBest && PLATFORM_FEES[o.vaultCode].assumption && <>{" "}<span className="basis-full text-[10px] text-slate-400">{EXIT_LABELS[o.vaultCode]} {PLATFORM_FEES[o.vaultCode].assumption}</span></>}
-                      {isBest && <>{" "}<span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode].assumption && <span className="font-medium normal-case"> · {PLATFORM_FEES[o.vaultCode].assumption}</span>}</span></>}
+                      {isBest && <>{" "}<span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode].assumption && <span className="font-medium normal-case"> {FANATICS_BEST_LABEL}</span>}</span></>}
                       {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                     </div>
                   </td>
@@ -212,7 +212,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                     {deductions ? `−${formatUsd(deductions)}` : <span className="text-slate-500">$0.00</span>}
                     {(o.flatDeductions > 0 || o.transferCost > 0) && (
                       <span className="block text-[10px] text-slate-500">
-                        {[o.flatDeductions > 0 && `ship/flat ${formatUsd(o.flatDeductions)}`, ...moveParts(o)].filter(Boolean).join(" · ")}
+                        {[o.flatDeductions > 0 && `ship/flat ${formatUsd(o.flatDeductions)}${o.vaultCode === "physical" ? " (estimate)" : ""}`, ...moveParts(o)].filter(Boolean).join(" · ")}
                       </span>
                     )}
                   </td>

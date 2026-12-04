@@ -83,7 +83,7 @@ describe("fees config", () => {
     assert.equal(PLATFORM_FEES.courtyard.acceptingNewCards, false);
     assert.equal(PLATFORM_FEES.physical.moveInCost, 0);
     assert.equal(ESTIMATED_MOVE_IN_COST, 12);
-    assert.match(MOVE_IN_ESTIMATE_LABEL, /not published by platform/);
+    assert.match(MOVE_IN_ESTIMATE_LABEL, /our estimate, not a published rate/);
     assert.equal(transferCost("physical", "courtyard"), 12);
     assert.equal(transferCost("psa_vault", "physical"), 24.98); // PSA lowest band $19.99 + $4.99 early fee (no value passed)
     assert.equal(transferCost("psa_vault", "physical", DEFAULT_FEE_RULES, undefined, 1000), 29.98); // $500–$4,999 band: $24.99 + $4.99
