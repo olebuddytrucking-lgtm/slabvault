@@ -2,7 +2,7 @@
 import { Input, Label, Select } from "@/components/ui/input";
 import {
   CUSTODY_LABELS,
-  CUSTODY_PICKER_ORDER,
+  custodyPickerOrder,
   FEES_UNKNOWN_LABEL,
   displayLocationLabel,
   feesAreKnown,
@@ -56,7 +56,7 @@ export function LocationPicker({
             });
           }}
         >
-          {CUSTODY_PICKER_ORDER.map((v) => {
+          {custodyPickerOrder().map((v) => {
             const isBlocked = blocked(v);
             return (
               <option key={v} value={v} disabled={isBlocked}>

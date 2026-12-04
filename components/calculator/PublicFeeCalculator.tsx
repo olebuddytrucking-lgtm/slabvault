@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Award, Info } from "lucide-react";
 import { findOptimalExitForCustody } from "@/lib/services/custody-exit";
 import { FANATICS_BEST_LABEL, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, moveInCostFor } from "@/config/fees";
-import { CUSTODY_LABELS, CUSTODY_PICKER_ORDER, FEES_UNKNOWN_LABEL, feesAreKnown, isSellThroughDestination, publishedFeeVault, type CustodyInput, type CustodyPlatformCode } from "@/lib/custody";
+import { CUSTODY_LABELS, custodyPickerOrder, FEES_UNKNOWN_LABEL, feesAreKnown, isSellThroughDestination, publishedFeeVault, type CustodyInput, type CustodyPlatformCode } from "@/lib/custody";
 import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
 
@@ -33,7 +33,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
     const p = q.get("price");
     if (p && Number(p) > 0) setPrice(p);
     const f = q.get("from") as CustodyPlatformCode | null;
-    if (f && CUSTODY_PICKER_ORDER.includes(f)) setFrom(f);
+    if (f && custodyPickerOrder().includes(f)) setFrom(f);
     const u = q.get("held");
     if (u === "psa_vault" || u === "fanatics") setUnderlying(u);
     const c = q.get("cost");
@@ -108,7 +108,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
         <div>
           <label htmlFor="calc-from" className="mb-1 block text-xs font-medium text-slate-400">Where the slab is now</label>
           <select id="calc-from" value={from} onChange={(e) => { setFrom(e.target.value as CustodyPlatformCode); setUnderlying(""); }} className="h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none">
-            {CUSTODY_PICKER_ORDER.map((v) => <option key={v} value={v}>{CUSTODY_LABELS[v]}</option>)}
+            {custodyPickerOrder().map((v) => <option key={v} value={v}>{CUSTODY_LABELS[v]}</option>)}
           </select>
           {(from === "the_collectibles" || from === "trove") && (
             <select aria-label="Underlying vault" value={underlying} onChange={(e) => setUnderlying((e.target.value || "") as VaultCode | "")} className="mt-2 h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100">

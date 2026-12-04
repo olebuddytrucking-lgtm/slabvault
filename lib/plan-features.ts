@@ -1,3 +1,5 @@
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
+
 /**
  * Plan feature lists shared by the landing page and the in-app upgrade screen.
  * `soon` marks features that are NOT built yet. They're shown with
@@ -54,7 +56,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   ],
   pro: [
     { text: "Unlimited slabs" },
-    { text: "All vault locations, including Other" },
+    { text: buybackVaultsEnabled() ? "All vault locations, including Other" : "All 5 vault locations" },
     { text: IMPORT_LIMIT_TEXT.pro },
     { text: "Best place to sell each slab" },
     { text: "CSV tax / cost-basis export" },

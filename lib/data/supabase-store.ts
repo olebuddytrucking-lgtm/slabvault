@@ -1,4 +1,5 @@
 import "server-only";
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_FEE_RULES } from "@/lib/constants";
 import type { DataStore, SlabPatch } from "@/lib/data/store";
@@ -454,6 +455,7 @@ export class SupabaseStore implements DataStore {
   }
 
   async listSlabCustody(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: never touch the migration-013 tables
     const { data, error } = await this.user.from("user_slab_custody").select("*").eq("user_id", userId);
     if (missingCustodyTable(error)) return { available: false, rows: [] };
     fail(error, "Load custody");
@@ -461,6 +463,7 @@ export class SupabaseStore implements DataStore {
   }
 
   async upsertSlabCustody(row: UserSlabCustodyInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: never touch the migration-013 tables
     const payload = {
       user_id: row.user_id,
       user_slab_id: row.user_slab_id,
@@ -481,6 +484,7 @@ export class SupabaseStore implements DataStore {
   }
 
   async listFeeOverrides(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: never touch the migration-013 tables
     const { data, error } = await this.user.from("user_custody_fee_overrides").select("*").eq("user_id", userId);
     if (missingCustodyTable(error)) return { available: false, rows: [] };
     fail(error, "Load fee overrides");
@@ -488,6 +492,7 @@ export class SupabaseStore implements DataStore {
   }
 
   async upsertFeeOverride(row: UserCustodyFeeOverrideInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: never touch the migration-013 tables
     const payload = {
       user_id: row.user_id,
       platform_code: row.platform_code,

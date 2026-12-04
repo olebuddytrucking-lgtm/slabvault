@@ -119,7 +119,7 @@ function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "
   return TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
 }
 
-/** Throws a friendly TierLimitError if adding these slabs would break the plan's caps. Distinct display labels count (Power Packs and PSA Vault are two). */
+/** Throws a friendly TierLimitError if adding these slabs would break the plan's caps. Distinct display labels count. */
 export function assertCanAddSlabs(
   tier: Tier,
   existing: LocationRef[],

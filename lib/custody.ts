@@ -4,6 +4,7 @@
  * user_slabs.vault_location codes. Display labels and plan caps use these
  * keys; the old column is a compatibility fallback only.
  */
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import { VAULT_CODES, type UserCustodyFeeOverride, type UserSlab, type UserSlabCustody, type VaultCode } from "@/types/database";
 
 export const CUSTODY_PLATFORM_CODES = [
@@ -60,7 +61,7 @@ export function colorForLocationKey(key: string): string {
   return CUSTODY_COLORS.physical;
 }
 
-export const CUSTODY_PICKER_ORDER: CustodyPlatformCode[] = [
+const FULL_PICKER_ORDER: CustodyPlatformCode[] = [
   "physical",
   "psa_vault",
   "ebay_vault",
@@ -73,8 +74,15 @@ export const CUSTODY_PICKER_ORDER: CustodyPlatformCode[] = [
   "other",
 ];
 
+/** Locations the pickers offer. With the buyback/vaults flag off this is only the original five vault locations. */
+export function custodyPickerOrder(): CustodyPlatformCode[] {
+  return buybackVaultsEnabled() ? FULL_PICKER_ORDER : FULL_PICKER_ORDER.filter((c) => (VAULT_CODES as readonly string[]).includes(c));
+}
+
+/** Location codes the app accepts right now. Flag off: only the original five vault locations. */
 export function isCustodyPlatform(code: string): code is CustodyPlatformCode {
-  return (CUSTODY_PLATFORM_CODES as readonly string[]).includes(code);
+  const allowed: readonly string[] = buybackVaultsEnabled() ? CUSTODY_PLATFORM_CODES : VAULT_CODES;
+  return allowed.includes(code);
 }
 
 export function isSellThroughDestination(code: string): code is VaultCode {

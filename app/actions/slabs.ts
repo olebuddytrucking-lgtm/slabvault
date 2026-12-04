@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { BULK_IMPORT_MAX, MANUAL_REFRESH_COOLDOWN_MIN, VAULT_LABELS } from "@/lib/constants";
-import { CUSTODY_PLATFORM_CODES, custodyInputForSlab, displayLocationLabel, fallbackVaultLocation, locationKey, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+import { CUSTODY_PLATFORM_CODES, custodyInputForSlab, isCustodyPlatform, displayLocationLabel, fallbackVaultLocation, locationKey, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import { isSupabaseConfigured } from "@/lib/env";
 import { requireSession } from "@/lib/data";
 import { seedDemoPortfolio, type DemoSeedResult } from "@/lib/data/demo-seed";
@@ -23,7 +24,7 @@ import { clearUserSlabNote } from "@/lib/services/slab-notes";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
-const PlatformSchema = z.enum(CUSTODY_PLATFORM_CODES);
+const PlatformSchema = z.enum(CUSTODY_PLATFORM_CODES).refine((c) => isCustodyPlatform(c), "Pick a location.");
 const MoneySchema = z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).optional();
 const CustodyFields = {
   platform: PlatformSchema.optional(),
@@ -380,7 +381,7 @@ export async function updateSlab(input: z.input<typeof UpdateSchema>): Promise<A
     const row = await store.updateUserSlab(userId, parsed.data.slabId, patch);
     if (!row) return { ok: false, error: "Slab not found" };
     if (custody) await persistSlabCustody(store, userId, row.id, custody);
-    if (parsed.data.feeOverride && custody) {
+    if (parsed.data.feeOverride && custody && buybackVaultsEnabled()) {
       await store.upsertFeeOverride({
         user_id: userId,
         platform_code: custody.platform,

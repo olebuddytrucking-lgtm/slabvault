@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import type { DataStore, SlabPatch } from "@/lib/data/store";
 import { StoreError } from "@/lib/data/store";
 import type {
@@ -358,11 +359,13 @@ export class MemoryStore implements DataStore {
   }
 
   async listSlabCustody(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: no custody storage
     const rows = (this.s.custody ??= []).filter((x) => x.user_id === userId).map((x) => ({ ...x }));
     return { available: true, rows };
   }
 
   async upsertSlabCustody(row: UserSlabCustodyInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: no custody storage
     const list = (this.s.custody ??= []);
     const now = nowIso();
     const i = list.findIndex((x) => x.user_slab_id === row.user_slab_id && x.user_id === row.user_id);
@@ -384,11 +387,13 @@ export class MemoryStore implements DataStore {
   }
 
   async listFeeOverrides(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: no custody storage
     const rows = (this.s.feeOverrides ??= []).filter((x) => x.user_id === userId).map((x) => ({ ...x }));
     return { available: true, rows };
   }
 
   async upsertFeeOverride(row: UserCustodyFeeOverrideInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: no custody storage
     const list = (this.s.feeOverrides ??= []);
     const now = nowIso();
     const name = row.custom_name ?? null;
