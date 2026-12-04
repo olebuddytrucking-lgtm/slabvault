@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Award, Info } from "lucide-react";
 import { findOptimalExitForCustody } from "@/lib/services/custody-exit";
-import { MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES } from "@/config/fees";
+import { FANATICS_BEST_LABEL, MOVE_IN_ESTIMATE_LABEL, NOT_ACCEPTING_LABEL, PLATFORM_FEES, moveInCostFor } from "@/config/fees";
 import { CUSTODY_LABELS, CUSTODY_PICKER_ORDER, FEES_UNKNOWN_LABEL, feesAreKnown, isSellThroughDestination, publishedFeeVault, type CustodyInput, type CustodyPlatformCode } from "@/lib/custody";
 import { cn, formatPct, formatUsd, round2 } from "@/lib/utils";
 import { VAULT_CODES, type VaultCode, type VaultFeeRule } from "@/types/database";
@@ -45,6 +45,16 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
   }, [price, from, cost, category, underlying]);
 
+  /** Splits a move cost into PSA's published withdrawal shipping and our move-in estimate, each labeled. */
+  const moveParts = (o: { vaultCode: VaultCode; transferCost: number }): string[] => {
+    if (o.transferCost <= 0) return [];
+    const inbound = o.vaultCode === "physical" || o.vaultCode === from ? 0 : Math.min(o.transferCost, moveInCostFor(o.vaultCode));
+    const withdrawal = round2(o.transferCost - inbound);
+    const parts: string[] = [];
+    if (withdrawal > 0) parts.push(PLATFORM_FEES[from as VaultCode]?.withdrawalSchedule ? `withdrawal ${formatUsd(withdrawal)} (shipping published by ${PLATFORM_FEES[from as VaultCode].label.replace(/ Vault$/, "")})` : `withdrawal ${formatUsd(withdrawal)}`);
+    if (inbound > 0) parts.push(`move-in ${formatUsd(inbound)} ${PLATFORM_FEES[o.vaultCode].moveInEstimated ? "(estimate)" : ""}`.trim());
+    return parts;
+  };
   const gross = Math.max(0, Number(price) || 0);
   const basis = cost === "" ? null : Math.max(0, Number(cost) || 0);
   const start: CustodyInput = {
@@ -116,7 +126,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
               </div>
             </div>
           )}
-          <p className="mt-2 text-[11px] text-slate-400">Moving it costs any withdrawal fee + {MOVE_IN_ESTIMATE_LABEL}.</p>
+          <p className="mt-2 text-[11px] text-slate-400">Moving it costs any withdrawal fee plus move-in shipping. {MOVE_IN_ESTIMATE_LABEL}.</p>
         </div>
         <div>
           <label htmlFor="calc-cost" className="mb-1 block text-xs font-medium text-slate-400">Cost basis ($, optional)</label>
@@ -131,7 +141,10 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
           <div className="flex items-start gap-3">
             <Award className="mt-0.5 size-6 shrink-0 text-emerald-400" />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Best exit platform</p>
+              <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                <span>Best exit platform</span>{" "}
+                {PLATFORM_FEES[rec.best.vaultCode]?.assumption && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-emerald-200" data-best-badge>{FANATICS_BEST_LABEL}</span>}
+              </p>
               <p className="text-lg font-semibold text-slate-50">
                 {!known
                   ? FEES_UNKNOWN_LABEL
@@ -146,7 +159,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 {known ? <>Best vs. worst ranked platform: {formatUsd(spreadBestWorst)}.</> : null}
               </p>
               {PLATFORM_FEES[rec.best.vaultCode]?.assumption && (
-                <p className="mt-1 text-xs text-slate-400">{EXIT_LABELS[rec.best.vaultCode]} {PLATFORM_FEES[rec.best.vaultCode]?.assumption}.</p>
+                <p className="mt-1 text-xs text-slate-300">{EXIT_LABELS[rec.best.vaultCode]} {PLATFORM_FEES[rec.best.vaultCode]?.assumption}.</p>
               )}
             </div>
           </div>
@@ -174,9 +187,9 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                 <div className="min-w-0">
                   <p className="font-medium text-slate-100">{rowLabel(o.vaultCode, o.displayName, o.isCurrent, from)}</p>
                   {isSellThroughDestination(o.vaultCode) && PLATFORM_FEES[o.vaultCode].estimateLabel && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</p>}
-                  {PLATFORM_FEES[o.vaultCode]?.assumption && <p className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].assumption}</p>}
+                  {!isBest && PLATFORM_FEES[o.vaultCode]?.assumption && <p className="text-[10px] text-slate-400">{EXIT_LABELS[o.vaultCode]} {PLATFORM_FEES[o.vaultCode].assumption}</p>}
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
+                    {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode]?.assumption && <span className="font-medium normal-case"> {FANATICS_BEST_LABEL}</span>}</span>}
                     {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                   </div>
                 </div>
@@ -185,6 +198,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
               <p className="mt-2 text-[11px] leading-snug text-slate-400">
                 Fee −{formatUsd(o.feeAmount)}
                 {deductions ? ` · ship/move −${formatUsd(deductions)}` : ""}
+                {moveParts(o).length > 0 && <span className="block text-[10px] text-slate-500">{moveParts(o).join(" · ")}</span>}
               </p>
             </li>
           );
@@ -222,8 +236,8 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-slate-100">{rowLabel(o.vaultCode, o.displayName, o.isCurrent, from)}</span>
                       {isSellThroughDestination(o.vaultCode) && PLATFORM_FEES[o.vaultCode].estimateLabel && <span className="text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].estimateLabel}</span>}
-                      {PLATFORM_FEES[o.vaultCode]?.assumption && <span className="basis-full text-[10px] text-slate-400">{PLATFORM_FEES[o.vaultCode].assumption}</span>}
-                      {isBest && <span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Best exit</span>}
+                      {!isBest && PLATFORM_FEES[o.vaultCode]?.assumption && <>{" "}<span className="basis-full text-[10px] text-slate-400">{EXIT_LABELS[o.vaultCode]} {PLATFORM_FEES[o.vaultCode].assumption}</span></>}
+                      {isBest && <>{" "}<span className="rounded-md border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300" data-best-badge>Best exit{PLATFORM_FEES[o.vaultCode]?.assumption && <span className="font-medium normal-case"> {FANATICS_BEST_LABEL}</span>}</span></>}
                       {o.isCurrent && <span className="rounded-md border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Current</span>}
                     </div>
                   </td>
@@ -235,7 +249,7 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
                     {deductions ? `−${formatUsd(deductions)}` : <span className="text-slate-500">$0.00</span>}
                     {(o.flatDeductions > 0 || o.transferCost > 0) && (
                       <span className="block text-[10px] text-slate-500">
-                        {[o.flatDeductions > 0 && `ship/flat ${formatUsd(o.flatDeductions)}`, o.transferCost > 0 && `move ${formatUsd(o.transferCost)}`].filter(Boolean).join(" · ")}
+                        {[o.flatDeductions > 0 && `ship/flat ${formatUsd(o.flatDeductions)}${o.vaultCode === "physical" ? " (estimate)" : ""}`, ...moveParts(o)].filter(Boolean).join(" · ")}
                       </span>
                     )}
                   </td>

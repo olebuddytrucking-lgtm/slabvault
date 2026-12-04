@@ -12,7 +12,7 @@ export const FEES_LAST_CHECKED = "2026-12-03";
 
 /** Default insured-shipping estimate to move a slab INTO a platform before selling. */
 export const ESTIMATED_MOVE_IN_COST = 12;
-export const MOVE_IN_ESTIMATE_LABEL = "~$12 estimated insured shipping (not published by platform)";
+export const MOVE_IN_ESTIMATE_LABEL = "Estimate: ~$12 insured shipping into the platform (our estimate, not a published rate)";
 
 /** Where a number in this file was checked. Not shown to users as links; kept so the next refresh knows where to look. */
 export interface FeeSource {
@@ -22,6 +22,8 @@ export interface FeeSource {
   note: string;
 }
 
+/** Short text on the "Best" badge when Fanatics is the best exit. */
+export const FANATICS_BEST_LABEL = "(Buy Now under 120% of market value)";
 /** Shown wherever the Fanatics Collect 6% fee (or a payout computed from it) appears. */
 export const FANATICS_BUY_NOW_ASSUMPTION = "assumes a Buy Now listing under 120% of market value";
 
@@ -170,6 +172,8 @@ export const PSA_WITHDRAWAL_SCHEDULE: WithdrawalSchedule = {
 export const PSA_WITHDRAWAL_CHECKED = "2026-12-03";
 
 /** eBay's official fee pages, read directly on this date. */
+/** Shown next to the eBay (ship it yourself) row: the $15 is our assumption, eBay does not publish a shipping cost. */
+export const EBAY_SHIPPING_ESTIMATE_LABEL = "Estimate: ~$15 shipping to the buyer (eBay does not publish a shipping cost)";
 export const EBAY_SELL_FEES_CHECKED = "2026-12-03";
 export const EBAY_SELLING_FEES_URL = "https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822";
 export const EBAY_SELLER_CENTER_FEES_URL = "https://www.ebay.com/sellercenter/selling/start-selling-on-ebay/seller-fees";
@@ -298,7 +302,7 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     withdrawalFeePct: 0,
     withdrawalFeePctAfterEarlyWindow: null,
     feeNote: null,
-    estimateLabel: null,
+    estimateLabel: EBAY_SHIPPING_ESTIMATE_LABEL,
     sources: [
       { label: "eBay: Selling fees (Final value fees, Select Collectibles categories)", url: EBAY_SELLING_FEES_URL, note: `USED for the 13.25% (last checked ${EBAY_SELL_FEES_CHECKED}): Sports Trading Cards, Non-Sport Trading Cards and Collectible Card Games, 13.25% of the total amount of the sale up to $7,500 per item, 2.35% on the portion over $7,500, plus a per-order fee ($0.30 on orders of $10 or less, $0.40 over $10). Not modeled: the per-order fee and the portion over $7,500.` },
       { label: "eBay Seller Center: Seller fees (Final value fees by product category)", url: EBAY_SELLER_CENTER_FEES_URL, note: `Same figures, last checked ${EBAY_SELL_FEES_CHECKED}: Trading Cards 13.25% up to $7,500 per item, 2.35% over. The fee is charged on the total amount of the sale, including shipping charged to the buyer and sales tax. eBay publishes no shipping cost; the $15 shipping deduction is SlabVault's own assumption.` },
@@ -364,7 +368,7 @@ export function withdrawalNote(code: VaultCode, value: number): string | null {
   if (q.customQuote) {
     return `${label} quotes withdrawals over $300,000 individually, so SlabVault does not rank moving this slab out.`;
   }
-  return `Includes ${label}'s ${usd2(q.shipping)} insured shipping (${q.bandLabel}) plus a ${usd2(q.earlyFee)} early-withdrawal fee if it has been there under ${q.earlyWindowDays} days. After ${q.earlyWindowDays} days: ${usd2(q.afterWindowTotal)} (shipping only).`;
+  return `Includes ${label}'s ${usd2(q.shipping)} insured shipping (published by PSA, ${q.bandLabel}) plus a ${usd2(q.earlyFee)} early-withdrawal fee if it has been there under ${q.earlyWindowDays} days. After ${q.earlyWindowDays} days: ${usd2(q.afterWindowTotal)} (shipping only).`;
 }
 
 const pct = (n: number) => `${(n * 100).toFixed(2).replace(/\.?0+$/, "")}%`;

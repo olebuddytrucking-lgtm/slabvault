@@ -8,6 +8,7 @@ import { buildCalculatorFaqs, netByExit } from "@/lib/calculator-faq";
 import { siteUrl } from "@/lib/site";
 import { formatUsd } from "@/lib/utils";
 import type { VaultFeeRule } from "@/types/database";
+import { EbayFeeSource } from "@/components/fees/EbayFeeSource";
 
 export const revalidate = 3600;
 
@@ -120,11 +121,12 @@ export default async function CalculatorPage() {
                     <td className="p-3 font-medium text-slate-200">{PLATFORM_FEES[r.vault_code].exitLabel}</td>
                     <td className="p-3 text-slate-400">
                       <span className="block text-slate-300">Seller fee: {tierRuleText(r.vault_code)}</span>
-                      {r.shipping_deduction > 0 && <span className="block">Shipping to buyer: {formatUsd(r.shipping_deduction)}</span>}
+                      {r.shipping_deduction > 0 && <span className="block">Shipping to buyer: {formatUsd(r.shipping_deduction)} (our estimate; eBay does not publish one)</span>}
+                      {r.vault_code === "physical" && <EbayFeeSource className="mt-1 block text-slate-400" linkClassName="text-emerald-400 underline underline-offset-2 hover:text-emerald-300" />}
                       {r.withdrawal_fee > 0 && !PLATFORM_FEES[r.vault_code].withdrawalSchedule && <span className="block">To withdraw from here: {formatUsd(r.withdrawal_fee)}</span>}
                       {PLATFORM_FEES[r.vault_code].withdrawalSchedule && (
                         <span className="block">
-                          To take it out of here: PSA insured shipping {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.bands.filter((b) => b.fee != null).map((b) => `${formatUsd(b.fee!)} (${b.label})`).join(", ")}, custom quote at $300,000+; plus {formatUsd(PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyFeePerItem)} if vaulted under {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyWindowDays} days.
+                          To take it out of here: PSA insured shipping (published by PSA) {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.bands.filter((b) => b.fee != null).map((b) => `${formatUsd(b.fee!)} (${b.label})`).join(", ")}, custom quote at $300,000+; plus {formatUsd(PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyFeePerItem)} if vaulted under {PLATFORM_FEES[r.vault_code].withdrawalSchedule!.earlyWindowDays} days.
                         </span>
                       )}
                       {PLATFORM_FEES[r.vault_code].withdrawalFeePct > 0 && (

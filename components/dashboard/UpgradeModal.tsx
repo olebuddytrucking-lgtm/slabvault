@@ -106,7 +106,7 @@ export function UpgradeModal({
               <p className="mt-1 text-sm font-semibold text-slate-100">{TIER_PRICING[t].label}</p>
               <p className="mt-1">
                 <span className="text-3xl font-semibold tracking-tight text-slate-50">{TIER_PRICING[t].price.replace("/mo", "")}</span>
-                {t !== "free" && <span className="text-sm text-slate-400"> /month</span>}
+                {t !== "free" && <span className="text-sm text-slate-400">/mo</span>}
               </p>
               <p className="mt-1 text-xs text-slate-400">{TIER_PRICING[t].blurb}</p>
               <PlanFeatureList features={PLAN_FEATURES[t]} compact className="mt-4 flex-1" />

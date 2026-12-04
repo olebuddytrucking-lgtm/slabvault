@@ -41,13 +41,13 @@ export function buildCalculatorFaqs(rules: VaultFeeRule[]): { q: string; a: stri
   // PSA withdrawal comes from PSA's published insured-shipping table for this slab's value, not a flat number.
   const psaQuote = withdrawalQuote("psa_vault", FAQ_EXAMPLE_PRICE)!;
   const psaWithdraw = formatUsd(psaQuote.total);
-  const psaWithdrawDetail = `${formatUsd(psaQuote.shipping)} PSA insured shipping plus ${formatUsd(psaQuote.earlyFee)} if it was vaulted under ${psaQuote.earlyWindowDays} days ago; ${formatUsd(psaQuote.afterWindowTotal)} after that`;
+  const psaWithdrawDetail = `${formatUsd(psaQuote.shipping)} PSA insured shipping (published by PSA) plus ${formatUsd(psaQuote.earlyFee)} if it was vaulted under ${psaQuote.earlyWindowDays} days ago; ${formatUsd(psaQuote.afterWindowTotal)} after that`;
   const net = (m: typeof fromSafe, c: VaultCode) => formatUsd(m[c].netAfterTransfer);
 
   return [
     {
       q: "What are PSA Vault seller fees vs eBay Vault fees?",
-      a: `In SlabVault's current schedule, PSA Vault charges ${byCode.psa_vault ? feeSummary(byCode.psa_vault) : "a tiered seller fee"}, and eBay Vault charges ${byCode.ebay_vault ? feeSummary(byCode.ebay_vault) : "a tiered final value fee"}. Example: a ${price} slab starting in your safe nets about ${net(fromSafe, "psa_vault")} through PSA Vault vs ${net(fromSafe, "ebay_vault")} through eBay Vault, after an estimated ${move} insured shipping to move it in (the same numbers as the table). If the slab is already in PSA Vault, selling there nets ${net(fromPsa, "psa_vault")} with nothing to move; sending it to eBay Vault instead nets ${net(fromPsa, "ebay_vault")} after the ${psaWithdraw} PSA withdrawal (${psaWithdrawDetail}) and the ${move} move. Non-USD payouts carry Stripe's 1% currency-conversion fee. PSA changes its fees, so check PSA before you sell. eBay Vault sells through PSA consignment, so it uses the same grid; the ${move} move-in is an estimate.`,
+      a: `In SlabVault's current schedule, PSA Vault charges ${byCode.psa_vault ? feeSummary(byCode.psa_vault) : "a tiered seller fee"}, and eBay Vault charges ${byCode.ebay_vault ? feeSummary(byCode.ebay_vault) : "a tiered final value fee"}. Example: a ${price} slab starting in your safe nets about ${net(fromSafe, "psa_vault")} through PSA Vault vs ${net(fromSafe, "ebay_vault")} through eBay Vault, after a ${move} estimate for insured shipping to move it in (the same numbers as the table). If the slab is already in PSA Vault, selling there nets ${net(fromPsa, "psa_vault")} with nothing to move; sending it to eBay Vault instead nets ${net(fromPsa, "ebay_vault")} after the ${psaWithdraw} PSA withdrawal (${psaWithdrawDetail}) and the ${move} move. Non-USD payouts carry Stripe's 1% currency-conversion fee. PSA changes its fees, so check PSA before you sell. eBay Vault sells through PSA consignment, so it uses the same grid; the ${move} move-in is an estimate.`,
     },
     {
       q: "How much does Courtyard take when I sell a slab?",
@@ -55,7 +55,7 @@ export function buildCalculatorFaqs(rules: VaultFeeRule[]): { q: string; a: stri
     },
     {
       q: "Is it cheaper to sell a slab from my safe on eBay?",
-      a: `Selling it yourself on eBay is modeled at ${byCode.physical ? feeSummary(byCode.physical) : "eBay's standard trading card fee plus shipping"}, about ${net(fromSafe, "physical")} net on ${price}, with no move cost because the slab is already with you. Vault platforms often net more on higher-value cards, but moving a slab costs the ${move} estimated insured shipping (plus ${psaWithdraw} to take it out of PSA Vault: ${psaWithdrawDetail}), so check the table for your price.`,
+      a: `Selling it yourself on eBay is modeled at ${byCode.physical ? feeSummary(byCode.physical) : "eBay's standard trading card fee plus shipping"}, about ${net(fromSafe, "physical")} net on ${price}, with no move cost because the slab is already with you. Vault platforms often net more on higher-value cards, but moving a slab costs a ${move} estimate for insured shipping (plus ${psaWithdraw} to take it out of PSA Vault: ${psaWithdrawDetail}), so check the table for your price.`,
     },
     {
       q: "Do these fees differ for Pokémon cards vs sports cards?",
