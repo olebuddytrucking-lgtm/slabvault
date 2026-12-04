@@ -51,13 +51,13 @@ export const DEFAULT_FEE_RULES: VaultFeeRule[] = CONFIG_FEE_RULES;
 
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
   free: { maxSlabs: 25, insuranceReport: false, maxVaults: 2, exitOptimizer: false, csvExport: false, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 3, maxWantList: 3, legacy: "preview", legacyPreviewSlabs: 3 },
-  pro: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25, maxWantList: 25, legacy: "full", legacyPreviewSlabs: 3 },
-  flipper: { maxSlabs: Infinity, insuranceReport: true, maxVaults: 5, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity, maxWantList: Infinity, legacy: "full", legacyPreviewSlabs: 3 },
+  pro: { maxSlabs: Infinity, insuranceReport: true, maxVaults: Infinity, exitOptimizer: true, csvExport: true, arbitrageScanner: false, bulkImport: false, spreadAlerts: false, maxWatchlist: 25, maxWantList: 25, legacy: "full", legacyPreviewSlabs: 3 },
+  flipper: { maxSlabs: Infinity, insuranceReport: true, maxVaults: Infinity, exitOptimizer: true, csvExport: true, arbitrageScanner: true, bulkImport: true, spreadAlerts: true, maxWatchlist: Infinity, maxWantList: Infinity, legacy: "full", legacyPreviewSlabs: 3 },
 };
 
 export const TIER_PRICING: Record<Tier, { label: string; short: string; price: string; blurb: string }> = {
   free: { label: "Free", short: "Free", price: "$0", blurb: "25 slabs · 2 vaults · spreadsheet import up to 25 slabs" },
-  pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vaults · spreadsheet import up to 500 per file · exit optimizer · CSV export · insurance PDF" },
+  pro: { label: "Collector Pro", short: "Pro", price: "$14.99/mo", blurb: "Unlimited slabs · all vault locations including Other · spreadsheet import up to 500 per file · exit optimizer · CSV export · insurance PDF" },
   flipper: { label: "Flipper", short: "Flipper", price: "$49/mo", blurb: "Everything in Collector Pro · unlimited price alerts (coming soon) · Flipper tools as they ship" },
 };
 

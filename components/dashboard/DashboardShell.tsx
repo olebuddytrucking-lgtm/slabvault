@@ -67,7 +67,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
   }, [params, router, toast, twaSession]);
 
   const selected = useMemo(() => data.slabs.find((s) => s.id === selectedId) ?? null, [data.slabs, selectedId]);
-  const usedVaults = useMemo(() => [...new Set(data.slabs.map((s) => s.vault_location))] as VaultCode[], [data.slabs]);
+  const usedVaults = useMemo(() => [...new Set(data.slabs.map((s) => s.displayLocationKey ?? s.vault_location))], [data.slabs]);
   const triggered = data.watchlist.filter((w) => w.isTriggered).length;
   const overLimit = data.slabs.length > data.limits.maxSlabs || usedVaults.length > data.limits.maxVaults;
 
@@ -245,7 +245,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
       <AddSlabModal open={addOpen} onClose={() => setAddOpen(false)} limits={data.limits} usedVaults={usedVaults} slabCount={data.slabs.length} onUpgrade={() => { setAddOpen(false); requestUpgrade(); }} />
       <ExtensionTokenModal open={extOpen} onClose={() => setExtOpen(false)} />
       {!twaSession && <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} profile={data.profile} billing={data.billing} demoMode={data.mode === "memory"} />}
-      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} onClose={() => setSelectedId(null)} onUpgrade={requestUpgrade} />
+      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} usedKeys={usedVaults} onClose={() => setSelectedId(null)} onUpgrade={requestUpgrade} />
     </div>
   );
 }
