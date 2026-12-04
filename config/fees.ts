@@ -12,7 +12,7 @@ export const FEES_LAST_CHECKED = "2026-12-03";
 
 /** Default insured-shipping estimate to move a slab INTO a platform before selling. */
 export const ESTIMATED_MOVE_IN_COST = 12;
-export const MOVE_IN_ESTIMATE_LABEL = "~$12 estimated insured shipping (not published by platform)";
+export const MOVE_IN_ESTIMATE_LABEL = "Estimate: ~$12 insured shipping into the platform (not published by platform)";
 
 /** Where a number in this file was checked. Not shown to users as links; kept so the next refresh knows where to look. */
 export interface FeeSource {
@@ -364,7 +364,7 @@ export function withdrawalNote(code: VaultCode, value: number): string | null {
   if (q.customQuote) {
     return `${label} quotes withdrawals over $300,000 individually, so SlabVault does not rank moving this slab out.`;
   }
-  return `Includes ${label}'s ${usd2(q.shipping)} insured shipping (${q.bandLabel}) plus a ${usd2(q.earlyFee)} early-withdrawal fee if it has been there under ${q.earlyWindowDays} days. After ${q.earlyWindowDays} days: ${usd2(q.afterWindowTotal)} (shipping only).`;
+  return `Includes ${label}'s ${usd2(q.shipping)} insured shipping (published by PSA, ${q.bandLabel}) plus a ${usd2(q.earlyFee)} early-withdrawal fee if it has been there under ${q.earlyWindowDays} days. After ${q.earlyWindowDays} days: ${usd2(q.afterWindowTotal)} (shipping only).`;
 }
 
 const pct = (n: number) => `${(n * 100).toFixed(2).replace(/\.?0+$/, "")}%`;

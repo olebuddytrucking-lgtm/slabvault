@@ -74,7 +74,7 @@ describe("Heir Guide: sell guidance", () => {
     const g = buildHeirGuide({ slabs: [slab("p", { vault_location: "psa_vault", valuation: { grossValue: 1000, valueSource: "sales" } })], heirs: [], entries: [entry("p", { decision: "sell" })], settings: null, mode: "full", feeRules: rules });
     const s = g.toSell[0]!.sell!;
     assert.equal(s.bestVault, "fanatics");
-    assert.match(s.moveWarning ?? "", /PSA Vault charges \$29\.98: \$24\.99 insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that/);
+    assert.match(s.moveWarning ?? "", /PSA Vault charges \$29\.98: \$24\.99 insured shipping, published by PSA, plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that/);
     assert.doesNotMatch(s.moveWarning ?? "", /charges \$5\b/);
   });
 

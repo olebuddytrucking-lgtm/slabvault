@@ -34,7 +34,7 @@ describe("calculator FAQ matches the table", () => {
 
   it("FAQ uses PSA's withdrawal table ($29.98 for a $1,000 slab, $24.99 after 90 days) plus the $12 move when starting in PSA Vault, and shows PSA's consignment grid, not an estimate label", () => {
     const a = answer(/PSA Vault seller fees/);
-    assert.match(a, /selling there nets \$900\.00 with nothing to move; sending it to eBay Vault instead nets \$858\.02 after the \$29\.98 PSA withdrawal \(\$24\.99 PSA insured shipping plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that\) and the \$12\.00 move/); // 900 - 29.98 - 12
+    assert.match(a, /selling there nets \$900\.00 with nothing to move; sending it to eBay Vault instead nets \$858\.02 after the \$29\.98 PSA withdrawal \(\$24\.99 PSA insured shipping \(published by PSA\) plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that\) and the \$12\.00 move/); // 900 - 29.98 - 12
     assert.doesNotMatch(a, /\$5\.00 PSA withdrawal/);
     assert.doesNotMatch(a, /Estimate, verify with PSA/); // the seller fee is PSA's official grid now
     assert.match(a, /13% \+ \$3 under \$100 · 13% \$100 to \$499 · 12% \$500 to \$999 · 10% \$1,000 to \$2,499 · 9% \$2,500 to \$4,999 · 7% \$5,000 to \$19,999 · 7% \$20,000\+/);

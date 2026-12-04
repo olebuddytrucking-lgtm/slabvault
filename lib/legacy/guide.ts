@@ -142,7 +142,7 @@ export function sellGuidanceFor(s: GuideSlabInput, feeRules: VaultFeeRule[] | un
     const withdrawalText = quote
       ? quote.customQuote
         ? ` (${VAULT_LABELS[from]} quotes withdrawals over $300,000 individually)`
-        : ` (${VAULT_LABELS[from]} charges ${money2(quote.total)}: ${money2(quote.shipping)} insured shipping plus ${money2(quote.earlyFee)} if it was vaulted under ${quote.earlyWindowDays} days ago; ${money2(quote.afterWindowTotal)} after that)`
+        : ` (${VAULT_LABELS[from]} charges ${money2(quote.total)}: ${money2(quote.shipping)} insured shipping, published by PSA, plus ${money2(quote.earlyFee)} if it was vaulted under ${quote.earlyWindowDays} days ago; ${money2(quote.afterWindowTotal)} after that)`
       : withdrawal > 0
         ? ` (${VAULT_LABELS[from]} charges ${money(withdrawal)})`
         : "";
