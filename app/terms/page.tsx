@@ -20,7 +20,7 @@ const CONTACT = SUPPORT_EMAIL;
 export default async function TermsPage() {
   const twa = await isTwaServer();
   return (
-    <LegalShell title="Terms of Use" updated="November 29, 2026">
+    <LegalShell title="Terms of Use" updated="December 3, 2026">
       <p>
         These terms are an agreement between you and Trever Guilbeau Consulting LLC, an Arizona limited liability company (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), which operates SlabVault. By creating an account or using SlabVault you agree to them. If you don&apos;t agree, please don&apos;t use the service.
       </p>
@@ -43,7 +43,7 @@ export default async function TermsPage() {
       </ul>
 
       <h2>4. Third-party data</h2>
-      <p>Card and price data may come from PSA, eBay and other sources. We aren&apos;t affiliated with or endorsed by them, and their data can be delayed or wrong.</p>
+      <p>Price data in SlabVault currently comes from what users enter (sold prices you and others add). PSA and eBay data will be added when available. Card details and other data may come from PSA, eBay and other sources. We aren&apos;t affiliated with or endorsed by them, and their data can be delayed or wrong.</p>
 
       <h2>5. Grade estimates</h2>
       <p>Grade Check and any other grade estimate SlabVault shows is an automated opinion based on your photos. It is an estimate only, not a promise or prediction of the grade PSA, BGS, SGC, CGC or any other grader will give, and not an appraisal. Photo quality, lighting and defects a camera can&apos;t see all affect the result. You decide whether to submit a card for grading, and we aren&apos;t responsible for grading fees, outcomes or the value of a graded card.</p>

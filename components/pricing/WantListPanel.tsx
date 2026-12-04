@@ -227,7 +227,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="secondary" className={TAP} onClick={() => setScanOpen(true)}><ScanBarcode />Scan slab</Button>
+                      <Button size="sm" variant="secondary" className={TAP} onClick={() => setScanOpen(true)}><ScanBarcode />Slab Scan</Button>
                       <Button size="sm" variant="secondary" className={TAP} disabled={!cert.trim() || lookup.pending} onClick={() => doCertLookup(cert, certGrader)}>
                         {lookup.pending ? <Loader2 className="animate-spin" /> : <Search />}Look up
                       </Button>
@@ -338,7 +338,7 @@ export function WantListPanel({ onUpgrade }: { onUpgrade?: () => void }) {
           <Card>
             <CardHeader>
               <CardTitle>Price alert settings</CardTitle>
-              <CardDescription>Price alerts fire at or below the lower of your max price or the fair value minus this percentage (fair values with Medium or High confidence only).</CardDescription>
+              <CardDescription>Price alerts fire at or below the lower of your max price or the fair value minus this percentage (the fair-value limit applies only at High or Medium confidence; Low and None confidence use your max price only).</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-end gap-3">
               <div className="w-32">

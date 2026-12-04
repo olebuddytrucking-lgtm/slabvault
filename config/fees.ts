@@ -22,6 +22,9 @@ export interface FeeSource {
   note: string;
 }
 
+/** Shown wherever the Fanatics Collect 6% fee (or a payout computed from it) appears. */
+export const FANATICS_BUY_NOW_ASSUMPTION = "assumes a Buy Now listing under 120% of market value";
+
 /** User-facing text for a platform that is not taking new cards. */
 export const NOT_ACCEPTING_LABEL = "Not accepting new cards right now";
 
@@ -112,6 +115,8 @@ export interface PlatformFee {
   withdrawalFeePct: number;
   /** Lower rate that applies after the early window, shown as a note only (the engine does not know how long a slab has been held). */
   withdrawalFeePctAfterEarlyWindow: number | null;
+  /** Short condition the platform's fee depends on, shown next to the fee and the payout (Fanatics: the Buy Now / 120% assumption). */
+  assumption?: string | null;
   /** Plain-language note about the seller fee, including bands the platform does not publish. */
   feeNote: string | null;
   /** If set, PSA-style "we could not confirm this against one agreed official source" label shown next to the figures. */
@@ -163,6 +168,11 @@ export const PSA_WITHDRAWAL_SCHEDULE: WithdrawalSchedule = {
   ],
 };
 export const PSA_WITHDRAWAL_CHECKED = "2026-12-03";
+
+/** eBay's official fee pages, read directly on this date. */
+export const EBAY_SELL_FEES_CHECKED = "2026-12-03";
+export const EBAY_SELLING_FEES_URL = "https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822";
+export const EBAY_SELLER_CENTER_FEES_URL = "https://www.ebay.com/sellercenter/selling/start-selling-on-ebay/seller-fees";
 
 export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
   psa_vault: {
@@ -258,8 +268,9 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     // has been held, so it uses the higher 3% (never overstates a move); the 1% is shown as a note.
     withdrawalFeePct: 0.03,
     withdrawalFeePctAfterEarlyWindow: 0.01,
+    assumption: FANATICS_BUY_NOW_ASSUMPTION,
     feeNote:
-      "6% Buy Now fee when listed under 120% of market value; the fee above that is not published, so it is not estimated. Taking a slab out costs 3% of its insured value within 90 days of archival, 1% after.",
+      "6% Buy Now seller fee; this assumes a Buy Now listing under 120% of market value, and the fee above that is not published, so it is not estimated. Taking a slab out costs 3% of its insured value within 90 days of archival, 1% after.",
     estimateLabel: null,
     sources: [
       { label: "Fanatics Collect: Selling on Fanatics Collect", url: "https://support.fanaticscollect.com/en_us/selling-on-fanatics-collect-Byq2QAQpel", note: "Buy Now: cards listed under 120% of Card Ladder market value have a 6% seller fee. Fee at or above 120%: not published there." },
@@ -270,6 +281,11 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
   physical: {
     label: "Your safe",
     exitLabel: "eBay (ship it yourself)",
+    // eBay's published final value fee for trading cards (Sports Trading Cards, Non-Sport Trading Cards, Collectible Card Games):
+    // 13.25% of the total sale up to $7,500 per item (2.35% above $7,500), plus a per-order fee of $0.40 ($0.30 on orders of
+    // $10 or less). SlabVault models the 13.25% only; the per-order fee and the portion over $7,500 are not in the math.
+    // Verified against eBay's official fee pages on 2026-12-03 (EBAY_SELL_FEES_CHECKED); the rate did NOT change.
+    // The $15 shipping figure below is SlabVault's own assumption: eBay does not publish a shipping cost.
     sellerFeePct: 0.1325,
     highValueThreshold: null,
     highValueFeePct: null,
@@ -283,7 +299,10 @@ export const PLATFORM_FEES: Record<VaultCode, PlatformFee> = {
     withdrawalFeePctAfterEarlyWindow: null,
     feeNote: null,
     estimateLabel: null,
-    sources: [],
+    sources: [
+      { label: "eBay: Selling fees (Final value fees, Select Collectibles categories)", url: EBAY_SELLING_FEES_URL, note: `USED for the 13.25% (last checked ${EBAY_SELL_FEES_CHECKED}): Sports Trading Cards, Non-Sport Trading Cards and Collectible Card Games, 13.25% of the total amount of the sale up to $7,500 per item, 2.35% on the portion over $7,500, plus a per-order fee ($0.30 on orders of $10 or less, $0.40 over $10). Not modeled: the per-order fee and the portion over $7,500.` },
+      { label: "eBay Seller Center: Seller fees (Final value fees by product category)", url: EBAY_SELLER_CENTER_FEES_URL, note: `Same figures, last checked ${EBAY_SELL_FEES_CHECKED}: Trading Cards 13.25% up to $7,500 per item, 2.35% over. The fee is charged on the total amount of the sale, including shipping charged to the buyer and sales tax. eBay publishes no shipping cost; the $15 shipping deduction is SlabVault's own assumption.` },
+    ],
   },
 };
 

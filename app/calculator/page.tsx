@@ -141,7 +141,7 @@ export default async function CalculatorPage() {
                     </td>
                     <td className="tabular p-3 text-right text-slate-100">
                       {fromSafe[r.vault_code]?.available === false ? (
-                        <span className="text-sm text-slate-400">{fromSafe[r.vault_code]?.unavailableReason ?? NOT_ACCEPTING_LABEL}</span>
+                        <>{" "}<span className="text-sm text-slate-400">{fromSafe[r.vault_code]?.unavailableReason ?? NOT_ACCEPTING_LABEL}</span></>
                       ) : (
                         <>
                           {formatUsd(fromSafe[r.vault_code]?.netAfterTransfer ?? 0)}
