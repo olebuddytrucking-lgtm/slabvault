@@ -26,5 +26,12 @@ export const CONFIDENCE_BY_COLLECTORS = { high: 8, medium: 5 } as const;
 /** Reports one account can file in any rolling 24 hours (abuse brake on the "Report this sale" button). */
 export const MAX_REPORTS_PER_DAY = 10;
 
-/** A sale reported by this many DIFFERENT users is hidden from every value until an admin restores or removes it. */
+/**
+ * A sale reported by this many DIFFERENT TRUSTED users is hidden from every value until an admin restores or
+ * removes it. Trusted = account at least MIN_ACCOUNT_AGE_DAYS old that has added at least one sale or slab.
+ * Reports from anyone else are kept for admin review but never hide a sale.
+ */
 export const REPORTS_TO_HIDE = 3;
+
+/** A hidden sale nobody reviews for this many days is put back automatically (and the restore is logged). */
+export const UNREVIEWED_RESTORE_DAYS = 14;

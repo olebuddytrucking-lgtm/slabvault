@@ -210,7 +210,7 @@ describe("abuse brakes", () => {
     const sql = read("supabase/migrations/014_price_comp_flags.sql").replace(/--.*$/gm, "");
     assert.match(sql, /create table if not exists public\.price_comp_flags/);
     assert.doesNotMatch(sql, /\bdrop\b/i);
-    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.ok(["public.price_comp_flags", "public.price_comp_review"].includes(m[1]!), m[1]);
+    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.ok(["public.price_comp_flags", "public.price_comp_review", "public.price_comp_review_log"].includes(m[1]!), m[1]);
   });
   it("Report this sale button and admin list exist; the 3-per-collector cap stays", () => {
     assert.match(read("components/pricing/SlabPricingPanel.tsx"), /aria-label="Report this sale"/);

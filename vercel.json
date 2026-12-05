@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/portfolio-snapshots",
       "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/cron/review-hidden-sales",
+      "schedule": "20 8 * * *"
     }
   ],
   "functions": {
@@ -15,6 +19,9 @@
       "maxDuration": 60
     },
     "app/api/cron/portfolio-snapshots/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/cron/review-hidden-sales/route.ts": {
       "maxDuration": 60
     },
     "app/api/reports/insurance/route.ts": {

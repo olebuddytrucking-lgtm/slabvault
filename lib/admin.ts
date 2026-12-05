@@ -1,12 +1,12 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { getSessionContext } from "@/lib/data";
+import { isAdminUser } from "@/lib/admin-rules";
 import { adminUserIds, isSupabaseConfigured } from "@/lib/env";
 
 /** Admin = a signed-in Supabase user whose id is listed in ADMIN_USER_IDS. Demo/memory mode is never admin. */
 export function isAdminId(userId: string | null | undefined): boolean {
-  if (!userId || !isSupabaseConfigured()) return false;
-  return adminUserIds().has(userId.toLowerCase());
+  return isAdminUser(userId, adminUserIds(), isSupabaseConfigured());
 }
 
 /** For admin pages: signed-out → /login; signed-in non-admin → 404 (page existence isn't revealed). */

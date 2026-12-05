@@ -35,6 +35,8 @@ const EnvSchema = z.object({
   PRIVACY_EMAIL: optional,
   /** Comma-separated Supabase auth user ids allowed into /admin. */
   ADMIN_USER_IDS: optional,
+  /** Where the "a shared sale was hidden" system email goes. Falls back to SUPPORT_EMAIL (support@getslabvault.com). */
+  ADMIN_NOTIFY_EMAIL: optional,
   /** "true" switches the homepage Grade Check panel from "Get notified" to a live link. */
   GRADE_CHECK_LIVE: optional,
   /** Phase B: "true" lets lib/deals/ebaySource.ts auto-create deals (stub today). */

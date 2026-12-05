@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyAdminOfHiddenSales } from "@/lib/services/admin-notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/data";
@@ -165,7 +166,7 @@ const ReportSchema = z.object({
 
 /**
  * "Report this sale": one report per user per sale, never your own sale, MAX_REPORTS_PER_DAY a day.
- * REPORTS_TO_HIDE different users hide the sale from every value until an admin restores or removes it
+ * REPORTS_TO_HIDE different trusted users (14+ day old account with a sale or slab) hide the sale from every value until an admin restores or removes it
  * (rules in lib/pricing/report-rules.ts; the one-report rule is also a unique constraint in migration 014).
  */
 export async function reportManualComp(input: z.input<typeof ReportSchema>): Promise<ActionResult<{ reported: boolean; hidden: boolean }>> {
@@ -175,6 +176,8 @@ export async function reportManualComp(input: z.input<typeof ReportSchema>): Pro
     const { userId } = await requireSession();
     const res = await submitReport(await getPricingStore(), { compId: parsed.data.compId, reporterId: userId, note: parsed.data.note ?? null });
     if (!res.ok) return { ok: false, error: res.error };
+    // A report that just hid the sale queued a "hidden" log row in the database: email the admin about it (once; failures are retried by the daily job).
+    if (res.hidden) await notifyAdminOfHiddenSales().catch(() => undefined);
     revalidatePath("/");
     return { ok: true, data: { reported: true, hidden: res.hidden } };
   } catch (err) {

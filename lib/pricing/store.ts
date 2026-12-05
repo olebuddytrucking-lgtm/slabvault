@@ -16,9 +16,11 @@ import type { AlertSettings, WantAlertRow, WantRow } from "@/lib/pricing/types";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountOldEnough } from "@/lib/pricing/account-age";
-import { hiddenReason, type HiddenReason, type ReviewStatus } from "@/lib/pricing/report-rules";
+import { MAX_REPORTS_PER_DAY, REPORTS_TO_HIDE, UNREVIEWED_RESTORE_DAYS } from "@/config/pricing-pool";
+import type { HideNotice } from "@/lib/pricing/hide-notices";
+import { hiddenReason, isTrustedReporter, type FlagResult, type HiddenReason, type ReviewStatus } from "@/lib/pricing/report-rules";
 
-export const MISSING_TABLE = /does not exist|schema cache|relation .* does not exist|PGRST205|42P01/i;
+export const MISSING_TABLE = /does not exist|schema cache|relation .* does not exist|could not find the function|PGRST205|PGRST202|42P01|42883/i;
 
 export class PricingUnavailableError extends Error {
   constructor() {
@@ -59,14 +61,33 @@ export type CompFlagReason = "auto_out_of_range" | "user_report";
 export interface FlaggedSaleRow {
   compId: string;
   comp: { cardKey: string; grader: string; grade: number; price: number; date: string; addedByEmail: string | null } | null;
-  /** Different users who reported it. */
-  userReports: number;
-  reporterEmails: string[];
-  notes: string[];
+  /** Different TRUSTED users who reported it (the only reports that can hide a sale). */
+  countedReports: number;
+  /** Different users who reported it, trusted or not. */
+  totalReports: number;
+  reports: { by: string; counted: boolean; note: string | null; at: string }[];
   autoFlagged: boolean;
   review: ReviewStatus;
+  /** Who made the decision: an admin, or the 14-day automatic restore. */
+  reviewSource: "admin" | "auto" | null;
   hidden: HiddenReason;
+  /** When the 3rd trusted report hid it (from the audit log). */
+  hiddenAt: string | null;
+  /** When it will be restored automatically if nobody reviews it. */
+  autoRestoreAt: string | null;
   lastFlaggedAt: string;
+}
+
+/** One row of the audit log (price_comp_review_log). */
+export interface ReviewLogRow {
+  id: string;
+  compId: string;
+  action: "hidden" | "restored" | "removed" | "auto_restored";
+  actor: "system" | "admin";
+  reason: string;
+  createdAt: string;
+  notifiedAt: string | null;
+  notifyError: string | null;
 }
 
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = { under_value_pct: 10, email_alerts: true };
@@ -81,10 +102,17 @@ export interface PricingStore {
   /** Pool of one stored comp (for reports). null when it doesn't exist or isn't an entered sale. */
   getCompPool(compId: string): Promise<(PoolRef & { addedBy: string | null }) | null>;
   /** Report or auto-flag a sale for admin review. "unavailable" before migration 014. */
-  flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<"ok" | "duplicate" | "unavailable">;
+  flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<FlagResult>;
   countReportsBy(userId: string, sinceIso: string): Promise<number>;
-  /** Distinct users who reported the sale, and the admin decision if any. */
-  compReportState(compId: string): Promise<{ userReports: number; review: ReviewStatus }>;
+  /** Different users who reported the sale (trusted-only and all), and the admin decision if any. */
+  compReportState(compId: string): Promise<{ countedReports: number; totalReports: number; review: ReviewStatus }>;
+  /** Hidden sales whose admin email hasn't gone out yet. */
+  listUnnotifiedHides(limit: number): Promise<HideNotice[]>;
+  markHideNotified(logId: string, error: string | null): Promise<void>;
+  /** Restores hidden sales nobody reviewed for `days` days and logs each one. Atomic in the database. */
+  autoRestoreStale(days?: number): Promise<{ available: boolean; restored: { compId: string; hiddenSince: string }[] }>;
+  /** Audit log, newest first. */
+  listReviewLog(limit: number): Promise<{ available: boolean; rows: ReviewLogRow[] }>;
   /** Flagged sales, newest flag first, one row per sale. */
   listFlaggedSales(limit: number): Promise<{ available: boolean; rows: FlaggedSaleRow[] }>;
   /** Admin decision: restore a hidden sale, or remove it for good (it stays in the table, hidden, for the record). */
@@ -149,13 +177,13 @@ class SupabasePricingStore implements PricingStore {
     return { available: true, byPool };
   }
 
-  /** Sale id -> why it's hidden, for the sales of these cards. Empty before migration 014 (nothing can be reported yet). */
+  /** Sale id -> why it's hidden, for the sales of these cards. Only COUNTED (trusted) reports hide a sale. Empty before migration 014. */
   private async hiddenStates(cardKeys: string[]): Promise<Map<string, Exclude<HiddenReason, null>>> {
     const out = new Map<string, Exclude<HiddenReason, null>>();
     if (cardKeys.length === 0) return out;
     const reporters = new Map<string, Set<string>>();
     const review = new Map<string, ReviewStatus>();
-    const flags = await this.admin.from("price_comp_flags").select("comp_id, reported_by, price_comps!inner(card_key)").eq("reason", "user_report").in("price_comps.card_key", cardKeys).limit(20000);
+    const flags = await this.admin.from("price_comp_flags").select("comp_id, reported_by, price_comps!inner(card_key)").eq("reason", "user_report").eq("counted", true).in("price_comps.card_key", cardKeys).limit(20000);
     if (flags.error) {
       if (!MISSING_TABLE.test(flags.error.message)) console.warn("[pricing] report check failed:", flags.error.message);
       return out;
@@ -177,17 +205,76 @@ class SupabasePricingStore implements PricingStore {
   }
 
   async compReportState(compId: string) {
-    const { data } = await this.admin.from("price_comp_flags").select("reported_by").eq("comp_id", compId).eq("reason", "user_report");
-    const userReports = new Set((data ?? []).map((r) => r.reported_by as string | null).filter((x): x is string => !!x)).size;
+    const { data } = await this.admin.from("price_comp_flags").select("reported_by, counted").eq("comp_id", compId).eq("reason", "user_report");
+    const rows = (data ?? []) as { reported_by: string | null; counted: boolean }[];
+    const users = (list: typeof rows) => new Set(list.map((r) => r.reported_by).filter((x): x is string => !!x)).size;
     const { data: rev } = await this.admin.from("price_comp_review").select("status").eq("comp_id", compId).maybeSingle();
-    return { userReports, review: ((rev?.status as ReviewStatus | undefined) ?? null) };
+    return { countedReports: users(rows.filter((r) => r.counted)), totalReports: users(rows), review: ((rev?.status as ReviewStatus | undefined) ?? null) };
   }
 
+  /** Admin decision. The database function saves the decision and its audit-log row together. */
   async setCompReview(compId: string, status: "restored" | "removed", adminId: string) {
-    const { error } = await this.admin.from("price_comp_review").upsert({ comp_id: compId, status, decided_by: adminId, decided_at: new Date().toISOString() }, { onConflict: "comp_id" });
+    const { error } = await this.admin.rpc("price_comp_admin_decide", { p_comp_id: compId, p_status: status, p_admin_id: adminId });
     if (!error) return "ok" as const;
     if (MISSING_TABLE.test(error.message)) return "unavailable" as const;
     throw new Error(`Couldn't save the decision: ${error.message}`);
+  }
+
+  async listUnnotifiedHides(limit: number): Promise<HideNotice[]> {
+    const { data, error } = await this.admin
+      .from("price_comp_review_log")
+      .select("id, comp_id, created_at, details")
+      .eq("action", "hidden")
+      .is("notified_at", null)
+      .order("created_at", { ascending: true })
+      .limit(limit);
+    if (error) {
+      if (!MISSING_TABLE.test(error.message)) console.warn("[pricing] hide notices failed:", error.message);
+      return [];
+    }
+    const rows = (data ?? []) as { id: string; comp_id: string; created_at: string; details: { counted_reports?: number } | null }[];
+    const ids = rows.map((r) => r.comp_id);
+    const comps = new Map<string, { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string }>();
+    if (ids.length) {
+      const { data: cs } = await this.admin.from("price_comps").select("id, card_key, grader, grade, sale_price, sale_date").in("id", ids);
+      for (const c of cs ?? []) comps.set(c.id as string, c as never);
+    }
+    return rows.map((r) => {
+      const c = comps.get(r.comp_id);
+      return {
+        logId: r.id,
+        compId: r.comp_id,
+        hiddenAt: r.created_at,
+        countedReports: Number(r.details?.counted_reports ?? 0),
+        sale: c ? { cardKey: c.card_key, grader: c.grader, grade: num(c.grade), price: num(c.sale_price), date: String(c.sale_date).slice(0, 10) } : null,
+      };
+    });
+  }
+
+  async markHideNotified(logId: string, error: string | null) {
+    const patch = error == null ? { notified_at: new Date().toISOString(), notify_error: null } : { notify_error: error };
+    await this.admin.from("price_comp_review_log").update(patch).eq("id", logId).eq("action", "hidden");
+  }
+
+  async autoRestoreStale(days = UNREVIEWED_RESTORE_DAYS) {
+    const { data, error } = await this.admin.rpc("price_comp_auto_restore", { p_days: days });
+    if (error) {
+      if (MISSING_TABLE.test(error.message)) return { available: false, restored: [] };
+      throw new Error(`Couldn't run the automatic restore: ${error.message}`);
+    }
+    return { available: true, restored: ((data ?? []) as { restored_comp_id: string; hidden_since: string }[]).map((r) => ({ compId: r.restored_comp_id, hiddenSince: r.hidden_since })) };
+  }
+
+  async listReviewLog(limit: number) {
+    const { data, error } = await this.admin.from("price_comp_review_log").select("id, comp_id, action, actor, reason, created_at, notified_at, notify_error").order("created_at", { ascending: false }).limit(limit);
+    if (error) {
+      if (MISSING_TABLE.test(error.message)) return { available: false, rows: [] };
+      throw new Error(`Couldn't load the log: ${error.message}`);
+    }
+    return {
+      available: true,
+      rows: (data ?? []).map((r) => ({ id: r.id as string, compId: r.comp_id as string, action: r.action as ReviewLogRow["action"], actor: r.actor as ReviewLogRow["actor"], reason: r.reason as string, createdAt: r.created_at as string, notifiedAt: (r.notified_at as string | null) ?? null, notifyError: (r.notify_error as string | null) ?? null })),
+    };
   }
 
   /** Account ids old enough to count (profiles.created_at). Fails closed: on error nobody's sales count toward shared values. */
@@ -210,11 +297,14 @@ class SupabasePricingStore implements PricingStore {
     return { cardKey: data.card_key as string, grader: data.grader as string, grade: num(data.grade), addedBy: (data.added_by as string | null) ?? null };
   }
 
-  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null) {
-    const { error } = await this.admin.from("price_comp_flags").insert({ comp_id: compId, reason, reported_by: reportedBy, note });
-    if (!error) return "ok" as const;
-    if (MISSING_TABLE.test(error.message)) return "unavailable" as const;
-    if (/duplicate key|23505/i.test(error.message)) return "duplicate" as const;
+  /** The database trigger (migration 014) blocks self-reports and the 11th report in 24 hours, and decides `counted`. */
+  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<FlagResult> {
+    const { data, error } = await this.admin.from("price_comp_flags").insert({ comp_id: compId, reason, reported_by: reportedBy, note }).select("counted").single();
+    if (!error) return { status: "ok", counted: Boolean(data?.counted) };
+    if (/self_report/i.test(error.message)) return { status: "own_sale" };
+    if (/daily_report_limit/i.test(error.message)) return { status: "daily_limit" };
+    if (/duplicate key|23505/i.test(error.message)) return { status: "duplicate" };
+    if (MISSING_TABLE.test(error.message)) return { status: "unavailable" };
     throw new Error(`Couldn't save the report: ${error.message}`);
   }
 
@@ -227,14 +317,14 @@ class SupabasePricingStore implements PricingStore {
   async listFlaggedSales(limit: number) {
     const { data, error } = await this.admin
       .from("price_comp_flags")
-      .select("comp_id, reason, note, created_at, reported_by, price_comps(card_key, grader, grade, sale_price, sale_date, added_by)")
+      .select("comp_id, reason, note, counted, created_at, reported_by, price_comps(card_key, grader, grade, sale_price, sale_date, added_by)")
       .order("created_at", { ascending: false })
       .limit(5000);
     if (error) {
       if (MISSING_TABLE.test(error.message)) return { available: false, rows: [] };
       throw new Error(`Couldn't load flags: ${error.message}`);
     }
-    type Raw = { comp_id: string; reason: CompFlagReason; note: string | null; created_at: string; reported_by: string | null; price_comps: { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string; added_by: string | null } | null };
+    type Raw = { comp_id: string; reason: CompFlagReason; note: string | null; counted: boolean; created_at: string; reported_by: string | null; price_comps: { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string; added_by: string | null } | null };
     const raw = (data ?? []) as unknown as Raw[];
     const ids = [...new Set(raw.flatMap((r) => [r.reported_by, r.price_comps?.added_by]).filter((x): x is string => !!x))];
     const emails = new Map<string, string | null>();
@@ -243,26 +333,37 @@ class SupabasePricingStore implements PricingStore {
       for (const p of profs ?? []) emails.set(p.id as string, (p.email as string | null) ?? null);
     }
     const compIds = [...new Set(raw.map((r) => r.comp_id))];
-    const reviews = new Map<string, ReviewStatus>();
+    const reviews = new Map<string, { status: ReviewStatus; source: "admin" | "auto" }>();
+    const hiddenAtById = new Map<string, string>();
     for (let i = 0; i < compIds.length; i += 200) {
-      const { data: rev } = await this.admin.from("price_comp_review").select("comp_id, status").in("comp_id", compIds.slice(i, i + 200));
-      for (const r of rev ?? []) reviews.set(r.comp_id as string, r.status as ReviewStatus);
+      const chunk = compIds.slice(i, i + 200);
+      const { data: rev } = await this.admin.from("price_comp_review").select("comp_id, status, decision_source").in("comp_id", chunk);
+      for (const r of rev ?? []) reviews.set(r.comp_id as string, { status: r.status as ReviewStatus, source: (r.decision_source as "admin" | "auto") ?? "admin" });
+      const { data: logs } = await this.admin.from("price_comp_review_log").select("comp_id, created_at").eq("action", "hidden").in("comp_id", chunk);
+      for (const l of logs ?? []) hiddenAtById.set(l.comp_id as string, l.created_at as string);
     }
     const bySale = new Map<string, Raw[]>();
     for (const r of raw) bySale.set(r.comp_id, [...(bySale.get(r.comp_id) ?? []), r]);
     const rows: FlaggedSaleRow[] = [...bySale.entries()].map(([compId, list]) => {
       const users = list.filter((r) => r.reason === "user_report" && r.reported_by);
-      const userReports = new Set(users.map((r) => r.reported_by)).size;
+      const countedReports = new Set(users.filter((r) => r.counted).map((r) => r.reported_by)).size;
+      const totalReports = new Set(users.map((r) => r.reported_by)).size;
       const c = list[0]!.price_comps;
+      const rev = reviews.get(compId);
+      const hidden = hiddenReason(countedReports, rev?.status ?? null);
+      const hiddenAt = hiddenAtById.get(compId) ?? null;
       return {
         compId,
         comp: c ? { cardKey: c.card_key, grader: c.grader, grade: num(c.grade), price: num(c.sale_price), date: String(c.sale_date).slice(0, 10), addedByEmail: c.added_by ? emails.get(c.added_by) ?? null : null } : null,
-        userReports,
-        reporterEmails: [...new Set(users.map((r) => emails.get(r.reported_by!) ?? "unknown"))],
-        notes: list.map((r) => r.note).filter((n): n is string => !!n),
+        countedReports,
+        totalReports,
+        reports: users.map((r) => ({ by: emails.get(r.reported_by!) ?? "unknown", counted: r.counted, note: r.note, at: r.created_at })),
         autoFlagged: list.some((r) => r.reason === "auto_out_of_range"),
-        review: reviews.get(compId) ?? null,
-        hidden: hiddenReason(userReports, reviews.get(compId) ?? null),
+        review: rev?.status ?? null,
+        reviewSource: rev?.source ?? null,
+        hidden,
+        hiddenAt,
+        autoRestoreAt: hidden === "review" && hiddenAt ? new Date(Date.parse(hiddenAt) + UNREVIEWED_RESTORE_DAYS * 86_400_000).toISOString() : null,
         lastFlaggedAt: list[0]!.created_at,
       };
     });
@@ -404,8 +505,12 @@ interface MemoryPricingState {
   wants: WantRow[];
   settings: Record<string, AlertSettings>;
   alerts: (WantAlertRow & { user_id: string })[];
-  flags: { id: string; compId: string; reason: CompFlagReason; reportedBy: string | null; note: string | null; createdAt: string }[];
-  reviews: Record<string, "restored" | "removed">;
+  flags: { id: string; compId: string; reason: CompFlagReason; reportedBy: string | null; note: string | null; counted: boolean; createdAt: string }[];
+  reviews: Record<string, { status: "restored" | "removed"; source: "admin" | "auto" }>;
+  /** Audit log (price_comp_review_log in the database). */
+  logs: (ReviewLogRow & { countedReports: number })[];
+  /** Account created_at by user id, for the trusted-reporter rule. Unknown accounts count as old (demo mode). */
+  accounts: Record<string, string>;
 }
 
 const g = globalThis as unknown as { __slabvaultPricing?: MemoryPricingState };
@@ -441,11 +546,15 @@ function seedDemoComps(): MemoryPricingState["comps"] {
 }
 
 function mem(): MemoryPricingState {
-  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [], flags: [], reviews: {} };
+  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [], flags: [], reviews: {}, logs: [], accounts: {} };
   g.__slabvaultPricing.flags ??= [];
   g.__slabvaultPricing.reviews ??= {};
+  g.__slabvaultPricing.logs ??= [];
+  g.__slabvaultPricing.accounts ??= {};
   return g.__slabvaultPricing;
 }
+
+const countedReporters = (compId: string) => new Set(mem().flags.filter((f) => f.compId === compId && f.reason === "user_report" && f.counted && f.reportedBy).map((f) => f.reportedBy)).size;
 
 class MemoryPricingStore implements PricingStore {
   readonly mode = "memory" as const;
@@ -457,7 +566,7 @@ class MemoryPricingStore implements PricingStore {
       const id = poolId(c.cardKey, c.grader, c.grade);
       if (!wanted.has(id) || c.date < sinceDate || c.source === "ebay_sold") continue;
       const list = byPool.get(id) ?? [];
-      const why = hiddenReason(new Set(mem().flags.filter((f) => f.compId === c.id && f.reason === "user_report" && f.reportedBy).map((f) => f.reportedBy)).size, mem().reviews[c.id] ?? null);
+      const why = hiddenReason(countedReporters(c.id), mem().reviews[c.id]?.status ?? null);
       list.push({ id: c.id, price: c.price, date: c.date, source: c.source, contributor: contributorId(c.addedBy), url: c.url, addedBy: c.addedBy, hidden: why != null, hiddenReason: why });
       byPool.set(id, list);
     }
@@ -480,7 +589,7 @@ class MemoryPricingStore implements PricingStore {
     if (i < 0) return false;
     s.comps.splice(i, 1);
     s.flags = s.flags.filter((f) => f.compId !== compId);
-    delete s.reviews[compId];
+    delete s.reviews[compId]; // the audit log is kept (it has no link to the sale)
     return true;
   }
 
@@ -495,12 +604,26 @@ class MemoryPricingStore implements PricingStore {
     return c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, addedBy: c.addedBy } : null;
   }
 
-  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null) {
+  /** Mirrors the database trigger: no self-reports, 10 reports per rolling 24 hours, `counted` = trusted reporter, "hidden" log row at the 3rd. */
+  async flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<FlagResult> {
     const s = mem();
-    if (reportedBy && s.flags.some((f) => f.compId === compId && f.reportedBy === reportedBy)) return "duplicate" as const;
-    if (!reportedBy && s.flags.some((f) => f.compId === compId && f.reason === reason)) return "duplicate" as const;
-    s.flags.push({ id: randomUUID(), compId, reason, reportedBy, note, createdAt: new Date().toISOString() });
-    return "ok" as const;
+    if (reportedBy && s.flags.some((f) => f.compId === compId && f.reportedBy === reportedBy)) return { status: "duplicate" };
+    if (!reportedBy && s.flags.some((f) => f.compId === compId && f.reason === reason)) return { status: "duplicate" };
+    let counted = false;
+    if (reason === "user_report" && reportedBy) {
+      if (s.comps.some((c) => c.id === compId && c.addedBy === reportedBy)) return { status: "own_sale" };
+      const since = new Date(Date.now() - DAY).toISOString();
+      if (s.flags.filter((f) => f.reportedBy === reportedBy && f.reason === "user_report" && f.createdAt > since).length >= MAX_REPORTS_PER_DAY) return { status: "daily_limit" };
+      counted = isTrustedReporter(s.accounts[reportedBy] ?? "2000-01-01T00:00:00Z", s.comps.filter((c) => c.addedBy === reportedBy && c.source === "manual").length);
+    }
+    s.flags.push({ id: randomUUID(), compId, reason, reportedBy, note, counted, createdAt: new Date().toISOString() });
+    if (counted) {
+      const n = countedReporters(compId);
+      if (n >= REPORTS_TO_HIDE && !s.reviews[compId] && !s.logs.some((l) => l.compId === compId && l.action === "hidden")) {
+        s.logs.push({ id: randomUUID(), compId, action: "hidden", actor: "system", reason: `${n} different trusted reporters reported this sale`, createdAt: new Date().toISOString(), notifiedAt: null, notifyError: null, countedReports: n });
+      }
+    }
+    return { status: "ok", counted };
   }
 
   async countReportsBy(userId: string, sinceIso: string) {
@@ -509,12 +632,53 @@ class MemoryPricingStore implements PricingStore {
 
   async compReportState(compId: string) {
     const s = mem();
-    return { userReports: new Set(s.flags.filter((f) => f.compId === compId && f.reason === "user_report" && f.reportedBy).map((f) => f.reportedBy)).size, review: s.reviews[compId] ?? null };
+    const users = s.flags.filter((f) => f.compId === compId && f.reason === "user_report" && f.reportedBy);
+    return { countedReports: countedReporters(compId), totalReports: new Set(users.map((f) => f.reportedBy)).size, review: s.reviews[compId]?.status ?? null };
   }
 
-  async setCompReview(compId: string, status: "restored" | "removed") {
-    mem().reviews[compId] = status;
+  async setCompReview(compId: string, status: "restored" | "removed", adminId: string) {
+    const s = mem();
+    s.reviews[compId] = { status, source: "admin" };
+    s.logs.push({ id: randomUUID(), compId, action: status, actor: "admin", reason: status === "restored" ? "Admin restored the sale" : "Admin removed the sale", createdAt: new Date().toISOString(), notifiedAt: null, notifyError: null, countedReports: 0 });
+    void adminId;
     return "ok" as const;
+  }
+
+  async listUnnotifiedHides(limit: number): Promise<HideNotice[]> {
+    const s = mem();
+    return s.logs
+      .filter((l) => l.action === "hidden" && !l.notifiedAt)
+      .slice(0, limit)
+      .map((l) => {
+        const c = s.comps.find((x) => x.id === l.compId);
+        return { logId: l.id, compId: l.compId, hiddenAt: l.createdAt, countedReports: l.countedReports, sale: c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, price: c.price, date: c.date } : null };
+      });
+  }
+
+  async markHideNotified(logId: string, error: string | null) {
+    const l = mem().logs.find((x) => x.id === logId && x.action === "hidden");
+    if (!l) return;
+    if (error == null) {
+      l.notifiedAt = new Date().toISOString();
+      l.notifyError = null;
+    } else l.notifyError = error;
+  }
+
+  async autoRestoreStale(days = UNREVIEWED_RESTORE_DAYS) {
+    const s = mem();
+    const cutoff = new Date(Date.now() - days * DAY).toISOString();
+    const restored: { compId: string; hiddenSince: string }[] = [];
+    for (const l of [...s.logs]) {
+      if (l.action !== "hidden" || l.createdAt > cutoff || s.reviews[l.compId] || !s.comps.some((c) => c.id === l.compId)) continue;
+      s.reviews[l.compId] = { status: "restored", source: "auto" };
+      s.logs.push({ id: randomUUID(), compId: l.compId, action: "auto_restored", actor: "system", reason: `No admin review within ${days} days; restored automatically`, createdAt: new Date().toISOString(), notifiedAt: null, notifyError: null, countedReports: 0 });
+      restored.push({ compId: l.compId, hiddenSince: l.createdAt });
+    }
+    return { available: true, restored };
+  }
+
+  async listReviewLog(limit: number) {
+    return { available: true, rows: [...mem().logs].reverse().slice(0, limit) };
   }
 
   async listFlaggedSales(limit: number) {
@@ -523,17 +687,22 @@ class MemoryPricingStore implements PricingStore {
     const rows: FlaggedSaleRow[] = ids.slice(0, limit).map((compId) => {
       const list = s.flags.filter((f) => f.compId === compId);
       const users = list.filter((f) => f.reason === "user_report" && f.reportedBy);
-      const userReports = new Set(users.map((f) => f.reportedBy)).size;
+      const countedReports = countedReporters(compId);
       const c = s.comps.find((x) => x.id === compId);
+      const hidden = hiddenReason(countedReports, s.reviews[compId]?.status ?? null);
+      const hiddenAt = s.logs.find((l) => l.compId === compId && l.action === "hidden")?.createdAt ?? null;
       return {
         compId,
         comp: c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, price: c.price, date: c.date, addedByEmail: c.addedBy } : null,
-        userReports,
-        reporterEmails: [...new Set(users.map((f) => f.reportedBy as string))],
-        notes: list.map((f) => f.note).filter((n): n is string => !!n),
+        countedReports,
+        totalReports: new Set(users.map((f) => f.reportedBy)).size,
+        reports: users.map((f) => ({ by: f.reportedBy as string, counted: f.counted, note: f.note, at: f.createdAt })),
         autoFlagged: list.some((f) => f.reason === "auto_out_of_range"),
-        review: s.reviews[compId] ?? null,
-        hidden: hiddenReason(userReports, s.reviews[compId] ?? null),
+        review: s.reviews[compId]?.status ?? null,
+        reviewSource: s.reviews[compId]?.source ?? null,
+        hidden,
+        hiddenAt,
+        autoRestoreAt: hidden === "review" && hiddenAt ? new Date(Date.parse(hiddenAt) + UNREVIEWED_RESTORE_DAYS * DAY).toISOString() : null,
         lastFlaggedAt: list[list.length - 1]!.createdAt,
       };
     });

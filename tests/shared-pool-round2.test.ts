@@ -129,7 +129,7 @@ describe("REQUIRED: a sale older than the age limit isn't counted", () => {
   });
 });
 
-/** A fake store that behaves like the database: the unique constraint on (comp, reporter), distinct reporters. */
+/** A fake store that behaves like the database: the unique constraint on (comp, reporter), distinct reporters. Every reporter is trusted here (trust has its own tests in trusted-reports.test.ts). */
 function fakeStore(comps: Record<string, string | null>) {
   const flags: { compId: string; reportedBy: string; at: number }[] = [];
   const reviews: Record<string, ReviewStatus> = {};
@@ -138,11 +138,11 @@ function fakeStore(comps: Record<string, string | null>) {
     async getCompPool(id) { return id in comps ? { addedBy: comps[id]! } : null; },
     async countReportsBy(userId, sinceIso) { return flags.filter((f) => f.reportedBy === userId && new Date(f.at).toISOString() >= sinceIso).length; },
     async flagComp(compId, _reason, by) {
-      if (flags.some((f) => f.compId === compId && f.reportedBy === by)) return "duplicate";
+      if (flags.some((f) => f.compId === compId && f.reportedBy === by)) return { status: "duplicate" };
       flags.push({ compId, reportedBy: by, at: clock });
-      return "ok";
+      return { status: "ok", counted: true };
     },
-    async compReportState(compId) { return { userReports: new Set(flags.filter((f) => f.compId === compId).map((f) => f.reportedBy)).size, review: reviews[compId] ?? null }; },
+    async compReportState(compId) { const n = new Set(flags.filter((f) => f.compId === compId).map((f) => f.reportedBy)).size; return { countedReports: n, totalReports: n, review: reviews[compId] ?? null }; },
   };
   return { store, flags, reviews, tick: (ms: number) => { clock += ms; }, now: () => clock };
 }
@@ -221,13 +221,42 @@ describe("a hidden sale", () => {
 
 describe("migration 014 (not applied) is add-only and enforces one report per user per sale", () => {
   const sql = read("supabase/migrations/014_price_comp_flags.sql").replace(/--.*$/gm, "");
-  it("unique constraint, review table, no drops, only its own new tables are altered", () => {
+  const NEW_TABLES = ["public.price_comp_flags", "public.price_comp_review", "public.price_comp_review_log"];
+  it("unique constraint, review and log tables, no destructive statements, only its own new tables are altered", () => {
     assert.match(sql, /constraint price_comp_flags_one_report_per_user unique \(comp_id, reported_by\)/);
-    assert.match(sql, /create table if not exists public\.price_comp_review/);
+    assert.match(sql, /create table if not exists public\.price_comp_review\b/);
+    assert.match(sql, /create table if not exists public\.price_comp_review_log/);
     assert.match(sql, /status\s+text not null check \(status in \('restored', 'removed'\)\)/);
     assert.doesNotMatch(sql, /\bdrop\b/i);
-    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.ok(["public.price_comp_flags", "public.price_comp_review"].includes(m[1]!), m[1]);
-    assert.match(sql, /revoke all on public\.price_comp_review from anon, authenticated/);
+    assert.doesNotMatch(sql, /\btruncate\b/i);
+    assert.doesNotMatch(sql, /\bdelete\s+from\b/i);
+    assert.doesNotMatch(sql, /\bupdate\s+public\./i);
+    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.ok(NEW_TABLES.includes(m[1]!), m[1]);
+    for (const m of sql.matchAll(/alter table\s+[\w.]+\s+(\w+ \w+ \w+ \w+)/gi)) assert.equal(m[1]!.toLowerCase(), "enable row level security");
+  });
+  it("RLS is on for every new table, nothing for anon or signed-in users, and no policies grant access", () => {
+    for (const t of NEW_TABLES) {
+      assert.match(sql, new RegExp(`alter table ${t.replace(".", "\\.")}\\s+enable row level security`), t);
+      assert.match(sql, new RegExp(`revoke all on [^;]*${t.replace(".", "\\.")}[^;]* from anon`), `${t} anon`);
+      assert.match(sql, new RegExp(`revoke all on [^;]*${t.replace(".", "\\.")}[^;]* from authenticated`), `${t} authenticated`);
+    }
+    assert.doesNotMatch(sql, /create policy/i, "reports and admin tables are service-role only: no policy for any client");
+    assert.doesNotMatch(sql, /grant\s+(select|insert|update|delete|all)[^;]*\bto\s+(anon|authenticated|public)\b/i);
+  });
+  it("self-reports and the daily limit are enforced in SQL with the same numbers as config", () => {
+    assert.match(sql, /message = 'self_report'/);
+    assert.match(sql, /message = 'daily_report_limit'/);
+    assert.match(sql, new RegExp(`interval '24 hours'\\) >= ${MAX_REPORTS_PER_DAY}\\b`));
+    assert.match(sql, new RegExp(`created_at <= now\\(\\) - interval '${MIN_ACCOUNT_AGE_DAYS} days'`));
+    assert.match(sql, new RegExp(`if n >= ${REPORTS_TO_HIDE} and`));
+    assert.match(sql, /unique index if not exists price_comp_review_log_hidden_uq/);
+  });
+  it("the functions are service-role only", () => {
+    for (const f of ["price_comp_admin_decide\\(uuid, text, uuid\\)", "price_comp_auto_restore\\(integer\\)"]) {
+      assert.match(sql, new RegExp(`revoke all on function public\\.${f}\\s+from public, anon, authenticated`));
+      assert.match(sql, new RegExp(`grant execute on function public\\.${f}\\s+to service_role`));
+    }
+    assert.match(sql, /p_days integer default 14/);
   });
   it("doesn't reuse another migration's number", () => {
     const nums = readdirSync(join(root, "supabase/migrations")).map((f) => f.slice(0, 3));
@@ -241,7 +270,7 @@ describe("copy", () => {
     assert.match(VALUE_SOURCE_SENTENCE_SHARED, /sales you and other collectors add/);
     assert.match(VALUE_FAQ_ANSWER, /Only sales from the last 90 days count/);
     assert.match(VALUE_FAQ_ANSWER, /up to 10 reports a day/);
-    assert.match(VALUE_FAQ_ANSWER, /If 3 different people report the same sale, it is hidden from every value until we review it/);
+    assert.match(VALUE_FAQ_ANSWER, /If 3 different established accounts \(at least 14 days old, with a sale or slab added\) report the same sale, it is hidden from every value until we review it/);
   });
   it("the chart line, the FAQ and Terms say the same thing about where values come from", () => {
     assert.match(read("components/pricing/SlabPricingPanel.tsx"), /VALUE_SOURCE_SENTENCE_SHARED\} Only sales from the last \{MAX_SALE_AGE_DAYS\} days count\./);
