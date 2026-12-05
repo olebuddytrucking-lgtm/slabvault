@@ -38,7 +38,7 @@
 -- (reported_by cascade), so account deletion needs no extra step. Review/log rows keep decided_by/admin_id as null
 -- if that admin account is deleted.
 --
--- NOT APPLIED. Until it runs, the report button says "Reporting isn't switched on yet", auto-flags are skipped and
+-- APPLIED to the shared Supabase project as slabvault_014_price_comp_flags (verified Dec 5, 2026: RLS on, triggers and functions present). If it is ever missing, the report button says "Reporting isn't switched on yet", auto-flags are skipped and
 -- values still compute normally. Needs migration 010 (price_comps) and the existing user_slabs table (and Supabase auth.users).
 -- ─────────────────────────────────────────────────────────────────────────────
 

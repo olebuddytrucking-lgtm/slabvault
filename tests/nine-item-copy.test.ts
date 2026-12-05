@@ -47,8 +47,10 @@ describe("policy copy", () => {
     assert.ok(terms.includes("Price data in SlabVault currently comes from what users enter"));
     assert.ok(terms.includes("PSA and eBay data will be added when available"));
   });
-  it("support has the operator line", () => {
-    assert.ok(read("app/support/page.tsx").includes("Operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company."));
+  it("terms, privacy and support (all LegalShell pages) carry the operator line, once", () => {
+    assert.ok(read("app/legal-shell.tsx").includes("Operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company."));
+    for (const f of ["app/terms/page.tsx", "app/privacy/page.tsx", "app/support/page.tsx"]) assert.ok(read(f).includes("<LegalShell"), f);
+    assert.ok(!read("app/support/page.tsx").includes("Operated by Trever Guilbeau"), "support must not repeat the line LegalShell adds");
   });
 });
 

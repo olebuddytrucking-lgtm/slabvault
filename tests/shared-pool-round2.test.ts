@@ -293,7 +293,19 @@ describe("copy", () => {
   });
   it("the footer no longer carries the operator line, but Terms, Privacy and Support keep the LLC name", () => {
     for (const f of ["components/home/Footer.tsx", "app/calculator/page.tsx", "components/dashboard/DashboardShell.tsx"]) assert.doesNotMatch(read(f), /Operated by|operated by Trever Guilbeau|Consulting LLC/, f);
-    for (const f of ["app/terms/page.tsx", "app/privacy/page.tsx", "app/support/page.tsx"]) assert.match(read(f), /Trever Guilbeau Consulting LLC/, f);
+    // Terms and Privacy name the LLC in their own text; Support (and every legal page) gets it from LegalShell.
+    for (const f of ["app/terms/page.tsx", "app/privacy/page.tsx"]) assert.match(read(f), /Trever Guilbeau Consulting LLC/, f);
+    assert.match(read("app/legal-shell.tsx"), /Operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company\./);
+    for (const f of ["app/terms/page.tsx", "app/privacy/page.tsx", "app/support/page.tsx"]) assert.match(read(f), /<LegalShell/, f);
+  });
+  it("the short footer line is exact on the site, calculator and signed-in dashboard footers, with emails and the not-affiliated and paid-links lines", () => {
+    const line = "© 2026 SlabVault · Adults 18+ · Not financial advice";
+    for (const f of ["components/home/Footer.tsx", "app/calculator/page.tsx", "components/dashboard/DashboardShell.tsx"]) assert.ok(read(f).includes(line), f);
+    const footer = read("components/home/Footer.tsx");
+    assert.match(footer, /SUPPORT_EMAIL/);
+    assert.match(footer, /PRIVACY_EMAIL/);
+    assert.match(footer, /isn&apos;t affiliated with PSA, eBay, Courtyard or Fanatics/);
+    assert.match(footer, /Some links are paid links/);
   });
   it("the Courtyard disclaimer stays", () => {
     assert.ok(read("config/fees.ts").includes("Courtyard's instant buyback is a separate offer and is not included here."));
