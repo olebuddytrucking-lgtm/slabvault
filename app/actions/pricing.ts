@@ -11,7 +11,7 @@ import type { SlabPricing } from "@/lib/pricing/types";
 import { COMP_LIMITS, COMP_MAX_AGE_DAYS as MAX_AGE_DAYS } from "@/lib/pricing/limits";
 import type { ActionResult } from "@/types/database";
 import { othersReference, outsideNormalRange } from "@/lib/pricing/fairValue";
-import { MAX_REPORTS_PER_DAY } from "@/config/pricing-pool";
+import { submitReport } from "@/lib/pricing/report-rules";
 import type { PricingStore } from "@/lib/pricing/store";
 
 
@@ -163,21 +163,20 @@ const ReportSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
-/** "Report this sale": puts someone else's entered sale on the admin review list. */
-export async function reportManualComp(input: z.input<typeof ReportSchema>): Promise<ActionResult<{ reported: boolean }>> {
+/**
+ * "Report this sale": one report per user per sale, never your own sale, MAX_REPORTS_PER_DAY a day.
+ * REPORTS_TO_HIDE different users hide the sale from every value until an admin restores or removes it
+ * (rules in lib/pricing/report-rules.ts; the one-report rule is also a unique constraint in migration 014).
+ */
+export async function reportManualComp(input: z.input<typeof ReportSchema>): Promise<ActionResult<{ reported: boolean; hidden: boolean }>> {
   const parsed = ReportSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid report" };
   try {
     const { userId } = await requireSession();
-    const pricing = await getPricingStore();
-    const comp = await pricing.getCompPool(parsed.data.compId);
-    if (!comp) return { ok: false, error: "Sale not found." };
-    if (comp.addedBy === userId) return { ok: false, error: "That's your own sale. You can delete it instead." };
-    const recent = await pricing.countReportsBy(userId, new Date(Date.now() - 86_400_000).toISOString());
-    if (recent >= MAX_REPORTS_PER_DAY) return { ok: false, error: "You've sent a lot of reports today. Please try again tomorrow." };
-    const res = await pricing.flagComp(parsed.data.compId, "user_report", userId, parsed.data.note ?? null);
-    if (res === "unavailable") return { ok: false, error: "Reporting isn't switched on yet. Please email support instead." };
-    return { ok: true, data: { reported: true } };
+    const res = await submitReport(await getPricingStore(), { compId: parsed.data.compId, reporterId: userId, note: parsed.data.note ?? null });
+    if (!res.ok) return { ok: false, error: res.error };
+    revalidatePath("/");
+    return { ok: true, data: { reported: true, hidden: res.hidden } };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }

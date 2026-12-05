@@ -206,11 +206,11 @@ describe("abuse brakes", () => {
     assert.equal(outsideNormalRange(199, ref), false);
     assert.equal(outsideNormalRange(500, null), false, "no other collectors yet: nothing to compare");
   });
-  it("report and auto-flag storage is an add-only new table (migration 012, not applied)", () => {
-    const sql = read("supabase/migrations/012_price_comp_flags.sql").replace(/--.*$/gm, "");
+  it("report and auto-flag storage is an add-only new table (migration 014, not applied)", () => {
+    const sql = read("supabase/migrations/014_price_comp_flags.sql").replace(/--.*$/gm, "");
     assert.match(sql, /create table if not exists public\.price_comp_flags/);
     assert.doesNotMatch(sql, /\bdrop\b/i);
-    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.equal(m[1], "public.price_comp_flags");
+    for (const m of sql.matchAll(/alter table\s+([\w.]+)/gi)) assert.ok(["public.price_comp_flags", "public.price_comp_review"].includes(m[1]!), m[1]);
   });
   it("Report this sale button and admin list exist; the 3-per-collector cap stays", () => {
     assert.match(read("components/pricing/SlabPricingPanel.tsx"), /aria-label="Report this sale"/);

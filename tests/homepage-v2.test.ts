@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildEpnLink, normalizeEbayItemUrl } from "../lib/affiliate/ebay";
 import { asSection, buildAffiliateUrl, isAffiliateUrl, playSafeHref, validPastedLink } from "../lib/affiliate";
 import { FAQ_ITEMS, VALUE_FAQ_ANSWER, faqItemsFor } from "../components/home/Faq";
-import { VALUE_SOURCE_SENTENCE } from "../lib/value-source";
+import { VALUE_SOURCE_SENTENCE, VALUE_SOURCE_SENTENCE_SHARED } from "../lib/value-source";
 import { discountPct } from "../lib/deals/discount";
 import { holdsFoundingSeat, seatsLeftFrom } from "../lib/founding-rules";
 import { CONFIG_FEE_RULES, ESTIMATED_MOVE_IN_COST, MOVE_IN_ESTIMATE_LABEL, PLATFORM_FEES, tierRuleText } from "../config/fees";
@@ -331,9 +331,11 @@ describe("recheck Dec 3 copy", () => {
     }
     const homeText = [...PLAN_FEATURES.free, ...PLAN_FEATURES.pro, ...PLAN_FEATURES.flipper, ...COMING_SOON_FEATURES].map((f) => `${f.text} ${f.note ?? ""}`).join(" ") + FEATURE_CARDS.map((c) => c.line).join(" ");
     assert.equal(homeText.split("Live eBay prices are coming soon.").length - 1, 0);
-    // FAQ: exactly once.
-    assert.equal(VALUE_FAQ_ANSWER.split(SENTENCE).length - 1, 1);
-    assert.ok(VALUE_FAQ_ANSWER.startsWith(SENTENCE));
+    // FAQ: exactly once, in the Terms wording ("sales you and other collectors add"), the same sentence the Terms and the chart line use.
+    const SHARED = "Right now, values come from what you paid, a value you set, or sales you and other collectors add. Live eBay prices are coming soon.";
+    assert.equal(VALUE_SOURCE_SENTENCE_SHARED, SHARED);
+    assert.equal(VALUE_FAQ_ANSWER.split(SHARED).length - 1, 1);
+    assert.ok(VALUE_FAQ_ANSWER.startsWith(SHARED));
     // Signed-in and terms pages keep it.
     for (const f of ["app/terms/page.tsx", "components/dashboard/DashboardShell.tsx", "components/pricing/SlabPricingPanel.tsx", "components/dashboard/AddSlabModal.tsx"]) {
       assert.match(read(f), /VALUE_SOURCE_SENTENCE/, f);

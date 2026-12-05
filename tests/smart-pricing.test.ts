@@ -73,11 +73,11 @@ describe("fair value", () => {
     assert.equal(r.n, 3);
     assert.equal(r.basis, "sales");
   });
-  it("widens to 180 days when there are fewer than 3, and ignores anything older", () => {
-    const r = computeFairValue({ comps: [comp(100, 10), comp(110, 20), comp(120, 150), comp(130, 170), comp(999, 400)], today: TODAY });
-    assert.equal(r.windowDays, 180);
-    assert.equal(r.n, 4);
-    assert.equal(r.value, 115);
+  it("never widens the window: with fewer than 3 collectors in 90 days there is no shared value, and older sales are ignored", () => {
+    const r = computeFairValue({ comps: [comp(100, 10), comp(110, 20), comp(120, 150), comp(130, 170), comp(999, 400)], today: TODAY, costBasis: 80 });
+    assert.equal(r.windowDays, 90);
+    assert.equal(r.basis, "cost_basis");
+    assert.equal(r.n, 0);
   });
   it("drops outliers with Tukey fences (inclusive) and shows them separately", () => {
     const r = computeFairValue({ comps: [comp(98), comp(99), comp(100), comp(101), comp(102), comp(500)], today: TODAY });

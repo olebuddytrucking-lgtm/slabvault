@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LegalShell } from "@/app/legal-shell";
 import { PRIVACY_EMAIL } from "@/lib/constants";
 import { isLegacyModeEnabled } from "@/lib/env";
+import { MAX_SALE_AGE_DAYS, REPORTS_TO_HIDE } from "@/config/pricing-pool";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — SlabVault",
@@ -16,7 +17,7 @@ const CONTACT = PRIVACY_EMAIL;
 export default function PrivacyPage() {
   const legacy = isLegacyModeEnabled();
   return (
-    <LegalShell title="Privacy Policy" updated="December 3, 2026">
+    <LegalShell title="Privacy Policy" updated="December 4, 2026">
       <p>SlabVault is a graded-card portfolio app operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. It helps you track slabs across vaults and estimate what you would take home after fees. This page explains what we collect, why, and how to delete it.</p>
 
       <h2>What we collect</h2>
@@ -48,6 +49,9 @@ export default function PrivacyPage() {
         <li>To manage a paid plan if you have one.</li>
         <li>To count visits and which pages are viewed, using Vercel Web Analytics, a cookieless first-party service. The data is aggregated, is not used to identify you, and is not used for advertising or cross-site tracking.</li>
       </ul>
+
+      <h2>Sales you enter are shared anonymously</h2>
+      <p>When you add a sold price for a card, other SlabVault users can see it as a price and a date only. They never see who added it, and they never see your name, email, account or link. Only sales from the last {MAX_SALE_AGE_DAYS} days count toward a value. If {REPORTS_TO_HIDE} different people report a sale, it is hidden from values until we review it.</p>
 
       <h2>Third parties</h2>
       <ul>
@@ -90,6 +94,7 @@ export default function PrivacyPage() {
       <h2>What we don&apos;t do</h2>
       <ul>
         <li>We do not sell or rent your personal information.</li>
+        <li>We do not show other users who added a sale. Sales you enter are shared as a price and a date only.</li>
         <li>We do not show ads or use your data to track you across other companies&apos; apps or websites.</li>
       </ul>
 

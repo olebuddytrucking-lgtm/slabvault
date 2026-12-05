@@ -15,7 +15,8 @@ export function toPublicComps(comps: StoredComp[], r: FairValueResult, viewerId:
   // Sales from accounts too new to count are hidden from others too.
   const shared = r.basis === "sales";
   return [...comps]
-    .filter((c) => (c.addedBy != null && c.addedBy === viewerId) || (shared && c.eligible !== false))
+    // Hidden sales (reported or removed) never reach anyone but the person who added them.
+    .filter((c) => (c.addedBy != null && c.addedBy === viewerId) || (shared && c.eligible !== false && !c.hidden))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
     .map((c) => {
       const mine = c.addedBy != null && c.addedBy === viewerId;
@@ -29,6 +30,7 @@ export function toPublicComps(comps: StoredComp[], r: FairValueResult, viewerId:
         used: usedIds.has(c.id),
         url: mine ? c.url : null,
         reportable: !mine && c.source === "manual",
+        hidden: mine ? c.hiddenReason ?? null : null,
       };
     });
 }

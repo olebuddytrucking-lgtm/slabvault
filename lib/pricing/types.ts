@@ -17,6 +17,8 @@ export interface PublicComp {
   url: string | null;
   /** The viewer can report this sale (someone else's entered sale). */
   reportable: boolean;
+  /** Only ever set on the viewer's own sales: reports or an admin took it out of every value. */
+  hidden: "review" | "removed" | null;
 }
 
 export interface PricingSummary {
@@ -29,7 +31,7 @@ export interface PricingSummary {
   n: number;
   /** Different collectors behind the value (a count only; never who they are). */
   collectors: number;
-  windowDays: 90 | 180;
+  windowDays: number;
   basis: ValueBasis;
 }
 
@@ -65,7 +67,7 @@ export interface WantGradeValue {
   confidence: Confidence;
   n: number;
   collectors: number;
-  windowDays: 90 | 180;
+  windowDays: number;
 }
 
 export interface WantListItem extends WantRow {

@@ -172,7 +172,7 @@ export default async function CalculatorPage() {
       </section>
 
       <footer className="mt-16 text-center text-xs text-slate-600">
-        SlabVault is operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company. Informational only, not financial advice.
+        Informational only, not financial advice.
         <span className="mt-2 block">
           Support: <a className="hover:text-slate-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> · Privacy: <a className="hover:text-slate-400 hover:underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>
         </span>

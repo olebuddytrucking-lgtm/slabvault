@@ -16,6 +16,7 @@ import type { AlertSettings, WantAlertRow, WantRow } from "@/lib/pricing/types";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountOldEnough } from "@/lib/pricing/account-age";
+import { hiddenReason, type HiddenReason, type ReviewStatus } from "@/lib/pricing/report-rules";
 
 export const MISSING_TABLE = /does not exist|schema cache|relation .* does not exist|PGRST205|42P01/i;
 
@@ -36,6 +37,8 @@ export interface PoolRef {
 export interface StoredComp extends PriceComp {
   url: string | null;
   addedBy: string | null;
+  /** Why the sale is hidden from values (reports or an admin), if it is. Only the adder sees this. */
+  hiddenReason?: HiddenReason;
 }
 
 export interface NewManualComp {
@@ -52,17 +55,19 @@ export type WantInsert = Omit<WantRow, "id" | "created_at">;
 
 export type CompFlagReason = "auto_out_of_range" | "user_report";
 
-/** Admin-only review row (never sent to regular users). */
-export interface CompFlagRow {
-  id: string;
+/** Admin-only review row: one flagged sale with everything that was said about it (never sent to regular users). */
+export interface FlaggedSaleRow {
   compId: string;
-  reason: CompFlagReason;
-  note: string | null;
-  createdAt: string;
-  reporterEmail: string | null;
   comp: { cardKey: string; grader: string; grade: number; price: number; date: string; addedByEmail: string | null } | null;
+  /** Different users who reported it. */
+  userReports: number;
+  reporterEmails: string[];
+  notes: string[];
+  autoFlagged: boolean;
+  review: ReviewStatus;
+  hidden: HiddenReason;
+  lastFlaggedAt: string;
 }
-
 
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = { under_value_pct: 10, email_alerts: true };
 
@@ -75,10 +80,15 @@ export interface PricingStore {
   countUserComps(userId: string, sinceIso: string, pool?: PoolRef): Promise<number>;
   /** Pool of one stored comp (for reports). null when it doesn't exist or isn't an entered sale. */
   getCompPool(compId: string): Promise<(PoolRef & { addedBy: string | null }) | null>;
-  /** Report or auto-flag a sale for admin review. "unavailable" before migration 012. */
+  /** Report or auto-flag a sale for admin review. "unavailable" before migration 014. */
   flagComp(compId: string, reason: CompFlagReason, reportedBy: string | null, note: string | null): Promise<"ok" | "duplicate" | "unavailable">;
   countReportsBy(userId: string, sinceIso: string): Promise<number>;
-  listFlags(limit: number): Promise<{ available: boolean; rows: CompFlagRow[] }>;
+  /** Distinct users who reported the sale, and the admin decision if any. */
+  compReportState(compId: string): Promise<{ userReports: number; review: ReviewStatus }>;
+  /** Flagged sales, newest flag first, one row per sale. */
+  listFlaggedSales(limit: number): Promise<{ available: boolean; rows: FlaggedSaleRow[] }>;
+  /** Admin decision: restore a hidden sale, or remove it for good (it stays in the table, hidden, for the record). */
+  setCompReview(compId: string, status: "restored" | "removed", adminId: string): Promise<"ok" | "unavailable">;
 
   listWants(userId: string): Promise<{ available: boolean; rows: WantRow[] }>;
   insertWant(row: WantInsert): Promise<WantRow>;
@@ -117,6 +127,7 @@ class SupabasePricingStore implements PricingStore {
       throw new Error(`Couldn't load sales: ${error.message}`);
     }
     const eligible = await this.eligibleAccounts([...new Set((data ?? []).map((r) => r.added_by).filter((x): x is string => !!x))]);
+    const hidden = await this.hiddenStates(keys.slice(0, 500));
     for (const r of data ?? []) {
       const id = poolId(r.card_key, r.grader, num(r.grade));
       if (!wanted.has(id)) continue;
@@ -130,10 +141,53 @@ class SupabasePricingStore implements PricingStore {
         url: r.source_url ?? null,
         addedBy: r.added_by ?? null,
         eligible: r.added_by ? eligible.has(r.added_by) : true,
+        hidden: hidden.has(r.id),
+        hiddenReason: hidden.get(r.id) ?? null,
       });
       byPool.set(id, list);
     }
     return { available: true, byPool };
+  }
+
+  /** Sale id -> why it's hidden, for the sales of these cards. Empty before migration 014 (nothing can be reported yet). */
+  private async hiddenStates(cardKeys: string[]): Promise<Map<string, Exclude<HiddenReason, null>>> {
+    const out = new Map<string, Exclude<HiddenReason, null>>();
+    if (cardKeys.length === 0) return out;
+    const reporters = new Map<string, Set<string>>();
+    const review = new Map<string, ReviewStatus>();
+    const flags = await this.admin.from("price_comp_flags").select("comp_id, reported_by, price_comps!inner(card_key)").eq("reason", "user_report").in("price_comps.card_key", cardKeys).limit(20000);
+    if (flags.error) {
+      if (!MISSING_TABLE.test(flags.error.message)) console.warn("[pricing] report check failed:", flags.error.message);
+      return out;
+    }
+    for (const f of (flags.data ?? []) as unknown as { comp_id: string; reported_by: string | null }[]) {
+      if (!f.reported_by) continue;
+      const set = reporters.get(f.comp_id) ?? new Set<string>();
+      set.add(f.reported_by);
+      reporters.set(f.comp_id, set);
+    }
+    const rev = await this.admin.from("price_comp_review").select("comp_id, status, price_comps!inner(card_key)").in("price_comps.card_key", cardKeys).limit(20000);
+    if (!rev.error) for (const r of (rev.data ?? []) as unknown as { comp_id: string; status: ReviewStatus }[]) review.set(r.comp_id, r.status);
+    else if (!MISSING_TABLE.test(rev.error.message)) console.warn("[pricing] review check failed:", rev.error.message);
+    for (const id of new Set([...reporters.keys(), ...review.keys()])) {
+      const why = hiddenReason(reporters.get(id)?.size ?? 0, review.get(id) ?? null);
+      if (why) out.set(id, why);
+    }
+    return out;
+  }
+
+  async compReportState(compId: string) {
+    const { data } = await this.admin.from("price_comp_flags").select("reported_by").eq("comp_id", compId).eq("reason", "user_report");
+    const userReports = new Set((data ?? []).map((r) => r.reported_by as string | null).filter((x): x is string => !!x)).size;
+    const { data: rev } = await this.admin.from("price_comp_review").select("status").eq("comp_id", compId).maybeSingle();
+    return { userReports, review: ((rev?.status as ReviewStatus | undefined) ?? null) };
+  }
+
+  async setCompReview(compId: string, status: "restored" | "removed", adminId: string) {
+    const { error } = await this.admin.from("price_comp_review").upsert({ comp_id: compId, status, decided_by: adminId, decided_at: new Date().toISOString() }, { onConflict: "comp_id" });
+    if (!error) return "ok" as const;
+    if (MISSING_TABLE.test(error.message)) return "unavailable" as const;
+    throw new Error(`Couldn't save the decision: ${error.message}`);
   }
 
   /** Account ids old enough to count (profiles.created_at). Fails closed: on error nobody's sales count toward shared values. */
@@ -170,40 +224,49 @@ class SupabasePricingStore implements PricingStore {
     return count ?? 0;
   }
 
-  async listFlags(limit: number) {
+  async listFlaggedSales(limit: number) {
     const { data, error } = await this.admin
       .from("price_comp_flags")
-      .select("id, comp_id, reason, note, created_at, reported_by, price_comps(card_key, grader, grade, sale_price, sale_date, added_by)")
+      .select("comp_id, reason, note, created_at, reported_by, price_comps(card_key, grader, grade, sale_price, sale_date, added_by)")
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .limit(5000);
     if (error) {
       if (MISSING_TABLE.test(error.message)) return { available: false, rows: [] };
       throw new Error(`Couldn't load flags: ${error.message}`);
     }
-    const rows = (data ?? []) as unknown as {
-      id: string; comp_id: string; reason: CompFlagReason; note: string | null; created_at: string; reported_by: string | null;
-      price_comps: { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string; added_by: string | null } | null;
-    }[];
-    const ids = [...new Set(rows.flatMap((r) => [r.reported_by, r.price_comps?.added_by]).filter((x): x is string => !!x))];
+    type Raw = { comp_id: string; reason: CompFlagReason; note: string | null; created_at: string; reported_by: string | null; price_comps: { card_key: string; grader: string; grade: number; sale_price: number; sale_date: string; added_by: string | null } | null };
+    const raw = (data ?? []) as unknown as Raw[];
+    const ids = [...new Set(raw.flatMap((r) => [r.reported_by, r.price_comps?.added_by]).filter((x): x is string => !!x))];
     const emails = new Map<string, string | null>();
-    if (ids.length) {
-      const { data: profs } = await this.admin.from("profiles").select("id, email").in("id", ids);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: profs } = await this.admin.from("profiles").select("id, email").in("id", ids.slice(i, i + 200));
       for (const p of profs ?? []) emails.set(p.id as string, (p.email as string | null) ?? null);
     }
-    return {
-      available: true,
-      rows: rows.map((r) => ({
-        id: r.id,
-        compId: r.comp_id,
-        reason: r.reason,
-        note: r.note,
-        createdAt: r.created_at,
-        reporterEmail: r.reported_by ? emails.get(r.reported_by) ?? null : null,
-        comp: r.price_comps
-          ? { cardKey: r.price_comps.card_key, grader: r.price_comps.grader, grade: num(r.price_comps.grade), price: num(r.price_comps.sale_price), date: String(r.price_comps.sale_date).slice(0, 10), addedByEmail: r.price_comps.added_by ? emails.get(r.price_comps.added_by) ?? null : null }
-          : null,
-      })),
-    };
+    const compIds = [...new Set(raw.map((r) => r.comp_id))];
+    const reviews = new Map<string, ReviewStatus>();
+    for (let i = 0; i < compIds.length; i += 200) {
+      const { data: rev } = await this.admin.from("price_comp_review").select("comp_id, status").in("comp_id", compIds.slice(i, i + 200));
+      for (const r of rev ?? []) reviews.set(r.comp_id as string, r.status as ReviewStatus);
+    }
+    const bySale = new Map<string, Raw[]>();
+    for (const r of raw) bySale.set(r.comp_id, [...(bySale.get(r.comp_id) ?? []), r]);
+    const rows: FlaggedSaleRow[] = [...bySale.entries()].map(([compId, list]) => {
+      const users = list.filter((r) => r.reason === "user_report" && r.reported_by);
+      const userReports = new Set(users.map((r) => r.reported_by)).size;
+      const c = list[0]!.price_comps;
+      return {
+        compId,
+        comp: c ? { cardKey: c.card_key, grader: c.grader, grade: num(c.grade), price: num(c.sale_price), date: String(c.sale_date).slice(0, 10), addedByEmail: c.added_by ? emails.get(c.added_by) ?? null : null } : null,
+        userReports,
+        reporterEmails: [...new Set(users.map((r) => emails.get(r.reported_by!) ?? "unknown"))],
+        notes: list.map((r) => r.note).filter((n): n is string => !!n),
+        autoFlagged: list.some((r) => r.reason === "auto_out_of_range"),
+        review: reviews.get(compId) ?? null,
+        hidden: hiddenReason(userReports, reviews.get(compId) ?? null),
+        lastFlaggedAt: list[0]!.created_at,
+      };
+    });
+    return { available: true, rows: rows.sort((a, b) => b.lastFlaggedAt.localeCompare(a.lastFlaggedAt)).slice(0, limit) };
   }
 
   async insertManualComp(row: NewManualComp) {
@@ -342,6 +405,7 @@ interface MemoryPricingState {
   settings: Record<string, AlertSettings>;
   alerts: (WantAlertRow & { user_id: string })[];
   flags: { id: string; compId: string; reason: CompFlagReason; reportedBy: string | null; note: string | null; createdAt: string }[];
+  reviews: Record<string, "restored" | "removed">;
 }
 
 const g = globalThis as unknown as { __slabvaultPricing?: MemoryPricingState };
@@ -377,8 +441,9 @@ function seedDemoComps(): MemoryPricingState["comps"] {
 }
 
 function mem(): MemoryPricingState {
-  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [], flags: [] };
+  if (!g.__slabvaultPricing) g.__slabvaultPricing = { comps: seedDemoComps(), wants: [], settings: {}, alerts: [], flags: [], reviews: {} };
   g.__slabvaultPricing.flags ??= [];
+  g.__slabvaultPricing.reviews ??= {};
   return g.__slabvaultPricing;
 }
 
@@ -392,7 +457,8 @@ class MemoryPricingStore implements PricingStore {
       const id = poolId(c.cardKey, c.grader, c.grade);
       if (!wanted.has(id) || c.date < sinceDate || c.source === "ebay_sold") continue;
       const list = byPool.get(id) ?? [];
-      list.push({ id: c.id, price: c.price, date: c.date, source: c.source, contributor: contributorId(c.addedBy), url: c.url, addedBy: c.addedBy });
+      const why = hiddenReason(new Set(mem().flags.filter((f) => f.compId === c.id && f.reason === "user_report" && f.reportedBy).map((f) => f.reportedBy)).size, mem().reviews[c.id] ?? null);
+      list.push({ id: c.id, price: c.price, date: c.date, source: c.source, contributor: contributorId(c.addedBy), url: c.url, addedBy: c.addedBy, hidden: why != null, hiddenReason: why });
       byPool.set(id, list);
     }
     return { available: true, byPool };
@@ -414,6 +480,7 @@ class MemoryPricingStore implements PricingStore {
     if (i < 0) return false;
     s.comps.splice(i, 1);
     s.flags = s.flags.filter((f) => f.compId !== compId);
+    delete s.reviews[compId];
     return true;
   }
 
@@ -440,11 +507,35 @@ class MemoryPricingStore implements PricingStore {
     return mem().flags.filter((f) => f.reportedBy === userId && f.createdAt >= sinceIso).length;
   }
 
-  async listFlags(limit: number) {
+  async compReportState(compId: string) {
     const s = mem();
-    const rows: CompFlagRow[] = [...s.flags].reverse().slice(0, limit).map((f) => {
-      const c = s.comps.find((x) => x.id === f.compId);
-      return { id: f.id, compId: f.compId, reason: f.reason, note: f.note, createdAt: f.createdAt, reporterEmail: f.reportedBy, comp: c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, price: c.price, date: c.date, addedByEmail: c.addedBy } : null };
+    return { userReports: new Set(s.flags.filter((f) => f.compId === compId && f.reason === "user_report" && f.reportedBy).map((f) => f.reportedBy)).size, review: s.reviews[compId] ?? null };
+  }
+
+  async setCompReview(compId: string, status: "restored" | "removed") {
+    mem().reviews[compId] = status;
+    return "ok" as const;
+  }
+
+  async listFlaggedSales(limit: number) {
+    const s = mem();
+    const ids = [...new Set([...s.flags].reverse().map((f) => f.compId))];
+    const rows: FlaggedSaleRow[] = ids.slice(0, limit).map((compId) => {
+      const list = s.flags.filter((f) => f.compId === compId);
+      const users = list.filter((f) => f.reason === "user_report" && f.reportedBy);
+      const userReports = new Set(users.map((f) => f.reportedBy)).size;
+      const c = s.comps.find((x) => x.id === compId);
+      return {
+        compId,
+        comp: c ? { cardKey: c.cardKey, grader: c.grader, grade: c.grade, price: c.price, date: c.date, addedByEmail: c.addedBy } : null,
+        userReports,
+        reporterEmails: [...new Set(users.map((f) => f.reportedBy as string))],
+        notes: list.map((f) => f.note).filter((n): n is string => !!n),
+        autoFlagged: list.some((f) => f.reason === "auto_out_of_range"),
+        review: s.reviews[compId] ?? null,
+        hidden: hiddenReason(userReports, s.reviews[compId] ?? null),
+        lastFlaggedAt: list[list.length - 1]!.createdAt,
+      };
     });
     return { available: true, rows };
   }

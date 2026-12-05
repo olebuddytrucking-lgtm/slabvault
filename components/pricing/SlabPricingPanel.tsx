@@ -11,7 +11,10 @@ import { NOT_ENOUGH_SALES, valueLabel, valueSubline } from "@/lib/pricing/fairVa
 import { MIN_COLLECTORS_FOR_SHARED_VALUE } from "@/config/pricing-pool";
 import type { SlabPricing } from "@/lib/pricing/types";
 import { formatUsd } from "@/lib/utils";
-import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
+import { VALUE_SOURCE_SENTENCE_SHARED } from "@/lib/value-source";
+import { MAX_SALE_AGE_DAYS } from "@/config/pricing-pool";
+
+const SALES_PREVIEW_ROWS = 4;
 
 const todayIso = () => {
   const d = new Date();
@@ -26,6 +29,7 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [price, setPrice] = useState("");
   const [date, setDate] = useState(todayIso());
   const [url, setUrl] = useState("");
@@ -63,7 +67,10 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
 
   const report = (id: string) => {
     if (!confirm("Report this sale as wrong or fake? We'll review it. The person who added it isn't told who reported it.")) return;
-    act.run(() => reportManualComp({ compId: id }), { success: "Thanks. We'll review that sale." });
+    act.run(() => reportManualComp({ compId: id }), {
+      success: (d) => (d.hidden ? "Thanks. Enough people reported this sale that it's now hidden from values while we review it." : "Thanks. We'll review that sale."),
+      onSuccess: () => void load(),
+    });
   };
 
   if (loading && !data) {
@@ -84,6 +91,8 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
   }
 
   const mine = data.comps.filter((c) => c.mine);
+  const rows = [...data.comps].reverse();
+  const visibleRows = showAll ? rows : rows.slice(0, SALES_PREVIEW_ROWS);
   const medianForChart = data.basis === "sales" || data.basis === "own_sales" ? data.value : null;
 
   return (
@@ -109,18 +118,20 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
         <>
           <CompsChart comps={data.comps} median={medianForChart} windowDays={data.windowDays} />
           {data.comps.length > 0 && (
-            <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-800">
+            <div className="overflow-hidden rounded-lg border border-slate-800">
+             <div className={showAll ? "max-h-80 overflow-y-auto" : ""} data-testid="sales-list">
               <table className="w-full text-xs">
                 <caption className="sr-only">Recent sales of this card, grade and grader</caption>
                 <tbody className="divide-y divide-slate-800">
-                  {[...data.comps].reverse().map((c) => (
+                  {visibleRows.map((c) => (
                     <tr key={c.id} className={c.used ? "" : "opacity-60"}>
                       <td className="p-2 text-slate-400">{new Date(`${c.date}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC" })}</td>
                       <td className="p-2 text-slate-300">
                         {c.source === "manual" ? "Entered sale" : "Sale"}
                         {c.mine && <span className="ml-1 rounded bg-slate-800 px-1 text-[10px] text-slate-300">You</span>}
                         {c.outlier && <span className="ml-1 text-[10px] text-rose-300">outlier, ignored</span>}
-                        {!c.used && !c.outlier && <span className="ml-1 text-[10px] text-slate-500">not counted</span>}
+                        {c.hidden && <span className="ml-1 text-[10px] text-amber-300">{c.hidden === "removed" ? "removed after review" : "hidden while we review it"}</span>}
+                        {!c.used && !c.outlier && !c.hidden && <span className="ml-1 text-[10px] text-slate-500">not counted</span>}
                       </td>
                       <td className="tabular p-2 text-right text-slate-100">{formatUsd(c.price)}</td>
                       <td className="w-16 p-1 text-right">
@@ -144,13 +155,19 @@ export function SlabPricingPanel({ slabId, gradeLabel }: { slabId: string; grade
                   ))}
                 </tbody>
               </table>
+             </div>
+              {rows.length > SALES_PREVIEW_ROWS && (
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full border-t border-slate-800 py-2 text-xs font-medium text-amber-300 hover:bg-amber-500/5" aria-expanded={showAll}>
+                  {showAll ? "Show fewer" : `Show all ${rows.length} sales`}
+                </button>
+              )}
             </div>
           )}
 
           {!adding ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-500">
-                {mine.length > 0 ? `You've added ${mine.length} sale${mine.length === 1 ? "" : "s"} here. ` : ""}{VALUE_SOURCE_SENTENCE}
+                {mine.length > 0 ? `You've added ${mine.length} sale${mine.length === 1 ? "" : "s"} here. ` : ""}{VALUE_SOURCE_SENTENCE_SHARED} Only sales from the last {MAX_SALE_AGE_DAYS} days count.
               </p>
               <Button size="sm" variant="secondary" className="h-10" onClick={() => setAdding(true)}><Plus />Add a sale</Button>
             </div>

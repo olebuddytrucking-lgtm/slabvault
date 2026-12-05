@@ -1,6 +1,6 @@
 // Pure fair-value math (no I/O). One collector = one vote:
 //  1. Only sales of ONE exact card_key + grader + grade pool (the caller filters), in the last
-//     90 days (180 when fewer than MIN_COLLECTORS collectors have sales in 90).
+//     MAX_SALE_AGE_DAYS (90) days. Older sales never count. Sales hidden after reports never count.
 //  2. Each collector's most recent MAX_SALES_PER_COLLECTOR sales count; their median is their vote.
 //     Sales from accounts under MIN_ACCOUNT_AGE_DAYS don't count toward the shared value.
 //  3. Outlier votes are dropped (fewer than SMALL_POOL_COLLECTORS: over 2x / under 0.5x the median of
@@ -11,6 +11,7 @@
 // Raw sales are never averaged. Nothing in here can see another grade's sales.
 import {
   CONFIDENCE_BY_COLLECTORS,
+  MAX_SALE_AGE_DAYS,
   MAX_SALES_PER_COLLECTOR,
   MIN_COLLECTORS_FOR_SHARED_VALUE,
   OUTLIER_HIGH_X,
@@ -38,6 +39,8 @@ export interface PriceComp {
   mine?: boolean;
   /** False when the account that added it is too new to count toward shared values. Default true. */
   eligible?: boolean;
+  /** True when reports (or an admin) took this sale out of every value. It never counts. */
+  hidden?: boolean;
 }
 
 export interface FairValueInput {
@@ -61,7 +64,8 @@ export interface FairValueResult {
   n: number;
   /** Different collectors behind the value (M). 1 for "your sales only", 0 with no sales. */
   collectors: number;
-  windowDays: 90 | 180;
+  /** How many days back a sale can be and still count (MAX_SALE_AGE_DAYS). */
+  windowDays: number;
   /** Sales used, oldest first (for the chart). */
   used: PriceComp[];
   /** Sales in the window that were ignored as outliers. */
@@ -69,8 +73,6 @@ export interface FairValueResult {
   basis: ValueBasis;
 }
 
-export const PRIMARY_WINDOW_DAYS = 90;
-export const WIDE_WINDOW_DAYS = 180;
 export const MIN_FOR_PRIMARY = MIN_COLLECTORS_FOR_SHARED_VALUE;
 export const DEFAULT_MAX_PER_CONTRIBUTOR = MAX_SALES_PER_COLLECTOR;
 
@@ -215,15 +217,11 @@ const distinctCollectors = (comps: PriceComp[]) => votesOf(comps).length;
 export function computeFairValue(input: FairValueInput): FairValueResult {
   const max = input.maxPerContributor ?? DEFAULT_MAX_PER_CONTRIBUTOR;
   const minCollectors = input.minCollectors ?? MIN_COLLECTORS_FOR_SHARED_VALUE;
-  const valid = input.comps.filter((c) => Number.isFinite(c.price) && c.price > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.date));
+  const valid = input.comps.filter((c) => !c.hidden && Number.isFinite(c.price) && c.price > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.date));
   const shareable = (cs: PriceComp[]) => cs.filter((c) => c.eligible !== false);
 
-  let windowDays: 90 | 180 = PRIMARY_WINDOW_DAYS;
-  let pool = capPerContributor(inWindow(valid, input.today, PRIMARY_WINDOW_DAYS), max);
-  if (distinctCollectors(shareable(pool)) < minCollectors) {
-    windowDays = WIDE_WINDOW_DAYS;
-    pool = capPerContributor(inWindow(valid, input.today, WIDE_WINDOW_DAYS), max);
-  }
+  const windowDays = MAX_SALE_AGE_DAYS;
+  const pool = capPerContributor(inWindow(valid, input.today, windowDays), max);
 
   const { kept, outliers } = splitOutlierVotes(votesOf(shareable(pool)));
   const outlierComps = outliers.flatMap((v) => v.comps);
@@ -249,7 +247,7 @@ export function computeFairValue(input: FairValueInput): FairValueResult {
 
 /** Median of the OTHER collectors' votes (eligible sales, capped), for auto-flagging a new sale. */
 export function othersReference(comps: PriceComp[], today: string, excludeContributor: string | null): number | null {
-  const pool = capPerContributor(inWindow(comps.filter((c) => c.eligible !== false && c.contributor !== excludeContributor), today, WIDE_WINDOW_DAYS));
+  const pool = capPerContributor(inWindow(comps.filter((c) => c.eligible !== false && !c.hidden && c.contributor !== excludeContributor), today, MAX_SALE_AGE_DAYS));
   const votes = votesOf(pool);
   return votes.length ? medianOf(votes.map((v) => v.median).sort((x, y) => x - y)) : null;
 }
