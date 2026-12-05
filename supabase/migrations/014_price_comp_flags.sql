@@ -1,6 +1,6 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 014: shared-sales-pool reports, admin review and audit log
---      (ADD-ONLY: 3 new tables, 4 new functions, 2 new triggers on the new flags table.
+--      (ADD-ONLY: 3 new tables, 6 new functions, 2 new triggers on the new flags table.
 --       No DROP, no TRUNCATE, no DELETE/UPDATE of existing data, and no ALTER of any existing
 --       table or column. The only ALTER statements enable row level security on the new tables.)
 --
@@ -9,7 +9,8 @@
 --                          (reason auto_out_of_range, reported_by null).
 --                          - ONE report per user per sale: a real UNIQUE constraint (comp_id, reported_by).
 --                          - `counted` = the report came from a TRUSTED reporter: an account at least 14 days
---                            old (profiles.created_at) that has added at least one slab or manual sale.
+--                            old (auth.users.created_at, which users can't edit) that has added at least one slab
+--                            or manual sale.
 --                            The database decides it (trigger below); callers cannot set it.
 --                            Only counted reports can hide a sale. Others are kept for admin review.
 --                          - No self-reports and a limit of 10 reports per account in any rolling 24 hours are
@@ -31,14 +32,14 @@
 --     users. A reporter doesn't need to read their own reports (the app shows a confirmation, nothing else).
 --   * All reads and writes go through the server with the service role (which bypasses RLS), and the admin pages
 --     check the admin on the server before they ask for anything.
---   * The 4 functions are executable by the service role only.
+--   * The 6 functions are executable by the service role only (the two trigger functions by no one: triggers don't need it).
 --
 -- Cleanup: rows in price_comp_flags go away with the sale (comp_id cascade) and with the reporter's account
 -- (reported_by cascade), so account deletion needs no extra step. Review/log rows keep decided_by/admin_id as null
 -- if that admin account is deleted.
 --
 -- NOT APPLIED. Until it runs, the report button says "Reporting isn't switched on yet", auto-flags are skipped and
--- values still compute normally. Needs migration 010 (price_comps) and the existing profiles / user_slabs tables.
+-- values still compute normally. Needs migration 010 (price_comps) and the existing user_slabs table (and Supabase auth.users).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- 1. Reports and automatic flags ----------------------------------------------
@@ -101,16 +102,22 @@ revoke all on public.price_comp_flags, public.price_comp_review, public.price_co
 -- 5. Report rules in the database --------------------------------------------------
 -- Before a report is saved: no reporting your own sale, at most 10 reports per account per rolling 24 hours,
 -- and `counted` is worked out here (14+ day old account with at least one slab or manual sale added).
+-- Account age comes from auth.users.created_at (a signed-in user can't change it), so this function is SECURITY
+-- DEFINER to be able to read it; nobody can call it directly (see the revokes at the end).
 -- Keep the numbers in sync with config/pricing-pool.ts (MAX_REPORTS_PER_DAY, MIN_ACCOUNT_AGE_DAYS).
 create or replace function public.price_comp_flag_guard()
 returns trigger
 language plpgsql
+security definer
 set search_path = public, pg_temp
 as $$
 begin
   if new.reason = 'user_report' then
     -- Serialize one reporter's inserts so two parallel requests can't both slip under the daily limit.
     perform pg_advisory_xact_lock(hashtextextended(new.reported_by::text, 0));
+    -- Serialize reports on one sale, so the 2nd and 3rd report arriving together can't both count n = 2 and skip
+    -- the 'hidden' log row (no email, no 14-day auto-restore). The lock is held until this transaction ends.
+    perform pg_advisory_xact_lock(hashtextextended('comp:' || new.comp_id::text, 0));
 
     if exists (select 1 from public.price_comps c where c.id = new.comp_id and c.added_by = new.reported_by) then
       raise exception using errcode = 'P0001', message = 'self_report';
@@ -121,7 +128,7 @@ begin
       raise exception using errcode = 'P0001', message = 'daily_report_limit';
     end if;
 
-    new.counted := exists (select 1 from public.profiles p where p.id = new.reported_by and p.created_at <= now() - interval '14 days')
+    new.counted := exists (select 1 from auth.users u where u.id = new.reported_by and u.created_at <= now() - interval '14 days')
       and (exists (select 1 from public.user_slabs s where s.user_id = new.reported_by)
            or exists (select 1 from public.price_comps c where c.added_by = new.reported_by and c.source = 'manual'));
   else
@@ -218,10 +225,61 @@ begin
 end;
 $$;
 
+-- Safety net for the daily job: any sale with 3 or more counted reports from different users, no review row and no
+-- 'hidden' log row (for example if a race ever slipped past the lock) gets the 'hidden' row now, so the admin email
+-- goes out and the 14-day auto-restore applies. The 14 days run from this moment.
+create or replace function public.price_comp_backfill_hidden()
+returns table (backfilled_comp_id uuid, counted_reports integer)
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  return query
+  with qualifying as (
+    select f.comp_id as cid, count(distinct f.reported_by)::integer as n
+    from public.price_comp_flags f
+    where f.counted and f.reason = 'user_report'
+    group by f.comp_id
+    having count(distinct f.reported_by) >= 3
+  ),
+  missing as (
+    select q.cid, q.n from qualifying q
+    where exists (select 1 from public.price_comps c where c.id = q.cid)
+      and not exists (select 1 from public.price_comp_review r where r.comp_id = q.cid)
+      and not exists (select 1 from public.price_comp_review_log l where l.comp_id = q.cid and l.action = 'hidden')
+  ),
+  added as (
+    insert into public.price_comp_review_log (comp_id, action, actor, reason, details)
+    select m.cid, 'hidden', 'system', m.n || ' different trusted reporters reported this sale (found by the daily check)',
+           jsonb_build_object('counted_reports', m.n, 'backfilled', true)
+    from missing m
+    on conflict do nothing
+    returning comp_id
+  )
+  select m.cid, m.n from missing m join added a on a.comp_id = m.cid;
+end;
+$$;
+
+-- Which of these accounts are at least p_days days old, by auth.users.created_at. Used to decide whose sales count
+-- toward shared values. SECURITY DEFINER because auth.users isn't readable through the normal API.
+create or replace function public.price_comp_old_enough_accounts(p_ids uuid[], p_days integer default 14)
+returns table (account_id uuid)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select u.id from auth.users u where u.id = any (p_ids) and u.created_at <= now() - make_interval(days => p_days);
+$$;
+
 -- Functions: service role only (revoked from everyone else, including the default PUBLIC grant).
 revoke all on function public.price_comp_flag_guard()                       from public, anon, authenticated;
 revoke all on function public.price_comp_flag_after_insert()                from public, anon, authenticated;
 revoke all on function public.price_comp_admin_decide(uuid, text, uuid)     from public, anon, authenticated;
 revoke all on function public.price_comp_auto_restore(integer)              from public, anon, authenticated;
+revoke all on function public.price_comp_backfill_hidden()                  from public, anon, authenticated;
+revoke all on function public.price_comp_old_enough_accounts(uuid[], integer) from public, anon, authenticated;
 grant execute on function public.price_comp_admin_decide(uuid, text, uuid)  to service_role;
 grant execute on function public.price_comp_auto_restore(integer)           to service_role;
+grant execute on function public.price_comp_backfill_hidden()               to service_role;
+grant execute on function public.price_comp_old_enough_accounts(uuid[], integer) to service_role;

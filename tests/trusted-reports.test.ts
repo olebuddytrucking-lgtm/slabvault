@@ -26,7 +26,7 @@ for (const k of Object.keys(process.env)) if (k.includes("SUPABASE") || k === "C
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const DAY = 86_400_000;
-const mem = () => (globalThis as unknown as { __slabvaultPricing: { accounts: Record<string, string>; logs: { createdAt: string; action: string }[]; reviews: Record<string, unknown> } }).__slabvaultPricing;
+const mem = () => (globalThis as unknown as { __slabvaultPricing: { accounts: Record<string, string>; logs: { createdAt: string; action: string; compId: string }[]; reviews: Record<string, unknown> } }).__slabvaultPricing;
 
 let store: PricingStore;
 let n = 0;
@@ -39,7 +39,8 @@ beforeEach(async () => {
 /** A user with an account `ageDays` old who has added `sales` sales (so they have "added something"). */
 async function user(id: string, ageDays: number, sales: number) {
   mem().accounts[id] = new Date(Date.now() - ageDays * DAY).toISOString();
-  for (let i = 0; i < sales; i++) await store.insertManualComp({ cardKey: `own-${id}`, grader: "PSA", grade: 10, salePrice: 100 + i, saleDate: new Date().toISOString().slice(0, 10), sourceUrl: null, addedBy: id });
+  const have = await store.countUserComps(id, "2000-01-01");
+  for (let i = have; i < sales; i++) await store.insertManualComp({ cardKey: `own-${id}`, grader: "PSA", grade: 10, salePrice: 100 + i, saleDate: new Date().toISOString().slice(0, 10), sourceUrl: null, addedBy: id });
 }
 const trusted = (id: string) => user(id, MIN_ACCOUNT_AGE_DAYS + 1, 1);
 const newbie = (id: string) => user(id, 2, 1);
@@ -272,6 +273,102 @@ describe("auto-restore after 14 days", () => {
     const { GET } = await import("../app/api/cron/review-hidden-sales/route");
     assert.equal((await GET(new NextRequest("http://localhost/api/cron/review-hidden-sales"))).status, 401);
     assert.equal((await GET(new NextRequest("http://localhost/api/cron/review-hidden-sales", { headers: { authorization: "Bearer nope" } }))).status, 401);
+  });
+});
+
+describe("daily backfill of missing 'hidden' log rows (race safety net)", () => {
+  const ADMIN = "admin@example.com";
+  /** 3 trusted reports, then delete the 'hidden' log row, as if two concurrent reports had both counted n = 2 and skipped it. */
+  const hiddenWithoutLogRow = async () => {
+    const s = await aSale();
+    for (const u of ["t1", "t2", "t3"]) { await trusted(u); await report(s.id, u); }
+    const logs = mem().logs;
+    logs.splice(0, logs.length, ...logs.filter((l) => !(l.action === "hidden" && l.compId === s.id)));
+    return s;
+  };
+  it("a sale with 3 counted reports and no 'hidden' row gets the row, the admin email, and then the 14-day auto-restore", async () => {
+    const { id } = await hiddenWithoutLogRow();
+    assert.equal((await store.listUnnotifiedHides(10)).length, 0, "nothing queued, so no email would ever go out");
+    assert.equal((await store.autoRestoreStale(UNREVIEWED_RESTORE_DAYS)).restored.length, 0, "and it would never auto-restore");
+    const run = await store.backfillHidden();
+    assert.deepEqual(run.backfilled, [{ compId: id, countedReports: 3 }]);
+    // email now goes out, once
+    const sent: OutgoingEmail[] = [];
+    const send: SendEmail = async (m) => (sent.push(m), { ok: true });
+    const notices = await sendPendingHideNotices(store, send, { to: ADMIN, adminUrl: "https://getslabvault.com/admin/sales" });
+    assert.deepEqual([notices.pending, notices.sent], [1, 1]);
+    assert.ok(sent[0]!.text.includes(id));
+    // and it is covered by the 14-day auto-restore (counted from the backfill, not from the old reports)
+    assert.equal((await store.autoRestoreStale(UNREVIEWED_RESTORE_DAYS)).restored.length, 0, "day 0");
+    for (const l of mem().logs) if (l.action === "hidden") l.createdAt = new Date(Date.now() - (UNREVIEWED_RESTORE_DAYS + 1) * DAY).toISOString();
+    assert.deepEqual((await store.autoRestoreStale(UNREVIEWED_RESTORE_DAYS)).restored.map((r) => r.compId), [id]);
+    assert.ok((await store.listReviewLog(10)).rows.some((l) => l.action === "auto_restored" && l.compId === id));
+  });
+  it("is idempotent, and skips sales with only 2 counted reports, untrusted reports, a review row, or an existing 'hidden' row", async () => {
+    const a = await hiddenWithoutLogRow();
+    const two = await aSale();
+    for (const u of ["t1", "t2"]) await report(two.id, u);
+    const mixed = await aSale();
+    for (const u of ["t1", "t2"]) await report(mixed.id, u);
+    for (let i = 0; i < 5; i++) { await newbie(`nb${i}`); await report(mixed.id, `nb${i}`); }
+    const reviewed = await hiddenWithoutLogRow();
+    await store.setCompReview(reviewed.id, "removed", "admin-1");
+    const normal = await aSale(); // hidden normally: has its row already
+    for (const u of ["t1", "t2", "t3"]) await report(normal.id, u);
+    const first = await store.backfillHidden();
+    assert.deepEqual(first.backfilled.map((b) => b.compId), [a.id], "only the sale that qualifies");
+    assert.equal((await store.backfillHidden()).backfilled.length, 0, "second run does nothing");
+  });
+  it("the daily cron runs the backfill before the restore, and the database function exists and is service-role only", () => {
+    const route = read("app/api/cron/review-hidden-sales/route.ts");
+    assert.ok(route.indexOf("backfillHidden()") > 0 && route.indexOf("backfillHidden()") < route.indexOf("autoRestoreStale("));
+    assert.ok(route.indexOf("autoRestoreStale(") < route.indexOf("notifyAdminOfHiddenSales()"));
+    const sql = read("supabase/migrations/014_price_comp_flags.sql").replace(/--.*$/gm, "");
+    assert.match(sql, /create or replace function public\.price_comp_backfill_hidden\(\)/);
+    assert.match(sql, /having count\(distinct f\.reported_by\) >= 3/);
+    assert.match(sql, /not exists \(select 1 from public\.price_comp_review r where r\.comp_id = q\.cid\)/);
+    assert.match(sql, /not exists \(select 1 from public\.price_comp_review_log l where l\.comp_id = q\.cid and l\.action = 'hidden'\)/);
+    assert.match(sql, /grant execute on function public\.price_comp_backfill_hidden\(\)\s+to service_role/);
+    assert.match(sql, /revoke all on function public\.price_comp_backfill_hidden\(\)\s+from public, anon, authenticated/);
+  });
+});
+
+describe("the per-sale lock and the account-age source in migration 014", () => {
+  const sql = read("supabase/migrations/014_price_comp_flags.sql").replace(/--.*$/gm, "");
+  const guard = sql.slice(sql.indexOf("function public.price_comp_flag_guard()"), sql.indexOf("function public.price_comp_flag_after_insert()"));
+  it("the guard takes the per-sale advisory lock before it counts or checks anything", () => {
+    const lock = guard.indexOf("pg_advisory_xact_lock(hashtextextended('comp:' || new.comp_id::text, 0))");
+    assert.ok(lock > 0, "per-sale lock present");
+    assert.ok(lock < guard.indexOf("select count(*)"), "lock comes before the daily-limit count");
+    assert.ok(lock < guard.indexOf("new.counted :="), "lock comes before counted is decided");
+    assert.ok(guard.indexOf("pg_advisory_xact_lock(hashtextextended(new.reported_by::text, 0))") < lock, "per-reporter lock first, per-sale lock second (fixed order)");
+    // the trigger that writes the 'hidden' row runs in the same transaction, while the lock is still held
+    assert.match(sql, /create trigger price_comp_flags_after_insert after insert/);
+  });
+  it("trusted-reporter age and the account-age function read auth.users.created_at, not profiles", () => {
+    assert.match(guard, /from auth\.users u where u\.id = new\.reported_by and u\.created_at <= now\(\) - interval '14 days'/);
+    assert.match(guard, /security definer/);
+    assert.doesNotMatch(sql, /profiles/);
+    assert.match(sql, /function public\.price_comp_old_enough_accounts\(p_ids uuid\[\], p_days integer default 14\)/);
+    assert.match(sql, /grant execute on function public\.price_comp_old_enough_accounts\(uuid\[\], integer\) to service_role/);
+    const store = read("lib/pricing/store.ts");
+    assert.match(store, /rpc\("price_comp_old_enough_accounts"/);
+    assert.doesNotMatch(store.slice(store.indexOf("private async eligibleAccounts"), store.indexOf("async getCompPool")), /profiles/);
+  });
+});
+
+describe("how admin is decided", () => {
+  it("is the server-verified user id (supabase auth.getUser) checked against ADMIN_USER_IDS, never an email or a browser flag", () => {
+    const session = read("lib/data/index.ts");
+    assert.match(session, /await user\.auth\.getUser\(\)/);
+    assert.doesNotMatch(session, /auth\.getSession\(/, "getSession trusts the cookie; getUser asks the auth server");
+    const admin = read("lib/admin.ts");
+    assert.match(admin, /isAdminUser\(userId, adminUserIds\(\), isSupabaseConfigured\(\)\)/);
+    assert.match(admin, /isAdminId\(ctx\.userId\)/);
+    assert.doesNotMatch(admin, /email|cookies|headers|searchParams|localStorage/i);
+    assert.match(read("lib/env.ts"), /\(env\(\)\.ADMIN_USER_IDS \?\? ""\)/);
+    assert.doesNotMatch(read("app/actions/admin-sales.ts"), /input\.(userId|admin|isAdmin|email)/);
+    for (const f of ["app/admin/sales/ReviewButtons.tsx"]) assert.doesNotMatch(read(f), /isAdmin|adminId/);
   });
 });
 

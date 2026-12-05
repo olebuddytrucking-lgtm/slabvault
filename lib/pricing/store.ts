@@ -15,8 +15,7 @@ import type { CompSource, PriceComp } from "@/lib/pricing/fairValue";
 import type { AlertSettings, WantAlertRow, WantRow } from "@/lib/pricing/types";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { accountOldEnough } from "@/lib/pricing/account-age";
-import { MAX_REPORTS_PER_DAY, REPORTS_TO_HIDE, UNREVIEWED_RESTORE_DAYS } from "@/config/pricing-pool";
+import { MAX_REPORTS_PER_DAY, MIN_ACCOUNT_AGE_DAYS, REPORTS_TO_HIDE, UNREVIEWED_RESTORE_DAYS } from "@/config/pricing-pool";
 import type { HideNotice } from "@/lib/pricing/hide-notices";
 import { hiddenReason, isTrustedReporter, type FlagResult, type HiddenReason, type ReviewStatus } from "@/lib/pricing/report-rules";
 
@@ -111,6 +110,8 @@ export interface PricingStore {
   markHideNotified(logId: string, error: string | null): Promise<void>;
   /** Restores hidden sales nobody reviewed for `days` days and logs each one. Atomic in the database. */
   autoRestoreStale(days?: number): Promise<{ available: boolean; restored: { compId: string; hiddenSince: string }[] }>;
+  /** Safety net: sales with 3+ counted reports, no review and no 'hidden' log row get the row now (so the email and the 14-day restore apply). */
+  backfillHidden(): Promise<{ available: boolean; backfilled: { compId: string; countedReports: number }[] }>;
   /** Audit log, newest first. */
   listReviewLog(limit: number): Promise<{ available: boolean; rows: ReviewLogRow[] }>;
   /** Flagged sales, newest flag first, one row per sale. */
@@ -265,6 +266,15 @@ class SupabasePricingStore implements PricingStore {
     return { available: true, restored: ((data ?? []) as { restored_comp_id: string; hidden_since: string }[]).map((r) => ({ compId: r.restored_comp_id, hiddenSince: r.hidden_since })) };
   }
 
+  async backfillHidden() {
+    const { data, error } = await this.admin.rpc("price_comp_backfill_hidden");
+    if (error) {
+      if (MISSING_TABLE.test(error.message)) return { available: false, backfilled: [] };
+      throw new Error(`Couldn't run the hidden-sales check: ${error.message}`);
+    }
+    return { available: true, backfilled: ((data ?? []) as { backfilled_comp_id: string; counted_reports: number }[]).map((r) => ({ compId: r.backfilled_comp_id, countedReports: r.counted_reports })) };
+  }
+
   async listReviewLog(limit: number) {
     const { data, error } = await this.admin.from("price_comp_review_log").select("id, comp_id, action, actor, reason, created_at, notified_at, notify_error").order("created_at", { ascending: false }).limit(limit);
     if (error) {
@@ -277,16 +287,19 @@ class SupabasePricingStore implements PricingStore {
     };
   }
 
-  /** Account ids old enough to count (profiles.created_at). Fails closed: on error nobody's sales count toward shared values. */
+  /**
+   * Account ids old enough to count: auth.users.created_at at least MIN_ACCOUNT_AGE_DAYS ago (migration 014's
+   * price_comp_old_enough_accounts, service role only). Fails closed: on error nobody's sales count toward shared values.
+   */
   private async eligibleAccounts(ids: string[]): Promise<Set<string>> {
     const ok = new Set<string>();
     for (let i = 0; i < ids.length; i += 200) {
-      const { data, error } = await this.admin.from("profiles").select("id, created_at").in("id", ids.slice(i, i + 200));
+      const { data, error } = await this.admin.rpc("price_comp_old_enough_accounts", { p_ids: ids.slice(i, i + 200), p_days: MIN_ACCOUNT_AGE_DAYS });
       if (error) {
         console.warn("[pricing] account age check failed:", error.message);
         return new Set();
       }
-      for (const p of data ?? []) if (accountOldEnough(p.created_at as string)) ok.add(p.id as string);
+      for (const r of (data ?? []) as { account_id: string }[]) ok.add(r.account_id);
     }
     return ok;
   }
@@ -675,6 +688,18 @@ class MemoryPricingStore implements PricingStore {
       restored.push({ compId: l.compId, hiddenSince: l.createdAt });
     }
     return { available: true, restored };
+  }
+
+  async backfillHidden() {
+    const s = mem();
+    const backfilled: { compId: string; countedReports: number }[] = [];
+    for (const compId of new Set(s.flags.filter((f) => f.counted && f.reason === "user_report").map((f) => f.compId))) {
+      const n = countedReporters(compId);
+      if (n < REPORTS_TO_HIDE || s.reviews[compId] || !s.comps.some((c) => c.id === compId) || s.logs.some((l) => l.compId === compId && l.action === "hidden")) continue;
+      s.logs.push({ id: randomUUID(), compId, action: "hidden", actor: "system", reason: `${n} different trusted reporters reported this sale (found by the daily check)`, createdAt: new Date().toISOString(), notifiedAt: null, notifyError: null, countedReports: n });
+      backfilled.push({ compId, countedReports: n });
+    }
+    return { available: true, backfilled };
   }
 
   async listReviewLog(limit: number) {
