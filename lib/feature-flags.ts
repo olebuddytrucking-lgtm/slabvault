@@ -1,5 +1,5 @@
 /**
- * Feature flags. Every flag defaults to OFF: it is on only when the env var is exactly "true" (or "1").
+ * Feature flags. Every flag defaults to OFF: it is on only when the env var is exactly "true". Missing, empty, "1", "false", or any other value leaves it off.
  *
  * NEXT_PUBLIC_FEATURE_BUYBACK gates the buyback-and-vaults work: the extra custody locations
  * (Power Packs, Trove, Stadium Vault, The Collectibles, Other), the custom-fee form, the plan-cap
@@ -13,5 +13,5 @@ export const BUYBACK_FLAG_NAME = "NEXT_PUBLIC_FEATURE_BUYBACK";
 
 export function buybackVaultsEnabled(): boolean {
   const v = process.env.NEXT_PUBLIC_FEATURE_BUYBACK;
-  return v === "true" || v === "1";
+  return v === "true";
 }
