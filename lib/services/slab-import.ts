@@ -5,6 +5,8 @@ import { isValidPsaCert, lookupPsaCert, normalizeCert } from "@/lib/services/psa
 import { syncSpecQuotes } from "@/lib/services/quote-sync";
 import { canonicalTitle } from "@/lib/utils";
 import type { CardSpec, CertLookupResult, UserSlab } from "@/types/database";
+import { fallbackVaultLocation, feesAreKnown, isTrackingOnly, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+
 
 // ─── Cert resolution (cache → shared DB → PSA API) ───────────────────────────
 const g = globalThis as unknown as { __certCache?: Map<string, CertLookupResult> };
@@ -38,10 +40,35 @@ export async function resolveCert(store: DataStore, rawCert: string): Promise<Ce
   return res;
 }
 
+export const CUSTODY_TABLES_MISSING =
+  "New locations aren't available until a database update is applied. PSA Vault, Courtyard, eBay Vault, Fanatics Collect and Your safe still work.";
+
+export async function persistSlabCustody(
+  store: DataStore,
+  userId: string,
+  slabId: string,
+  input: CustodyInput,
+) {
+  const parsed = validateCustodyInput(input);
+  const known = feesAreKnown(parsed);
+  const result = await store.upsertSlabCustody({
+    user_id: userId,
+    user_slab_id: slabId,
+    platform_code: parsed.platform,
+    custom_name: parsed.customName,
+    underlying_vault_code: parsed.underlyingVaultCode,
+    fees_known: known,
+  });
+  if (!result.available && isTrackingOnly(parsed.platform)) {
+    throw new Error(CUSTODY_TABLES_MISSING);
+  }
+  return result;
+}
+
 export async function saveSlabs(
   store: DataStore,
   userId: string,
-  items: { lookup: CertLookupResult; vault: UserSlab["vault_location"]; cost: number; acquired?: string; notes?: string; myValue?: number }[],
+  items: { lookup: CertLookupResult; vault?: UserSlab["vault_location"]; custody?: CustodyInput; cost: number; acquired?: string; notes?: string; myValue?: number }[],
 ) {
   const specs = new Map<string, CardSpec>();
   const rows = [];
@@ -53,7 +80,7 @@ export async function saveSlabs(
       card_spec_id: spec.id,
       cert_number: it.lookup.certNumber,
       grader: it.lookup.grader,
-      vault_location: it.vault,
+      vault_location: it.custody ? fallbackVaultLocation(it.custody) : it.vault!,
       cost_basis: it.cost,
       acquired_date: it.acquired ?? null,
       front_image_url: it.lookup.frontImageUrl,
@@ -63,6 +90,10 @@ export async function saveSlabs(
     });
   }
   const inserted = await store.insertUserSlabs(rows);
+  for (let i = 0; i < inserted.length; i++) {
+    const custody = items[i]?.custody;
+    if (custody) await persistSlabCustody(store, userId, inserted[i]!.id, custody);
+  }
 
   // Price brand-new specs right away (others are already cached / handled by cron).
   // Skip when a live database has no eBay keys yet (every call would just fail).

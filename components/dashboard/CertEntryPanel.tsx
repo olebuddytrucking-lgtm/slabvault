@@ -189,7 +189,7 @@ export function CertEntryPanel({
         {parsed?.ok && parsed.graderDetected && parsed.grader !== grader && <span className="text-emerald-400"> Detected {parsed.grader}.</span>}
       </p>
       <Button type="button" variant="secondary" className={`${TAP} w-full`} onClick={() => setScanOpen(true)}>
-        <ScanBarcode />Scan slab
+        <ScanBarcode />Slab Scan
       </Button>
       {inlineError && <p role="alert" className="text-xs text-rose-400">{inlineError}</p>}
       {result && certNumber && (() => {

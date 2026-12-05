@@ -110,7 +110,7 @@ All three Supabase vars must be set. Otherwise the app stays in demo mode. Once 
 6. Courtyard, PSA Vault and Fanatics have no public quote APIs. Their quotes are simulated in demo mode. In production, insert `courtyard_buyback` / `psa_offer` / `fanatics_comp` rows into `market_quotes` from whatever feed you have.
 
 ### 5. Stripe billing
-1. In **https://dashboard.stripe.com/products**, create **Collector Pro** ($14.99/month recurring) and **Flipper** ($49/month recurring). Copy each `price_…` ID into `STRIPE_PRICE_PRO` / `STRIPE_PRICE_FLIPPER`.
+1. In **https://dashboard.stripe.com/products**, create **Collector Pro** ($14.99/mo recurring) and **Flipper** ($49/mo recurring). Copy each `price_…` ID into `STRIPE_PRICE_PRO` / `STRIPE_PRICE_FLIPPER`.
 2. **Developers → API keys** → secret key → `STRIPE_SECRET_KEY`.
 3. **Developers → Webhooks → Add endpoint** `https://YOUR-APP.vercel.app/api/webhooks/stripe`, with the events `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy the signing secret → `STRIPE_WEBHOOK_SECRET`.
 4. **Settings → Billing → Customer portal** → activate it. This powers "Manage billing" and downgrades.
@@ -197,7 +197,7 @@ Safeguards: a 6-hour cooldown per alert (`last_triggered_at`), a Resend idempote
 
 - **Market value** = the latest quote, checked in this order: eBay median → Fanatics comp → Courtyard buyback → PSA offer → lowest BIN. Falls back to cost basis.
 - **If you sold today (net take-home)** = gross − gross × fee% (fee% depends on the vault's price bracket) − flat fee − shipping deduction. Rules live in `vault_fee_rules`, so you can edit fees in SQL with no deploy.
-- **Exit optimizer** compares net payout in every vault minus transfer costs (the vault's withdrawal fee + $12 insured ship-in). It recommends a move only when the gain is at least $5 and at least 0.5%.
+- **Exit optimizer** compares net payout in every vault minus transfer costs (the vault's withdrawal cost + $12 insured ship-in; for PSA Vault that is its published insured-shipping table by the slab's value plus a $4.99 early-withdrawal fee, with the after-90-days amount shown as a note). It recommends a move only when the gain is at least $5 and at least 0.5%.
 - **Arbitrage** = best *cross-platform* net exit − (lowest BIN + shipping). Same-venue eBay median-ask is never treated as an exit (that would just be the bid–ask of active listings). Exits into Courtyard, PSA or Fanatics subtract $12 inbound shipping. A spread qualifies for the feed when it's over **$15** and ROI is over **12%**. Confidence is **HIGH** when an instant buyback beats the ask and **MEDIUM** when comps do.
 - **Unrealized P&L** is measured on *net* value (after current-vault fees), not gross.
 

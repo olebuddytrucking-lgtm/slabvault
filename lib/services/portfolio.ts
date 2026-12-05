@@ -3,7 +3,9 @@ import { CATEGORY_LABELS, VALUE_SOURCE_PRIORITY, VAULT_LABELS } from "@/lib/cons
 import { env, isBillingConfigured, isEbayConfigured, isPsaConfigured, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import type { DataStore } from "@/lib/data/store";
 import { evaluateArbitrage, scanArbitrage } from "@/lib/services/arbitrage-scanner";
-import { bestPlaceToSell, calculateNetLiquidation, findOptimalExitVault } from "@/lib/services/fee-engine";
+import { bestPlaceToSell } from "@/lib/services/fee-engine";
+import { findOptimalExitForCustody } from "@/lib/services/custody-exit";
+import { custodyInputForSlab, displayLocationLabel, feesAreKnown, locationKey, matchingFeeOverride } from "@/lib/custody";
 import { groupQuotesBySpec, latestQuotesBySpec, marketValueFromQuotes } from "@/lib/services/quotes";
 import { limitsFor } from "@/lib/tiers";
 import { getPricingStore, type PricingStore } from "@/lib/pricing/store";
@@ -40,12 +42,16 @@ async function loadFairValues(slabs: { id: string; card_spec_id: string; my_valu
 }
 
 export async function buildDashboardData(store: DataStore, userId: string, email: string | null, pricing?: PricingStore): Promise<DashboardData> {
-  const [profile, feeRules, slabs, watches] = await Promise.all([
+  const [profile, feeRules, slabs, watches, custodyRes, overrideRes] = await Promise.all([
     store.getProfile(userId, email),
     store.listFeeRules(),
     store.listUserSlabs(userId),
     store.listWatchlist(userId),
+    store.listSlabCustody(userId),
+    store.listFeeOverrides(userId),
   ]);
+  const custodyBySlab = new Map(custodyRes.rows.map((r) => [r.user_slab_id, r]));
+  const feeOverrides = overrideRes.rows;
 
   const personalSpecIds = [...new Set([...slabs.map((s) => s.card_spec_id), ...watches.map((w) => w.card_spec_id)])];
   const [personalSpecs, globalSpecs] = await Promise.all([
@@ -86,10 +92,16 @@ export async function buildDashboardData(store: DataStore, userId: string, email
     const sales = fv && (fv.result.basis === "sales" || fv.result.basis === "own_sales") && fv.result.value != null ? fv.result.value : null;
     const mv = fair.available ? null : marketValueFromQuotes(latest);
     const grossValue = sales ?? mv?.value ?? myValue ?? Number(slab.cost_basis);
-    const netInCurrentVault = calculateNetLiquidation(grossValue, slab.vault_location, feeRules);
-    const exit = findOptimalExitVault(grossValue, slab.vault_location, feeRules);
+    const custody = custodyBySlab.get(slab.id) ?? null;
+    const start = custodyInputForSlab(slab, custody);
+    const feeOverride = matchingFeeOverride(start, feeOverrides);
+    const known = feesAreKnown(start, feeOverride);
+    const exit = findOptimalExitForCustody(grossValue, start, feeRules, feeOverride);
+    const netInCurrentVault = known
+      ? { grossValue: exit.current.grossValue, feePct: exit.current.feePct, feeAmount: exit.current.feeAmount, flatDeductions: exit.current.flatDeductions, netPayout: exit.current.netPayout, effectiveTakeHomePct: exit.current.effectiveTakeHomePct }
+      : { grossValue, feePct: 0, feeAmount: 0, flatDeductions: 0, netPayout: 0, effectiveTakeHomePct: 0 };
     const cost = Number(slab.cost_basis);
-    const pnl = round2(netInCurrentVault.netPayout - cost);
+    const pnl = known ? round2(netInCurrentVault.netPayout - cost) : 0;
     enriched.push({
       ...slab,
       spec,
@@ -101,10 +113,16 @@ export async function buildDashboardData(store: DataStore, userId: string, email
         netInCurrentVault,
         exit,
         unrealizedPnl: pnl,
-        unrealizedPnlPct: cost > 0 ? round2((pnl / cost) * 100) : 0,
+        unrealizedPnlPct: known && cost > 0 ? round2((pnl / cost) * 100) : 0,
+        feesKnown: known,
       },
       arbitrage: evaluateArbitrage(spec, latestFresh[spec.id], scanOpts),
       pricing: fv ? summarize(fv.pool, spec.grader, Number(spec.grade), fv.result) : null,
+      custody,
+      displayLocationKey: locationKey(start),
+      displayLocationLabel: displayLocationLabel(start),
+      feeSourceVault: exit.feeSourceVault,
+      feeOverride,
     });
   }
   enriched.sort((a, b) => b.valuation.grossValue - a.valuation.grossValue);
@@ -114,18 +132,18 @@ export async function buildDashboardData(store: DataStore, userId: string, email
 
   // ── KPIs ──
   const totalGross = round2(enriched.reduce((s, x) => s + x.valuation.grossValue, 0));
-  const totalNet = round2(enriched.reduce((s, x) => s + x.valuation.netInCurrentVault.netPayout, 0));
+  const totalNet = round2(enriched.reduce((s, x) => s + (x.valuation.feesKnown === false ? 0 : x.valuation.netInCurrentVault.netPayout), 0));
   const totalCost = round2(enriched.reduce((s, x) => s + Number(x.cost_basis), 0));
   const unrealizedPnl = round2(totalNet - totalCost);
 
   // ── Allocation ──
-  const byVaultMap = new Map<VaultCode, AllocationSlice>();
+  const byVaultMap = new Map<string, AllocationSlice>();
   const byCatMap = new Map<string, AllocationSlice>();
   for (const s of enriched) {
-    const v = byVaultMap.get(s.vault_location) ?? { key: s.vault_location, label: VAULT_LABELS[s.vault_location], value: 0, count: 0 };
+    const v = byVaultMap.get(s.displayLocationKey) ?? { key: s.displayLocationKey, label: s.displayLocationLabel, value: 0, count: 0 };
     v.value = round2(v.value + s.valuation.grossValue);
     v.count += 1;
-    byVaultMap.set(s.vault_location, v);
+    byVaultMap.set(s.displayLocationKey, v);
     const c = byCatMap.get(s.spec.category) ?? { key: s.spec.category, label: CATEGORY_LABELS[s.spec.category], value: 0, count: 0 };
     c.value = round2(c.value + s.valuation.grossValue);
     c.count += 1;
@@ -153,6 +171,10 @@ export async function buildDashboardData(store: DataStore, userId: string, email
   const summary = summarizePortfolio(
     enriched.map((s) => ({ vault: s.vault_location, value: s.valuation.grossValue, cost: Number(s.cost_basis) })),
     VAULT_LABELS,
+  );
+  const displaySummary = summarizePortfolio(
+    enriched.map((s) => ({ vault: s.displayLocationKey, value: s.valuation.grossValue, cost: Number(s.cost_basis) })),
+    Object.fromEntries(enriched.map((s) => [s.displayLocationKey, s.displayLocationLabel])),
   );
   const today = utcToday();
   let snapshotRows: Awaited<ReturnType<DataStore["listPortfolioSnapshots"]>> = { available: false, rows: [] };
@@ -200,7 +222,7 @@ export async function buildDashboardData(store: DataStore, userId: string, email
       .sort((a, b) => a.title.localeCompare(b.title)),
     integrations: { psa: isPsaConfigured(), ebay: isEbayConfigured(), stripe: isStripeConfigured(), supabase: isSupabaseConfigured() },
     quoteHistory,
-    locations: summary.byLocation,
+    locations: displaySummary.byLocation,
     grossGain: { value: summary.totalValue, cost: summary.totalCost, gain: summary.gain, gainPct: summary.gainPct },
     snapshots: { available: snapshotRows.available, points: snapshotPoints },
     pricingAvailable: fair.available,
@@ -241,7 +263,10 @@ function buildHistory(slabs: EnrichedSlab[], quotes: MarketQuote[], feeRules: Va
       }
       if (value == null) value = series[0] ? Number(series[0].price) : s.valuation.grossValue;
       gross += value;
-      net += calculateNetLiquidation(value, s.vault_location, feeRules).netPayout;
+      if (s.valuation.feesKnown !== false) {
+        const start = custodyInputForSlab(s, s.custody);
+        net += findOptimalExitForCustody(value, start, feeRules, s.feeOverride).current.netPayout;
+      }
       cost += Number(s.cost_basis);
     }
     points.push({ date: toIsoDate(new Date(end)), gross: round2(gross), net: round2(net), cost: round2(cost) });

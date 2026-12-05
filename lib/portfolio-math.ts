@@ -27,7 +27,7 @@ export function slabValue(input: { marketValue?: number | null; myValue?: number
 export const gainPct = (gain: number, cost: number) => (cost > 0 ? r2((gain / cost) * 100) : 0);
 
 export interface ValuedItem {
-  vault: VaultCode;
+  vault: VaultCode | string;
   value: number;
   cost: number;
 }
@@ -43,8 +43,8 @@ export interface PortfolioSummary {
 }
 
 /** Totals, gain/loss vs cost basis, and a per-location breakdown (largest value first). */
-export function summarizePortfolio(items: ValuedItem[], labels: Record<VaultCode, string>): PortfolioSummary {
-  const map = new Map<VaultCode, { count: number; value: number; cost: number }>();
+export function summarizePortfolio(items: ValuedItem[], labels: Record<string, string>): PortfolioSummary {
+  const map = new Map<string, { count: number; value: number; cost: number }>();
   let totalValue = 0;
   let totalCost = 0;
   for (const it of items) {

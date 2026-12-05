@@ -27,6 +27,7 @@ export default async function SupportPage() {
         <li><strong>Forgot password.</strong> Use “Forgot password?” on the sign-in page, or sign in with an email link instead.</li>
       </ul>
       <p>SlabVault never holds your cards and never asks for your PSA, eBay, Courtyard or Fanatics passwords.</p>
+      <p>Operated by Trever Guilbeau Consulting LLC, an Arizona limited liability company.</p>
     </LegalShell>
   );
 }

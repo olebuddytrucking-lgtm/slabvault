@@ -3,15 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { BULK_IMPORT_MAX, MANUAL_REFRESH_COOLDOWN_MIN, VAULT_LABELS } from "@/lib/constants";
+import { CUSTODY_PLATFORM_CODES, custodyInputForSlab, isCustodyPlatform, displayLocationLabel, fallbackVaultLocation, locationKey, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import { isSupabaseConfigured } from "@/lib/env";
 import { requireSession } from "@/lib/data";
 import { seedDemoPortfolio, type DemoSeedResult } from "@/lib/data/demo-seed";
 import { isValidPsaCert, normalizeCert, psaCallsPerLookup, psaCallsRemaining } from "@/lib/services/psa-api";
-import { certCache, resolveCert, saveSlabs } from "@/lib/services/slab-import";
+import { certCache, persistSlabCustody, resolveCert, saveSlabs } from "@/lib/services/slab-import";
 import { buildDashboardData } from "@/lib/services/portfolio";
 import { evaluateWatchAlerts, syncSpecQuotes } from "@/lib/services/quote-sync";
 import { notifyTriggeredAlerts } from "@/lib/services/email-alerts";
-import { assertCanAddSlabs, assertFeature, limitsFor, moveVaultCapMessage, type LimitAudience } from "@/lib/tiers";
+import { assertCanAddSlabs, assertCanUseLocation, assertFeature, limitsFor, moveVaultCapMessage, type LimitAudience } from "@/lib/tiers";
 import { isTwaFromCookies } from "@/lib/twa";
 import { errorMessage, formatGrade } from "@/lib/utils";
 import { GRADERS, VAULT_CODES, type ActionResult, type CertLookupResult } from "@/types/database";
@@ -22,7 +24,29 @@ import { clearUserSlabNote } from "@/lib/services/slab-notes";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
+const PlatformSchema = z.enum(CUSTODY_PLATFORM_CODES).refine((c) => isCustodyPlatform(c), "Pick a location.");
 const MoneySchema = z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).optional();
+const CustodyFields = {
+  platform: PlatformSchema.optional(),
+  customName: z.string().max(80).optional(),
+  underlyingVaultCode: VaultSchema.nullable().optional(),
+};
+
+function custodyFrom(data: { platform?: CustodyInput["platform"]; customName?: string; underlyingVaultCode?: (typeof VAULT_CODES)[number] | null; vaultLocation?: (typeof VAULT_CODES)[number] }): CustodyInput {
+  const platform = data.platform ?? data.vaultLocation;
+  if (!platform) throw new Error("Pick a location.");
+  return validateCustodyInput({
+    platform,
+    customName: data.customName,
+    underlyingVaultCode: data.underlyingVaultCode,
+  });
+}
+
+async function existingCustodyKeys(store: Awaited<ReturnType<typeof requireSession>>["store"], userId: string, slabs: { id: string; vault_location: (typeof VAULT_CODES)[number] }[]) {
+  const { rows } = await store.listSlabCustody(userId);
+  const by = new Map(rows.map((r) => [r.user_slab_id, r]));
+  return slabs.map((s) => custodyInputForSlab(s, by.get(s.id) ?? null));
+}
 const DateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -31,10 +55,11 @@ const DateSchema = z
 
 const AddSingleSchema = z.object({
   certNumber: z.string().min(1).max(20),
-  vaultLocation: VaultSchema,
+  vaultLocation: VaultSchema.optional(),
   costBasis: MoneySchema,
   acquiredDate: DateSchema,
   notes: z.string().max(500).optional(),
+  ...CustodyFields,
 });
 
 const ManualSchema = z.object({
@@ -52,17 +77,19 @@ const ManualSchema = z.object({
   cardNumber: z.string().trim().max(20).optional(),
   variant: z.string().trim().max(60).optional(),
   grade: z.coerce.number().min(0).max(10).multipleOf(0.5),
-  vaultLocation: VaultSchema,
+  vaultLocation: VaultSchema.optional(),
   costBasis: MoneySchema,
   myValue: MoneySchema,
   acquiredDate: DateSchema,
   notes: z.string().max(500).optional(),
+  ...CustodyFields,
 });
 
 const BulkSchema = z.object({
   rawCerts: z.string().min(1).max(20_000),
-  vaultLocation: VaultSchema,
+  vaultLocation: VaultSchema.optional(),
   defaultCostBasis: MoneySchema,
+  ...CustodyFields,
 });
 
 const LookupSchema = z.object({ certNumbers: z.array(z.string().max(20)).min(1).max(BULK_IMPORT_MAX) });
@@ -73,6 +100,14 @@ const UpdateSchema = z.object({
   costBasis: MoneySchema,
   myValue: z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).nullable().optional(),
   notes: z.string().max(500).optional(),
+  ...CustodyFields,
+  feeOverride: z.object({
+    sellerFeePct: z.coerce.number().min(0).max(1).nullable().optional(),
+    flatFee: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+    shippingDeduction: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+    withdrawalFee: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+    notes: z.string().max(500).nullable().optional(),
+  }).optional(),
 });
 
 const fail = (err: unknown): { ok: false; error: string } => ({ ok: false, error: errorMessage(err) });
@@ -111,11 +146,12 @@ export async function addSingleSlab(input: z.input<typeof AddSingleSchema>): Pro
     const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
     const existing = await store.listUserSlabs(userId);
-    assertCanAddSlabs(profile.tier, existing, [parsed.data.vaultLocation], audience);
+    const custody = custodyFrom(parsed.data);
+    assertCanAddSlabs(profile.tier, await existingCustodyKeys(store, userId, existing), [custody], audience);
 
     const lookup = await resolveCert(store, parsed.data.certNumber);
     const { inserted } = await saveSlabs(store, userId, [
-      { lookup, vault: parsed.data.vaultLocation, cost: parsed.data.costBasis ?? 0, acquired: parsed.data.acquiredDate, notes: parsed.data.notes },
+      { lookup, vault: fallbackVaultLocation(custody), custody, cost: parsed.data.costBasis ?? 0, acquired: parsed.data.acquiredDate, notes: parsed.data.notes },
     ]);
     revalidatePath("/");
     return { ok: true, data: { slabId: inserted[0]!.id, title: lookup.title } };
@@ -134,7 +170,8 @@ export async function addManualSlab(input: z.input<typeof ManualSchema>): Promis
     const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
     const profile = await store.getProfile(userId, email);
     const existing = await store.listUserSlabs(userId);
-    assertCanAddSlabs(profile.tier, existing, [d.vaultLocation], audience);
+    const custody = custodyFrom(d);
+    assertCanAddSlabs(profile.tier, await existingCustodyKeys(store, userId, existing), [custody], audience);
 
     const certNumber = d.certNumber || `MANUAL-${Date.now().toString(36).toUpperCase()}`;
     if (existing.some((s) => s.grader === d.grader && s.cert_number === certNumber)) {
@@ -154,7 +191,7 @@ export async function addManualSlab(input: z.input<typeof ManualSchema>): Promis
     });
     const title = lookup.title;
     const { inserted } = await saveSlabs(store, userId, [
-      { lookup, vault: d.vaultLocation, cost: d.costBasis ?? 0, acquired: d.acquiredDate, notes: d.notes, myValue: d.myValue },
+      { lookup, vault: fallbackVaultLocation(custody), custody, cost: d.costBasis ?? 0, acquired: d.acquiredDate, notes: d.notes, myValue: d.myValue },
     ]);
     revalidatePath("/");
     return { ok: true, data: { slabId: inserted[0]!.id, title } };
@@ -168,8 +205,14 @@ export async function importCsvSlabs(input: {
   csv: string;
   defaultVault: string;
 }): Promise<ActionResult<{ imported: number; skipped: { line: number; reason: string }[] }>> {
-  const vaultParsed = VaultSchema.safeParse(input.defaultVault);
-  if (!vaultParsed.success) return { ok: false, error: "Pick a vault location." };
+  let defaultCustody: CustodyInput | null = null;
+  try {
+    defaultCustody = custodyFrom({ platform: input.defaultVault as CustodyInput["platform"] });
+  } catch {
+    const vaultParsed = VaultSchema.safeParse(input.defaultVault);
+    if (!vaultParsed.success) return { ok: false, error: "Pick a location." };
+    defaultCustody = custodyFrom({ vaultLocation: vaultParsed.data });
+  }
   if (typeof input.csv !== "string" || input.csv.length === 0) return { ok: false, error: "The file is empty." };
   if (input.csv.length > CSV_MAX_BYTES) return { ok: false, error: "That file is over 1 MB. Split it into smaller files." };
   try {
@@ -208,7 +251,8 @@ export async function importCsvSlabs(input: {
       });
       items.push({
         lookup,
-        vault: s.vault ?? vaultParsed.data,
+        vault: s.vault ?? fallbackVaultLocation(defaultCustody),
+        custody: s.custody ?? defaultCustody,
         cost: s.cost,
         acquired: s.purchaseDate ?? undefined,
         notes: s.notes ?? undefined,
@@ -219,7 +263,7 @@ export async function importCsvSlabs(input: {
     if (items.length === 0) return { ok: true, data: { imported: 0, skipped } };
 
     const profile = await store.getProfile(userId, email);
-    assertCanAddSlabs(profile.tier, existing, items.map((i) => i.vault), audience);
+    assertCanAddSlabs(profile.tier, await existingCustodyKeys(store, userId, existing), items.map((i) => i.custody ?? i.vault!), audience);
     const { inserted } = await saveSlabs(store, userId, items);
     revalidatePath("/");
     return { ok: true, data: { imported: inserted.length, skipped } };
@@ -261,7 +305,8 @@ export async function bulkImportSlabs(
       }
       return true;
     });
-    assertCanAddSlabs(profile.tier, existing, toImport.map(() => parsed.data.vaultLocation), audience);
+    const custody = custodyFrom(parsed.data);
+    assertCanAddSlabs(profile.tier, await existingCustodyKeys(store, userId, existing), toImport.map(() => custody), audience);
 
     // Respect PSA quota: stop cleanly once the daily budget can't cover another lookup.
     const items = [];
@@ -273,7 +318,7 @@ export async function bulkImportSlabs(
       }
       try {
         const lookup = await resolveCert(store, cert);
-        items.push({ lookup, vault: parsed.data.vaultLocation, cost: parsed.data.defaultCostBasis ?? 0 });
+        items.push({ lookup, vault: fallbackVaultLocation(custody), custody, cost: parsed.data.defaultCostBasis ?? 0 });
       } catch (err) {
         skipped.push({ cert, reason: errorMessage(err) });
       }
@@ -317,21 +362,37 @@ export async function updateSlab(input: z.input<typeof UpdateSchema>): Promise<A
   try {
     const { store, userId, email } = await requireSession();
     const audience: LimitAudience = (await isTwaFromCookies()) ? "play" : "web";
-    if (parsed.data.vaultLocation) {
+    const moving = parsed.data.platform != null || parsed.data.vaultLocation != null;
+    const custody = moving ? custodyFrom(parsed.data) : null;
+    if (custody) {
       const profile = await store.getProfile(userId, email);
       const others = (await store.listUserSlabs(userId)).filter((s) => s.id !== parsed.data.slabId);
-      const vaults = new Set([...others.map((s) => s.vault_location), parsed.data.vaultLocation]);
-      if (vaults.size > limitsFor(profile.tier).maxVaults) {
-        return { ok: false, error: moveVaultCapMessage(limitsFor(profile.tier).maxVaults, VAULT_LABELS[parsed.data.vaultLocation], audience) };
+      try {
+        assertCanUseLocation(profile.tier, await existingCustodyKeys(store, userId, others), custody, displayLocationLabel(custody), audience);
+      } catch (err) {
+        return { ok: false, error: errorMessage(err) };
       }
     }
     const patch: Record<string, unknown> = {};
-    if (parsed.data.vaultLocation) patch.vault_location = parsed.data.vaultLocation;
+    if (custody) patch.vault_location = fallbackVaultLocation(custody);
     if (parsed.data.costBasis !== undefined) patch.cost_basis = parsed.data.costBasis;
     if (parsed.data.notes !== undefined) patch.notes = parsed.data.notes;
     if (parsed.data.myValue !== undefined) patch.my_value = parsed.data.myValue;
     const row = await store.updateUserSlab(userId, parsed.data.slabId, patch);
     if (!row) return { ok: false, error: "Slab not found" };
+    if (custody) await persistSlabCustody(store, userId, row.id, custody);
+    if (parsed.data.feeOverride && custody && buybackVaultsEnabled()) {
+      await store.upsertFeeOverride({
+        user_id: userId,
+        platform_code: custody.platform,
+        custom_name: custody.customName ?? null,
+        seller_fee_pct: parsed.data.feeOverride.sellerFeePct ?? null,
+        flat_fee: parsed.data.feeOverride.flatFee ?? null,
+        shipping_deduction: parsed.data.feeOverride.shippingDeduction ?? null,
+        withdrawal_fee: parsed.data.feeOverride.withdrawalFee ?? null,
+        notes: parsed.data.feeOverride.notes ?? null,
+      });
+    }
     revalidatePath("/");
     return { ok: true, data: { slabId: row.id } };
   } catch (err) {

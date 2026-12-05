@@ -7,7 +7,11 @@ import type {
   PortfolioSnapshot,
   Profile,
   Tier,
+  UserCustodyFeeOverride,
+  UserCustodyFeeOverrideInsert,
   UserSlab,
+  UserSlabCustody,
+  UserSlabCustodyInsert,
   UserSlabInsert,
   VaultFeeRule,
   WatchlistAlert,
@@ -76,6 +80,12 @@ export interface DataStore {
   listPortfolioSnapshots(userId: string, sinceDate: string): Promise<{ available: boolean; rows: PortfolioSnapshot[] }>;
   /** Upsert by (user_id, snapshot_date). `available: false` (and nothing written) when the table is missing. */
   upsertPortfolioSnapshots(rows: PortfolioSnapshot[]): Promise<{ available: boolean; written: number }>;
+
+  /** Migration 013. available: false when the tables have not been applied yet. */
+  listSlabCustody(userId: string): Promise<{ available: boolean; rows: UserSlabCustody[] }>;
+  upsertSlabCustody(row: UserSlabCustodyInsert): Promise<{ available: boolean; row: UserSlabCustody | null }>;
+  listFeeOverrides(userId: string): Promise<{ available: boolean; rows: UserCustodyFeeOverride[] }>;
+  upsertFeeOverride(row: UserCustodyFeeOverrideInsert): Promise<{ available: boolean; row: UserCustodyFeeOverride | null }>;
 }
 
 export class StoreError extends Error {

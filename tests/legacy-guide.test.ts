@@ -7,7 +7,7 @@ import { buildHeirGuide, LOWBALL_TIPS, UNSURE_OFFER_TEXT, type GuideSlabInput } 
 import { MASKED_TEXT } from "../lib/legacy/secret-scan";
 import type { LegacyEntry, LegacyHeir } from "../lib/legacy/types";
 import { findOptimalExitVault } from "../lib/services/fee-engine";
-import { TIER_LIMITS } from "../lib/constants";
+import { DEFAULT_FEE_RULES, TIER_LIMITS } from "../lib/constants";
 
 const U = "00000000-0000-4000-8000-000000000001";
 const slab = (id: string, over: Partial<GuideSlabInput> = {}): GuideSlabInput => ({
@@ -49,15 +49,16 @@ describe("Heir Guide: sell guidance", () => {
     assert.equal(sell.net, exit.best.netAfterTransfer);
     assert.equal(sell.label, "Rough guide, not an appraisal.");
     assert.equal(sell.offer.kind, "numbers");
-    // Fixture: $1,000 in the home safe → Courtyard 5% fee − ~$12 insured shipping = $938.
-    assert.equal(sell.bestLabel, "Courtyard");
-    assert.equal(sell.offer.text, "Selling it yourself on Courtyard nets about $938. A dealer offer of $750–$900 is fair for a fast sale; under $700 is likely a lowball.");
+    // Fixture: $1,000 in the home safe → Fanatics Collect 6% − ~$12 insured shipping = $928 (PSA Vault is now 10% at $1,000: $888).
+    // Courtyard (0% fee, $988) is not accepting new cards, so it is never the "best place" for a slab elsewhere.
+    assert.equal(sell.bestLabel, "Fanatics Collect");
+    assert.equal(sell.offer.text, "Selling it yourself on Fanatics Collect nets about $928. A dealer offer of $750–$900 is fair for a fast sale; under $700 is likely a lowball.");
     if (sell.offer.kind === "numbers") {
       assert.equal(sell.offer.dealerLow, Math.round(1000 * COMMON_DEALER_RANGE[0]));
       assert.equal(sell.offer.dealerHigh, Math.round(1000 * COMMON_DEALER_RANGE[1]));
       assert.equal(sell.offer.lowballUnder, Math.round(1000 * LOWBALL_FLOOR_PCT));
     }
-    assert.match(sell.moveWarning ?? "", /ship it insured to Courtyard/);
+    assert.match(sell.moveWarning ?? "", /ship it insured to Fanatics Collect/);
   });
 
   it("matches the dashboard's exit math for several values and vaults", () => {
@@ -67,10 +68,14 @@ describe("Heir Guide: sell guidance", () => {
     }
   });
 
-  it("warns about the PSA withdrawal fee when the best place is elsewhere", () => {
-    const g = buildHeirGuide({ slabs: [slab("p", { vault_location: "psa_vault", valuation: { grossValue: 300, valueSource: "sales" } })], heirs: [], entries: [entry("p", { decision: "sell" })], settings: null, mode: "full" });
+  it("warns about the PSA withdrawal fee (table + early fee, with the after-90-days amount) when the best place is elsewhere", () => {
+    // Make Fanatics free so a $1,000 slab at PSA is best moved there (rules passed in, config untouched).
+    const rules = DEFAULT_FEE_RULES.map((r) => (r.vault_code === "fanatics" ? { ...r, seller_fee_pct: 0, high_value_threshold: null, high_value_fee_pct: null } : r));
+    const g = buildHeirGuide({ slabs: [slab("p", { vault_location: "psa_vault", valuation: { grossValue: 1000, valueSource: "sales" } })], heirs: [], entries: [entry("p", { decision: "sell" })], settings: null, mode: "full", feeRules: rules });
     const s = g.toSell[0]!.sell!;
-    if (s.bestVault !== "psa_vault") assert.match(s.moveWarning ?? "", /PSA Vault charges \$5/);
+    assert.equal(s.bestVault, "fanatics");
+    assert.match(s.moveWarning ?? "", /PSA Vault charges \$29\.98: \$24\.99 insured shipping, published by PSA, plus \$4\.99 if it was vaulted under 90 days ago; \$24\.99 after that/);
+    assert.doesNotMatch(s.moveWarning ?? "", /charges \$5\b/);
   });
 
   it("no dollar figures when confidence is low or the value isn't from sales", () => {

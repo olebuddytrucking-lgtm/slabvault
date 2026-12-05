@@ -4,6 +4,7 @@ import { DEFAULT_FLIPPER_PRICE_LABEL, DEFAULT_PRO_PRICE_LABEL, foundingPriceLock
 import { container, eyebrow, h2, section } from "@/components/home/ui";
 import { VALUE_SOURCE_SENTENCE } from "@/lib/value-source";
 import { CONFIDENCE_BY_COLLECTORS, MAX_SALES_PER_COLLECTOR, MIN_ACCOUNT_AGE_DAYS, MIN_COLLECTORS_FOR_SHARED_VALUE, SMALL_POOL_COLLECTORS } from "@/config/pricing-pool";
+import { WANT_LIST_DEFINITION, WATCHLIST_DEFINITION } from "@/config/features";
 
 export function foundingMemberFaqAnswer(proLabel = DEFAULT_PRO_PRICE_LABEL, flipperLabel = DEFAULT_FLIPPER_PRICE_LABEL): string {
   return `${foundingPriceLockSentence(proLabel, flipperLabel)} The first ${FOUNDING_MEMBER_SEATS} paid members also get a direct line to the founder for feature requests. If a Founding Member cancels, their spot opens up for someone else.`;
@@ -14,8 +15,9 @@ export const VALUE_FAQ_ANSWER =
   `${VALUE_SOURCE_SENTENCE} Sales only count for the exact same card, grade and grader, so a PSA 9 sale never changes a PSA 10 value. Each collector gets one vote: we take the middle price of each person's own recent sales (up to their last ${MAX_SALES_PER_COLLECTOR}), then the middle of those votes, so one person adding lots of sales can't move the value. A shared value only shows once at least ${MIN_COLLECTORS_FOR_SHARED_VALUE} different collectors have sales for that card and grade. Until then, you see a value from your own sales, marked "Based on your sales only", and everyone else sees "Not enough sales yet". When fewer than ${SMALL_POOL_COLLECTORS} collectors have sales, any vote more than double or less than half the others' is ignored. Sales from accounts less than ${MIN_ACCOUNT_AGE_DAYS} days old don't count toward shared values. Each value says "Based on N sales from M collectors", and its confidence label depends on how many different collectors there are: High (${CONFIDENCE_BY_COLLECTORS.high} or more), Medium (${CONFIDENCE_BY_COLLECTORS.medium} to ${CONFIDENCE_BY_COLLECTORS.high - 1}) or Low (${MIN_COLLECTORS_FOR_SHARED_VALUE} to ${CONFIDENCE_BY_COLLECTORS.medium - 1}). You can report a sale that looks wrong, and unusual sales are flagged for review. Sales you add are shared anonymously: other people see the price and date, never who added it or your link.`;
 
 export const FAQ_ITEMS = [
-  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand, by spreadsheet, or by scanning the barcode on the slab label to fill in the cert number (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
+  { q: "Do I need PSA or eBay accounts?", a: "No. Add slabs by hand, by spreadsheet, or by scanning the barcode or QR on the slab label to fill in the cert number (Free: up to 25 slabs total; Collector Pro and Flipper: up to 500 slabs per import). PSA cert lookup and eBay comps are coming soon and will fill in details and prices automatically." },
   { q: "Do you hold my cards or log into my vaults?", a: "Never. You type in or upload what you own. SlabVault never asks for vault passwords and never touches your cards." },
+  { q: "What's a want list and a Watchlist?", a: `${WANT_LIST_DEFINITION} ${WATCHLIST_DEFINITION}` },
   { q: "How do you value my slabs?", a: VALUE_FAQ_ANSWER },
   { q: "What does Founding Member mean?", a: foundingMemberFaqAnswer() },
   { q: "Does SlabVault earn money from links?", a: "Yes. Some deal links are paid links: if you buy through them, SlabVault may earn a commission. It never changes the price you pay, and SlabVault never sells, holds or ships cards." },
@@ -28,7 +30,7 @@ export const FAQ_ITEMS = [
 const PLAY_FAQ_SKIP = new Set(["What does Founding Member mean?", "Does SlabVault earn money from links?", "Can I cancel?"]);
 
 const PLAY_FAQ_ANSWERS: Record<string, string> = {
-  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, by scanning the slab label, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
+  "Do I need PSA or eBay accounts?": "No. Add slabs by hand, by cert number, by scanning the barcode or QR on the slab label, or with a spreadsheet. SlabVault never needs your PSA or eBay login and never holds your cards.",
   "Can I delete my account?": `Yes. Settings → Delete my account permanently deletes your login and all your SlabVault data. You can also use the Delete your account page (getslabvault.com/delete-account) or email ${PRIVACY_EMAIL} from the account address with the subject "Delete my account".`,
   "How do I reach you?": `Email ${SUPPORT_EMAIL} for help or feedback, or ${PRIVACY_EMAIL} for privacy and data requests. We reply within two business days.`,
 };

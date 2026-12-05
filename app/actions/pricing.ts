@@ -91,7 +91,7 @@ export async function addManualComp(input: z.input<typeof AddCompSchema>): Promi
       pool = spec ? poolForSpec(spec) : null;
     } else if (parsed.data.wantId) {
       const want = (await pricing.listWants(userId)).rows.find((w) => w.id === parsed.data.wantId);
-      if (!want) return { ok: false, error: "Want-list card not found" };
+      if (!want) return { ok: false, error: "Want list card not found" };
       const grade = parsed.data.grade;
       if (grade == null || grade < want.grade_min || grade > want.grade_max) return { ok: false, error: "Pick a grade inside this card's range." };
       const key = buildCardKey({ year: want.year, brandSet: want.brand_set, cardNumber: want.card_number, variant: want.variant });

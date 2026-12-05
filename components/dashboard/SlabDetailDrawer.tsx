@@ -15,9 +15,12 @@ import { playSafeHref } from "@/lib/affiliate";
 import { verifyLink } from "@/lib/certs/verify";
 import { SlabPricingPanel } from "@/components/pricing/SlabPricingPanel";
 import { ConfidenceChip } from "@/components/pricing/ConfidenceChip";
-import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
+import { LocationPicker } from "@/components/dashboard/LocationPicker";
+import { FEES_UNKNOWN_LABEL, custodyInputForSlab, locationKeyLoose, type CustodyInput } from "@/lib/custody";
+import { QUOTE_SOURCE_LABELS } from "@/lib/constants";
 import { cn, formatGrade, formatPct, formatUsd } from "@/lib/utils";
-import { VAULT_CODES, type EnrichedSlab, type MarketQuote, type TierLimits, type VaultCode } from "@/types/database";
+import type { EnrichedSlab, MarketQuote, TierLimits } from "@/types/database";
+
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: "gain" | "loss" | "vault" }) {
   return (
@@ -32,18 +35,24 @@ export function SlabDetailDrawer({
   slab,
   quotes,
   limits,
+  usedKeys = [],
   onClose,
   onUpgrade,
 }: {
   slab: EnrichedSlab | null;
   quotes: MarketQuote[];
   limits: TierLimits;
+  usedKeys?: string[];
   onClose: () => void;
   onUpgrade: () => void;
 }) {
   const twa = useTwa();
   const [side, setSide] = useState<"front" | "back">("front");
-  const [vault, setVault] = useState<VaultCode>("physical");
+  const [custody, setCustody] = useState<CustodyInput>({ platform: "physical" });
+  const [sellerPct, setSellerPct] = useState("");
+  const [flatFee, setFlatFee] = useState("");
+  const [shipFee, setShipFee] = useState("");
+  const [withdrawFee, setWithdrawFee] = useState("");
   const [cost, setCost] = useState("");
   const [myValue, setMyValue] = useState("");
   const { pending, run } = useAction();
@@ -51,9 +60,14 @@ export function SlabDetailDrawer({
   useEffect(() => {
     if (!slab) return;
     setSide("front");
-    setVault(slab.vault_location);
+    setCustody(custodyInputForSlab(slab, slab.custody));
     setCost(String(slab.cost_basis));
     setMyValue(slab.my_value == null ? "" : String(slab.my_value));
+    const ov = slab.feeOverride;
+    setSellerPct(ov?.seller_fee_pct == null ? "" : String(ov.seller_fee_pct));
+    setFlatFee(ov?.flat_fee == null ? "" : String(ov.flat_fee));
+    setShipFee(ov?.shipping_deduction == null ? "" : String(ov.shipping_deduction));
+    setWithdrawFee(ov?.withdrawal_fee == null ? "" : String(ov.withdrawal_fee));
   }, [slab]);
 
   if (!slab) return null;
@@ -66,7 +80,8 @@ export function SlabDetailDrawer({
     .map((q) => ({ date: q.recorded_at.slice(5, 10), price: q.price }));
   const popPctHigher = spec.pop_count != null && spec.pop_higher != null && spec.pop_count + spec.pop_higher > 0 ? (spec.pop_higher / (spec.pop_count + spec.pop_higher)) * 100 : null;
   const savedMyValue = slab.my_value == null ? "" : String(slab.my_value);
-  const dirty = vault !== slab.vault_location || Number(cost) !== slab.cost_basis || myValue !== savedMyValue;
+  const savedKey = slab.displayLocationKey ?? slab.vault_location;
+  const dirty = locationKeyLoose(custody) !== savedKey || Number(cost) !== slab.cost_basis || myValue !== savedMyValue || sellerPct !== (slab.feeOverride?.seller_fee_pct == null ? "" : String(slab.feeOverride.seller_fee_pct)) || flatFee !== (slab.feeOverride?.flat_fee == null ? "" : String(slab.feeOverride.flat_fee)) || shipFee !== (slab.feeOverride?.shipping_deduction == null ? "" : String(slab.feeOverride.shipping_deduction)) || withdrawFee !== (slab.feeOverride?.withdrawal_fee == null ? "" : String(slab.feeOverride.withdrawal_fee));
 
   return (
     <Sheet
@@ -77,7 +92,7 @@ export function SlabDetailDrawer({
         <div className="flex flex-wrap items-center gap-1">
           <GradeBadge spec={spec} />
           <CategoryBadge spec={spec} />
-          <VaultBadge vault={slab.vault_location} />
+          <VaultBadge vault={slab.vault_location} label={slab.displayLocationLabel} />
           <span className="ml-1 text-slate-500">Cert #{slab.cert_number}</span>
         </div>
       }
@@ -113,7 +128,7 @@ export function SlabDetailDrawer({
               label={slab.valuation.valueSource === "sales" ? "Sales-based value" : slab.valuation.valueSource === "own_sales" ? "Your sales only" : slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Value (listings)"}
               value={<span className="flex flex-wrap items-center gap-1">{formatUsd(v.grossValue)}{slab.pricing && <ConfidenceChip short confidence={slab.pricing.confidence} className="text-[10px]" />}</span>}
             />
-            <Stat label="Net here" value={formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
+            <Stat label="Net here" value={v.feesKnown === false ? FEES_UNKNOWN_LABEL : formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
             <Stat label="Cost basis" value={formatUsd(slab.cost_basis)} />
             <Stat label="P&L (net)" value={<PnlBadge value={v.unrealizedPnl} pct={v.unrealizedPnlPct} />} />
             <div className="col-span-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
@@ -164,7 +179,9 @@ export function SlabDetailDrawer({
                         {o.isCurrent && <span className="ml-1 text-[10px] text-amber-400">current</span>}
                         {i === 0 && !locked && <Check className="ml-1 inline size-3 text-emerald-400" />}
                       </td>
-                      {locked ? (
+                      {!o.available ? (
+                        <td colSpan={4} className="p-2 text-right text-slate-500">{o.unavailableReason}</td>
+                      ) : locked ? (
                         <td colSpan={4} className="p-2 text-right text-slate-500">
                           {twa ? <span className="inline-flex items-center gap-1"><Lock className="size-3" /> Locked</span> : <button onClick={onUpgrade} className="inline-flex items-center gap-1 hover:text-amber-300"><Lock className="size-3" /> Pro</button>}
                         </td>
@@ -182,6 +199,13 @@ export function SlabDetailDrawer({
               </tbody>
             </table>
           </div>
+          {limits.exitOptimizer && v.exit.options.some((o) => o.available && o.transferNote) && (
+            <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
+              {v.exit.options.filter((o) => o.available && o.transferNote).map((o) => (
+                <li key={o.vaultCode}>Moving to {o.displayName}: {o.transferNote}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* Arbitrage on this spec */}
@@ -242,11 +266,8 @@ export function SlabDetailDrawer({
         <section className="rounded-lg border border-slate-800 p-3">
           <h3 className="mb-2 text-sm font-semibold text-slate-100">Move or edit</h3>
           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <Label htmlFor="drawer-vault">Custody location</Label>
-              <Select id="drawer-vault" value={vault} onChange={(e) => setVault(e.target.value as VaultCode)}>
-                {VAULT_CODES.map((c) => <option key={c} value={c}>{VAULT_LABELS[c]}</option>)}
-              </Select>
+            <div className="col-span-2">
+              <LocationPicker id="drawer-vault" value={custody} onChange={setCustody} usedKeys={usedKeys} maxVaults={limits.maxVaults} />
             </div>
             <div>
               <Label htmlFor="drawer-cost">Cost basis ($)</Label>
@@ -257,8 +278,48 @@ export function SlabDetailDrawer({
               <Input id="drawer-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Used when there are no recent sales" value={myValue} onChange={(e) => setMyValue(e.target.value)} />
             </div>
           </div>
+          {v.feesKnown === false || sellerPct !== "" ? (
+            <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+              <p className="text-xs font-medium text-slate-300">{FEES_UNKNOWN_LABEL}</p>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <Label htmlFor="ov-seller">Seller fee (%)</Label>
+                  <Input id="ov-seller" inputMode="decimal" value={sellerPct} onChange={(e) => setSellerPct(e.target.value)} placeholder="e.g. 6" />
+                </div>
+                <div>
+                  <Label htmlFor="ov-flat">Flat fee ($)</Label>
+                  <Input id="ov-flat" inputMode="decimal" value={flatFee} onChange={(e) => setFlatFee(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="ov-ship">Shipping ($)</Label>
+                  <Input id="ov-ship" inputMode="decimal" value={shipFee} onChange={(e) => setShipFee(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="ov-wd">Withdrawal ($)</Label>
+                  <Input id="ov-wd" inputMode="decimal" value={withdrawFee} onChange={(e) => setWithdrawFee(e.target.value)} />
+                </div>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">Enter a seller fee as a percent of sale price (6 means 6%). Saved on this location for you only.</p>
+            </div>
+          ) : null}
+
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" disabled={!dirty || pending} onClick={() => run(() => updateSlab({ slabId: slab.id, vaultLocation: vault, costBasis: Number(cost), myValue: myValue === "" ? null : Number(myValue) }), { success: "Slab updated" })}>
+            <Button size="sm" disabled={!dirty || pending} onClick={() => run(() => updateSlab({
+                slabId: slab.id,
+                platform: custody.platform,
+                customName: custody.customName ?? undefined,
+                underlyingVaultCode: custody.underlyingVaultCode,
+                costBasis: Number(cost),
+                myValue: myValue === "" ? null : Number(myValue),
+                feeOverride: (sellerPct !== "" || flatFee !== "" || shipFee !== "" || withdrawFee !== "")
+                  ? {
+                      sellerFeePct: sellerPct === "" ? null : (Number(sellerPct) > 1 ? Number(sellerPct) / 100 : Number(sellerPct)),
+                      flatFee: flatFee === "" ? null : Number(flatFee),
+                      shippingDeduction: shipFee === "" ? null : Number(shipFee),
+                      withdrawalFee: withdrawFee === "" ? null : Number(withdrawFee),
+                    }
+                  : undefined,
+              }), { success: "Slab updated" })}>
               <Save />Save
             </Button>
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => refreshCardQuotes(slab.card_spec_id), { success: "Prices refreshed" })}>

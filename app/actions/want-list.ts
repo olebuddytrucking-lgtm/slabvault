@@ -150,7 +150,7 @@ export async function updateWant(input: z.input<typeof UpdateWantSchema>): Promi
   try {
     const { userId } = await requireSession();
     const updated = await (await getPricingStore()).updateWant(userId, parsed.data.id, { max_price: parsed.data.maxPrice ?? null, notes: parsed.data.notes || null });
-    if (!updated) return { ok: false, error: "Want-list card not found" };
+    if (!updated) return { ok: false, error: "Want list card not found" };
     revalidatePath("/");
     return { ok: true, data: { updated } };
   } catch (err) {
@@ -163,7 +163,7 @@ export async function removeWant(id: string): Promise<ActionResult<{ deleted: bo
   try {
     const { userId } = await requireSession();
     const deleted = await (await getPricingStore()).deleteWant(userId, id);
-    if (!deleted) return { ok: false, error: "Want-list card not found" };
+    if (!deleted) return { ok: false, error: "Want list card not found" };
     revalidatePath("/");
     return { ok: true, data: { deleted } };
   } catch (err) {

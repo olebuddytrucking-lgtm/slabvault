@@ -2,7 +2,8 @@
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, Landmark, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CATEGORY_COLORS, VAULT_COLORS } from "@/lib/constants";
+import { CATEGORY_COLORS } from "@/lib/constants";
+import { colorForLocationKey } from "@/lib/custody";
 import { cn, formatPct, formatSignedUsd, formatUsd, round2 } from "@/lib/utils";
 import { useTwa } from "@/components/twa-provider";
 import { hideLockedExitUi } from "@/lib/play-exit-ui";
@@ -103,7 +104,7 @@ export function PortfolioOverview({
                     <PieChart>
                       <Pie data={byVault} dataKey="value" nameKey="label" innerRadius={48} outerRadius={70} paddingAngle={2} stroke="none">
                         {byVault.map((s) => (
-                          <Cell key={s.key} fill={VAULT_COLORS[s.key as VaultCode]} />
+                          <Cell key={s.key} fill={colorForLocationKey(s.key)} />
                         ))}
                       </Pie>
                       <Tooltip contentStyle={tooltipStyle} formatter={(v) => formatUsd(Number(v))} />
@@ -118,7 +119,7 @@ export function PortfolioOverview({
                   {byVault.map((s) => (
                     <li key={s.key} className="flex items-center justify-between text-xs">
                       <span className="flex items-center gap-2 text-slate-300">
-                        <span className="size-2.5 rounded-sm" style={{ background: VAULT_COLORS[s.key as VaultCode] }} />
+                        <span className="size-2.5 rounded-sm" style={{ background: colorForLocationKey(s.key) }} />
                         {s.label} <span className="text-slate-500">({s.count})</span>
                       </span>
                       <span className="tabular text-slate-200">{formatUsd(s.value, { whole: true })}</span>

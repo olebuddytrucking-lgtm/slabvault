@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Award, Lock } from "lucide-react";
 import { FOUNDING_MEMBER_SEATS, TIER_PRICING } from "@/lib/constants";
 import type { PublicPricing } from "@/lib/pricing";
-import { formatPlanPriceLabel, foundingPriceLockSentence } from "@/lib/price-copy";
+import { formatPlanPriceLabel, foundingPriceLockSentence, planIntervalSuffix } from "@/lib/price-copy";
 import { COMING_SOON_FEATURES, PLAN_FEATURES } from "@/lib/plan-features";
 import { PlanFeatureList } from "@/components/ui/plan-features";
 import { btnGold, btnOutline, container, eyebrow, h2, section } from "@/components/home/ui";
@@ -14,8 +14,8 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
   const flipperPrice = formatPlanPriceLabel(pricing.flipper.amount, pricing.flipper.interval);
   const plans = [
     { id: "free", name: TIER_PRICING.free.label, price: "$0", note: "forever", cta: { label: "Start free", href: "/login" }, features: PLAN_FEATURES.free, highlight: false },
-    { id: "pro", name: TIER_PRICING.pro.label, price: pricing.pro.amount, note: `per ${pricing.pro.interval}`, cta: { label: `Get ${TIER_PRICING.pro.label}`, href: "/checkout?plan=pro" }, features: PLAN_FEATURES.pro, highlight: true },
-    { id: "flipper", name: TIER_PRICING.flipper.label, price: pricing.flipper.amount, note: `per ${pricing.flipper.interval}`, cta: { label: `Get ${TIER_PRICING.flipper.label}`, href: "/checkout?plan=flipper" }, features: PLAN_FEATURES.flipper, highlight: false },
+    { id: "pro", name: TIER_PRICING.pro.label, price: pricing.pro.amount, note: planIntervalSuffix(pricing.pro.interval), cta: { label: `Get ${TIER_PRICING.pro.label}`, href: "/checkout?plan=pro" }, features: PLAN_FEATURES.pro, highlight: true },
+    { id: "flipper", name: TIER_PRICING.flipper.label, price: pricing.flipper.amount, note: planIntervalSuffix(pricing.flipper.interval), cta: { label: `Get ${TIER_PRICING.flipper.label}`, href: "/checkout?plan=flipper" }, features: PLAN_FEATURES.flipper, highlight: false },
   ] as const;
 
   return (
@@ -31,7 +31,7 @@ export function Pricing({ pricing }: { pricing: PublicPricing }) {
                 <p className="font-display text-lg font-semibold">{p.name}</p>
                 {p.highlight && <span className="rounded-full bg-[#F2B544] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#0A0D12]">Most popular</span>}
               </div>
-              <p className="mt-3"><span className="font-display text-4xl font-bold tracking-tight">{p.price}</span> <span className="text-sm text-[#9BA7B4]">{p.note}</span></p>
+              <p className="mt-3"><span className="font-display text-4xl font-bold tracking-tight">{p.price}</span>{p.id === "free" ? " " : ""}<span className="text-sm text-[#9BA7B4]">{p.note}</span></p>
               <PlanFeatureList features={[...p.features]} tone="vault" className="mt-6 flex-1" />{" "}
               {p.id === "free" || pricing.billingEnabled ? (
                 <Link href={p.cta.href} className={`${p.highlight ? btnGold : btnOutline} mt-7`} data-plan={p.id}>{p.cta.label}</Link>

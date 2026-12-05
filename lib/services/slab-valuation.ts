@@ -120,7 +120,7 @@ export async function checkListing(
     marketValue: mv?.value ?? null,
     valueSource: mv ? QUOTE_SOURCE_LABELS[mv.source] : "none",
     listing: { price: listingPrice, shipping, allIn },
-    payouts: exit ? exit.options.map((o) => ({ vault: o.vaultCode, vaultLabel: o.displayName, netAfterTransfer: o.netAfterTransfer })) : [],
+    payouts: exit ? exit.options.filter((o) => o.available).map((o) => ({ vault: o.vaultCode, vaultLabel: o.displayName, netAfterTransfer: o.netAfterTransfer })) : [],
     arbitrage: !limits.arbitrageScanner
       ? { locked: true }
       : opp

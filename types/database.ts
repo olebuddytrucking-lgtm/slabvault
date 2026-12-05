@@ -14,6 +14,22 @@ export type Grader = (typeof GRADERS)[number];
 export const VAULT_CODES = ["psa_vault", "courtyard", "ebay_vault", "fanatics", "physical"] as const;
 export type VaultCode = (typeof VAULT_CODES)[number];
 
+
+export const CUSTODY_PLATFORM_CODES = [
+  "psa_vault",
+  "courtyard",
+  "ebay_vault",
+  "fanatics",
+  "physical",
+  "power_packs",
+  "trove",
+  "stadium_vault",
+  "the_collectibles",
+  "other",
+] as const;
+export type CustodyPlatformCode = (typeof CUSTODY_PLATFORM_CODES)[number];
+
+
 export const QUOTE_SOURCES = [
   "ebay_lowest_bin",
   "ebay_median_comp",
@@ -87,6 +103,46 @@ export interface UserSlab {
 
 export type UserSlabInsert = Omit<UserSlab, "id" | "created_at"> & { id?: string; created_at?: string };
 
+
+export interface UserSlabCustody {
+  id: string;
+  user_id: string;
+  user_slab_id: string;
+  platform_code: CustodyPlatformCode;
+  custom_name: string | null;
+  underlying_vault_code: VaultCode | null;
+  fees_known: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type UserSlabCustodyInsert = Omit<UserSlabCustody, "id" | "created_at" | "updated_at"> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export interface UserCustodyFeeOverride {
+  id: string;
+  user_id: string;
+  platform_code: CustodyPlatformCode;
+  custom_name: string | null;
+  seller_fee_pct: number | null;
+  flat_fee: number | null;
+  shipping_deduction: number | null;
+  withdrawal_fee: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type UserCustodyFeeOverrideInsert = Omit<UserCustodyFeeOverride, "id" | "created_at" | "updated_at"> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+
 export interface MarketQuote {
   id: string;
   card_spec_id: string;
@@ -110,6 +166,13 @@ export interface VaultFeeRule {
   flat_fee: number;
   shipping_deduction: number;
   withdrawal_fee: number;
+  /**
+   * Optional (config/fees.ts supplies them when a DB row doesn't). false = the platform is not taking new
+   * cards, so SlabVault won't rank it as a place to move a slab and sell.
+   */
+  accepting_new_cards?: boolean;
+  /** Optional % of the slab's value charged to take it OUT of this location (e.g. Fanatics retrieval). */
+  withdrawal_fee_pct?: number;
 }
 
 export interface WatchlistAlert {
@@ -170,6 +233,11 @@ export interface ExitVaultOption extends NetLiquidationResult {
   transferCost: number;
   netAfterTransfer: number;
   isCurrent: boolean;
+  /** false = not accepting new cards: shown in the comparison but never ranked as a move-and-sell option. */
+  available: boolean;
+  unavailableReason: string | null;
+  /** Plain-words note about what is inside `transferCost` (e.g. PSA's early-withdrawal fee and the after-90-days amount). */
+  transferNote?: string | null;
 }
 
 export interface ExitVaultRecommendation {
@@ -218,6 +286,8 @@ export interface SlabValuation {
   exit: ExitVaultRecommendation;
   unrealizedPnl: number;
   unrealizedPnlPct: number;
+  /** false = do not use netInCurrentVault as a real payout (fees unknown, enter your own). */
+  feesKnown: boolean;
 }
 
 export interface EnrichedSlab extends UserSlab {
@@ -228,6 +298,12 @@ export interface EnrichedSlab extends UserSlab {
   /** Grade-isolated sales value + confidence (migration 010). Null when smart pricing is unavailable. */
   pricing?: import("@/lib/pricing/types").PricingSummary | null;
   arbitrage: ArbitrageOpportunity | null;
+  /** Source of truth for the display location when migration 013 exists. */
+  custody: UserSlabCustody | null;
+  displayLocationKey: string;
+  displayLocationLabel: string;
+  feeSourceVault: VaultCode | null;
+  feeOverride: UserCustodyFeeOverride | null;
 }
 
 export interface PortfolioHistoryPoint {
@@ -338,7 +414,7 @@ export interface SnapshotPoint {
 }
 
 export interface LocationBreakdown {
-  key: VaultCode;
+  key: VaultCode | string;
   label: string;
   count: number;
   value: number;

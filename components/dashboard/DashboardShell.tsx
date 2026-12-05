@@ -67,7 +67,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
   }, [params, router, toast, twaSession]);
 
   const selected = useMemo(() => data.slabs.find((s) => s.id === selectedId) ?? null, [data.slabs, selectedId]);
-  const usedVaults = useMemo(() => [...new Set(data.slabs.map((s) => s.vault_location))] as VaultCode[], [data.slabs]);
+  const usedVaults = useMemo(() => [...new Set(data.slabs.map((s) => s.displayLocationKey ?? s.vault_location))], [data.slabs]);
   const triggered = data.watchlist.filter((w) => w.isTriggered).length;
   const overLimit = data.slabs.length > data.limits.maxSlabs || usedVaults.length > data.limits.maxVaults;
 
@@ -205,7 +205,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
         <div className="space-y-5">
           <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-3 py-2 text-xs leading-5 text-sky-100">
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-300" />
-            <span>{data.pricingAvailable ? <>{VALUE_SOURCE_SENTENCE} Sales are matched to the same card, grade and grader, and each value has a confidence label. Tap any slab to see the sales or add one you&apos;ve seen.</> : <>{VALUE_SOURCE_SENTENCE} Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
+            <span>{data.pricingAvailable ? <>{VALUE_SOURCE_SENTENCE} Sales are matched to the same card, grade and grader, and each value has a confidence label (High, Medium, Low or None). Tap any slab to see the sales or add one you&apos;ve seen.</> : <>{VALUE_SOURCE_SENTENCE} Tap any slab and set &ldquo;My value&rdquo; to update it.</>}</span>
           </p>
           <PortfolioOverview kpis={data.kpis} history={data.history} byVault={data.byVault} byCategory={data.byCategory} exitOptimizer={data.limits.exitOptimizer} />
           <PortfolioValuePanel grossGain={data.grossGain} locations={data.locations} snapshots={data.snapshots} />
@@ -245,7 +245,7 @@ export function DashboardShell({ data, twa = false, legacyEnabled = false }: { d
       <AddSlabModal open={addOpen} onClose={() => setAddOpen(false)} limits={data.limits} usedVaults={usedVaults} slabCount={data.slabs.length} onUpgrade={() => { setAddOpen(false); requestUpgrade(); }} />
       <ExtensionTokenModal open={extOpen} onClose={() => setExtOpen(false)} />
       {!twaSession && <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} profile={data.profile} billing={data.billing} demoMode={data.mode === "memory"} />}
-      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} onClose={() => setSelectedId(null)} onUpgrade={requestUpgrade} />
+      <SlabDetailDrawer slab={selected} quotes={selected ? data.quoteHistory[selected.card_spec_id] ?? [] : []} limits={data.limits} usedKeys={usedVaults} onClose={() => setSelectedId(null)} onUpgrade={requestUpgrade} />
     </div>
   );
 }

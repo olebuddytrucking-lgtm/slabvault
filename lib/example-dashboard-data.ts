@@ -76,8 +76,14 @@ function buildSlab(s: (typeof EXAMPLE_SLABS)[number], index: number): EnrichedSl
       exit,
       unrealizedPnl,
       unrealizedPnlPct: s.cost > 0 ? Math.round(((unrealizedPnl / s.cost) * 100) * 100) / 100 : 0,
+      feesKnown: true,
     },
     arbitrage: null,
+    custody: null,
+    displayLocationKey: vault,
+    displayLocationLabel: VAULT_LABELS[vault],
+    feeSourceVault: vault,
+    feeOverride: null,
   };
 }
 
@@ -163,7 +169,7 @@ export function buildExampleDashboardData(): Pick<
     limits: {
       maxSlabs: 500,
       insuranceReport: true,
-      maxVaults: 8,
+      maxVaults: Infinity,
       exitOptimizer: true,
       csvExport: true,
       arbitrageScanner: true,

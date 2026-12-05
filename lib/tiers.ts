@@ -1,7 +1,26 @@
 import { TIER_LIMITS } from "@/lib/constants";
+import { locationKey, locationKeyFromLegacyVault, type CustodyInput } from "@/lib/custody";
 import type { Tier, TierLimits, UserSlab, VaultCode } from "@/types/database";
 
 export const limitsFor = (tier: Tier): TierLimits => TIER_LIMITS[tier] ?? TIER_LIMITS.free;
+
+export function formatVaultCap(maxVaults: number): string {
+  return Number.isFinite(maxVaults) ? String(maxVaults) : "all";
+}
+
+export type LocationRef =
+  | string
+  | CustodyInput
+  | Pick<UserSlab, "vault_location">
+  | { locationKey: string };
+
+export function locationKeyOf(ref: LocationRef): string {
+  if (typeof ref === "string") return ref;
+  if ("locationKey" in ref && typeof ref.locationKey === "string") return ref.locationKey;
+  if ("platform" in ref) return locationKey(ref);
+  return locationKeyFromLegacyVault((ref as Pick<UserSlab, "vault_location">).vault_location);
+}
+
 
 export class TierLimitError extends Error {
   constructor(message: string) {
@@ -28,9 +47,9 @@ export function overLimitMessage(
   audience: LimitAudience = "web",
 ): string {
   if (audience === "play") {
-    return `This account can track ${maxSlabs} slabs and ${maxVaults} vault locations. Existing slabs stay visible.`;
+    return `This account can track ${maxSlabs} slabs and ${formatVaultCap(maxVaults)} vault locations. Existing slabs stay visible.`;
   }
-  return `You're over the ${planLabel} plan limits (${maxSlabs} slabs / ${maxVaults} vaults). Existing slabs stay visible; adding new ones needs an upgrade.`;
+  return `You're over the ${planLabel} plan limits (${maxSlabs} slabs / ${formatVaultCap(maxVaults)} vaults). Existing slabs stay visible; adding new ones needs an upgrade.`;
 }
 
 
@@ -43,7 +62,10 @@ export function slabCapMessage(tier: Tier, maxSlabs: number, room: number, audie
 
 export function vaultCapMessage(tier: Tier, maxVaults: number, audience: LimitAudience = "web"): string {
   if (audience === "play") {
-    return `This account can track ${maxVaults} vault locations.`;
+    return `This account can track ${formatVaultCap(maxVaults)} vault locations.`;
+  }
+  if (!Number.isFinite(maxVaults)) {
+    return `The ${tier} plan tracks all vault locations, including Other.`;
   }
   return `The ${tier} plan tracks ${maxVaults} vault locations. Upgrade to Pro to track all vaults.`;
 }
@@ -66,7 +88,7 @@ export function wantListCapMessage(maxWantList: number, audience: LimitAudience 
   if (audience === "play") {
     return `You've reached the ${maxWantList}-card want list limit on this account.`;
   }
-  return `Your plan allows ${maxWantList} want-list cards. Upgrade for more.`;
+  return `Your plan allows ${maxWantList} want list cards. Upgrade for more.`;
 }
 
 export function spreadAlertMessage(audience: LimitAudience = "web"): string {
@@ -78,7 +100,10 @@ export function spreadAlertMessage(audience: LimitAudience = "web"): string {
 
 export function moveVaultCapMessage(maxVaults: number, vaultLabel: string, audience: LimitAudience = "web"): string {
   if (audience === "play") {
-    return `This account can track ${maxVaults} vault locations, so this slab can't be moved to ${vaultLabel}.`;
+    return `This account can track ${formatVaultCap(maxVaults)} vault locations, so this slab can't be moved to ${vaultLabel}.`;
+  }
+  if (!Number.isFinite(maxVaults)) {
+    return `Your plan already includes ${vaultLabel}.`;
   }
   return `Your plan tracks ${maxVaults} vaults. Upgrade to move a slab into ${vaultLabel}.`;
 }
@@ -94,22 +119,38 @@ function neededTier(feature: keyof Omit<TierLimits, "maxSlabs" | "maxVaults" | "
   return TIER_LIMITS.pro[feature] ? "Pro" : "Flipper";
 }
 
-/** Throws a friendly TierLimitError if adding these slabs would break the plan's caps. */
+/** Throws a friendly TierLimitError if adding these slabs would break the plan's caps. Distinct display labels count. */
 export function assertCanAddSlabs(
   tier: Tier,
-  existing: Pick<UserSlab, "vault_location">[],
-  newVaults: VaultCode[],
+  existing: LocationRef[],
+  newLocations: LocationRef[],
   audience: LimitAudience = "web",
 ) {
   const limits = limitsFor(tier);
-  const total = existing.length + newVaults.length;
+  const total = existing.length + newLocations.length;
   if (total > limits.maxSlabs) {
     const room = Math.max(0, limits.maxSlabs - existing.length);
     throw new TierLimitError(slabCapMessage(tier, limits.maxSlabs, room, audience));
   }
-  const vaults = new Set<VaultCode>([...existing.map((s) => s.vault_location), ...newVaults]);
+  const vaults = new Set<string>([...existing.map(locationKeyOf), ...newLocations.map(locationKeyOf)]);
   if (vaults.size > limits.maxVaults) {
     throw new TierLimitError(vaultCapMessage(tier, limits.maxVaults, audience));
+  }
+}
+
+export function assertCanUseLocation(
+  tier: Tier,
+  existingKeys: LocationRef[],
+  next: LocationRef,
+  nextLabel: string,
+  audience: LimitAudience = "web",
+) {
+  const limits = limitsFor(tier);
+  const key = locationKeyOf(next);
+  const already = existingKeys.some((k) => locationKeyOf(k) === key);
+  if (already) return;
+  if (new Set([...existingKeys.map(locationKeyOf), key]).size > limits.maxVaults) {
+    throw new TierLimitError(moveVaultCapMessage(limits.maxVaults, nextLabel, audience));
   }
 }
 

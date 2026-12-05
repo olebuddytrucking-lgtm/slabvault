@@ -1,12 +1,16 @@
 import { TIER_PRICING } from "@/lib/constants";
 
 /** Display a plan price like "$14.99/mo" from a Stripe (or fallback) amount and interval. */
+export function planIntervalSuffix(interval: string): string {
+  if (interval === "month") return "/mo";
+  if (interval === "year") return "/yr";
+  if (interval === "week") return "/wk";
+  if (interval === "day") return "/day";
+  return ` per ${interval}`;
+}
+
 export function formatPlanPriceLabel(amount: string, interval: string): string {
-  if (interval === "month") return `${amount}/mo`;
-  if (interval === "year") return `${amount}/yr`;
-  if (interval === "week") return `${amount}/wk`;
-  if (interval === "day") return `${amount}/day`;
-  return `${amount} per ${interval}`;
+  return `${amount}${planIntervalSuffix(interval)}`;
 }
 
 /** Fallback labels from code constants when live Stripe prices aren't in hand. */

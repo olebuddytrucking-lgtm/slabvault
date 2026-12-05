@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_FEE_RULES } from "@/lib/constants";
+import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import type { DataStore, SlabPatch } from "@/lib/data/store";
 import { StoreError } from "@/lib/data/store";
 import type {
@@ -14,7 +15,11 @@ import type {
   PortfolioSnapshot,
   Profile,
   Tier,
+  UserCustodyFeeOverride,
+  UserCustodyFeeOverrideInsert,
   UserSlab,
+  UserSlabCustody,
+  UserSlabCustodyInsert,
   UserSlabInsert,
   VaultFeeRule,
   WatchlistAlert,
@@ -31,6 +36,8 @@ interface MemoryState {
   tokens?: (ExtensionToken & { token_hash: string })[];
   locks?: Record<string, { until: number; owner: string }>;
   snapshots?: PortfolioSnapshot[];
+  custody?: UserSlabCustody[];
+  feeOverrides?: UserCustodyFeeOverride[];
 }
 
 const FILE = path.join(process.cwd(), ".data", "memory-store.json");
@@ -257,13 +264,16 @@ export class MemoryStore implements DataStore {
   async deleteUserSlab(userId: string, slabId: string) {
     const before = this.s.slabs.length;
     this.s.slabs = this.s.slabs.filter((x) => !(x.id === slabId && x.user_id === userId));
+    this.s.custody = (this.s.custody ?? []).filter((x) => !(x.user_slab_id === slabId && x.user_id === userId));
     persist();
     return this.s.slabs.length < before;
   }
 
   async deleteUserSlabsByCerts(userId: string, grader: string, certNumbers: string[]) {
     const set = new Set(certNumbers);
+    const removed = new Set(this.s.slabs.filter((x) => x.user_id === userId && x.grader === grader && set.has(x.cert_number)).map((x) => x.id));
     this.s.slabs = this.s.slabs.filter((x) => !(x.user_id === userId && x.grader === grader && set.has(x.cert_number)));
+    this.s.custody = (this.s.custody ?? []).filter((x) => !removed.has(x.user_slab_id));
     persist();
   }
 
@@ -346,5 +356,64 @@ export class MemoryStore implements DataStore {
     this.s.snapshots = list.filter((x) => x.snapshot_date >= cutoff);
     persist();
     return { available: true, written: rows.length };
+  }
+
+  async listSlabCustody(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: no custody storage
+    const rows = (this.s.custody ??= []).filter((x) => x.user_id === userId).map((x) => ({ ...x }));
+    return { available: true, rows };
+  }
+
+  async upsertSlabCustody(row: UserSlabCustodyInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: no custody storage
+    const list = (this.s.custody ??= []);
+    const now = nowIso();
+    const i = list.findIndex((x) => x.user_slab_id === row.user_slab_id && x.user_id === row.user_id);
+    const saved: UserSlabCustody = {
+      id: i >= 0 ? list[i]!.id : row.id ?? randomUUID(),
+      user_id: row.user_id,
+      user_slab_id: row.user_slab_id,
+      platform_code: row.platform_code,
+      custom_name: row.custom_name ?? null,
+      underlying_vault_code: row.underlying_vault_code ?? null,
+      fees_known: row.fees_known,
+      created_at: i >= 0 ? list[i]!.created_at : row.created_at ?? now,
+      updated_at: now,
+    };
+    if (i >= 0) list[i] = saved;
+    else list.push(saved);
+    persist();
+    return { available: true, row: { ...saved } };
+  }
+
+  async listFeeOverrides(userId: string) {
+    if (!buybackVaultsEnabled()) return { available: false, rows: [] }; // flag off: no custody storage
+    const rows = (this.s.feeOverrides ??= []).filter((x) => x.user_id === userId).map((x) => ({ ...x }));
+    return { available: true, rows };
+  }
+
+  async upsertFeeOverride(row: UserCustodyFeeOverrideInsert) {
+    if (!buybackVaultsEnabled()) return { available: false, row: null }; // flag off: no custody storage
+    const list = (this.s.feeOverrides ??= []);
+    const now = nowIso();
+    const name = row.custom_name ?? null;
+    const i = list.findIndex((x) => x.user_id === row.user_id && x.platform_code === row.platform_code && (x.custom_name ?? null) === name);
+    const saved: UserCustodyFeeOverride = {
+      id: i >= 0 ? list[i]!.id : row.id ?? randomUUID(),
+      user_id: row.user_id,
+      platform_code: row.platform_code,
+      custom_name: name,
+      seller_fee_pct: row.seller_fee_pct ?? null,
+      flat_fee: row.flat_fee ?? null,
+      shipping_deduction: row.shipping_deduction ?? null,
+      withdrawal_fee: row.withdrawal_fee ?? null,
+      notes: row.notes ?? null,
+      created_at: i >= 0 ? list[i]!.created_at : row.created_at ?? now,
+      updated_at: now,
+    };
+    if (i >= 0) list[i] = saved;
+    else list.push(saved);
+    persist();
+    return { available: true, row: { ...saved } };
   }
 }
