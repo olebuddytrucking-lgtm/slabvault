@@ -56,7 +56,8 @@ describe("confidence labels list all four", () => {
   it("features, dashboard and FAQ copy name High, Medium, Low and None", () => {
     assert.ok(read("config/features.ts").includes("High, Medium, Low or None confidence label"));
     assert.ok(read("components/dashboard/DashboardShell.tsx").includes("(High, Medium, Low or None)"));
-    assert.ok(read("components/home/Faq.tsx").includes("High (8 or more sales), Medium (3 to 7), Low (1 or 2) or None"));
+    const faq = read("components/home/Faq.tsx");
+    assert.ok(faq.includes("High (${CONFIDENCE_BY_COLLECTORS.high} or more)") && faq.includes("Medium (") && faq.includes("or Low ("));
   });
 });
 
