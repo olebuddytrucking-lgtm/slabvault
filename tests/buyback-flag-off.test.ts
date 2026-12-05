@@ -15,18 +15,16 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const names = ["Power Packs", "Stadium Vault", "Trove", "The Collectibles"];
 
 describe("buyback flag: default is OFF", () => {
-  it("is off when unset, empty, false or anything but true/1", async () => {
+  it("is off when unset, empty, or anything except the exact string true", async () => {
     const { buybackVaultsEnabled, BUYBACK_FLAG_NAME } = await import("../lib/feature-flags");
     assert.equal(BUYBACK_FLAG_NAME, "NEXT_PUBLIC_FEATURE_BUYBACK");
     assert.equal(buybackVaultsEnabled(), false);
-    for (const v of ["", "false", "0", "yes", "TRUE "]) {
+    for (const v of ["", "false", "0", "1", "yes", "TRUE", "TRUE ", " True", "on"]) {
       process.env.NEXT_PUBLIC_FEATURE_BUYBACK = v;
       assert.equal(buybackVaultsEnabled(), false, `value ${JSON.stringify(v)}`);
     }
-    for (const v of ["true", "1"]) {
-      process.env.NEXT_PUBLIC_FEATURE_BUYBACK = v;
-      assert.equal(buybackVaultsEnabled(), true);
-    }
+    process.env.NEXT_PUBLIC_FEATURE_BUYBACK = "true";
+    assert.equal(buybackVaultsEnabled(), true);
     delete process.env.NEXT_PUBLIC_FEATURE_BUYBACK;
     assert.equal(buybackVaultsEnabled(), false);
   });
