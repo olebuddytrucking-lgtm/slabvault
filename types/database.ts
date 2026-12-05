@@ -15,19 +15,8 @@ export const VAULT_CODES = ["psa_vault", "courtyard", "ebay_vault", "fanatics", 
 export type VaultCode = (typeof VAULT_CODES)[number];
 
 
-export const CUSTODY_PLATFORM_CODES = [
-  "psa_vault",
-  "courtyard",
-  "ebay_vault",
-  "fanatics",
-  "physical",
-  "power_packs",
-  "trove",
-  "stadium_vault",
-  "the_collectibles",
-  "other",
-] as const;
-export type CustodyPlatformCode = (typeof CUSTODY_PLATFORM_CODES)[number];
+/** Type only: the runtime list lives in lib/custody.ts so the extra location names stay out of the browser bundle while the buyback flag is off. */
+export type CustodyPlatformCode = "psa_vault" | "courtyard" | "ebay_vault" | "fanatics" | "physical" | "power_packs" | "trove" | "stadium_vault" | "the_collectibles" | "other";
 
 
 export const QUOTE_SOURCES = [

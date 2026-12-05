@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { BULK_IMPORT_MAX, MANUAL_REFRESH_COOLDOWN_MIN, VAULT_LABELS } from "@/lib/constants";
-import { CUSTODY_PLATFORM_CODES, custodyInputForSlab, isCustodyPlatform, displayLocationLabel, fallbackVaultLocation, locationKey, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+import { custodyInputForSlab, isCustodyPlatform, displayLocationLabel, fallbackVaultLocation, locationKey, validateCustodyInput, type CustodyInput, type CustodyPlatformCode } from "@/lib/custody";
 import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import { isSupabaseConfigured } from "@/lib/env";
 import { requireSession } from "@/lib/data";
@@ -24,7 +24,7 @@ import { clearUserSlabNote } from "@/lib/services/slab-notes";
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 const VaultSchema = z.enum(VAULT_CODES);
-const PlatformSchema = z.enum(CUSTODY_PLATFORM_CODES).refine((c) => isCustodyPlatform(c), "Pick a location.");
+const PlatformSchema = z.string().refine((c): c is CustodyPlatformCode => isCustodyPlatform(c), "Pick a location.") as unknown as z.ZodType<CustodyPlatformCode>;
 const MoneySchema = z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).optional();
 const CustodyFields = {
   platform: PlatformSchema.optional(),

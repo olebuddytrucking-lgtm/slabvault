@@ -16,6 +16,7 @@ import { verifyLink } from "@/lib/certs/verify";
 import { SlabPricingPanel } from "@/components/pricing/SlabPricingPanel";
 import { ConfidenceChip } from "@/components/pricing/ConfidenceChip";
 import { LocationPicker } from "@/components/dashboard/LocationPicker";
+import { FeeOverrideFields } from "@/components/dashboard/FeeOverrideFields";
 import { FEES_UNKNOWN_LABEL, custodyInputForSlab, locationKeyLoose, type CustodyInput } from "@/lib/custody";
 import { QUOTE_SOURCE_LABELS } from "@/lib/constants";
 import { cn, formatGrade, formatPct, formatUsd } from "@/lib/utils";
@@ -128,7 +129,7 @@ export function SlabDetailDrawer({
               label={slab.valuation.valueSource === "sales" ? "Sales-based value" : slab.valuation.valueSource === "own_sales" ? "Your sales only" : slab.valuation.valueSource === "my_value" ? "Your value" : slab.valuation.valueSource === "cost_basis" ? "Value (cost basis)" : "Value (listings)"}
               value={<span className="flex flex-wrap items-center gap-1">{formatUsd(v.grossValue)}{slab.pricing && <ConfidenceChip short confidence={slab.pricing.confidence} className="text-[10px]" />}</span>}
             />
-            <Stat label="Net here" value={v.feesKnown === false ? FEES_UNKNOWN_LABEL : formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
+            <Stat label="Net here" value={process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && v.feesKnown === false ? FEES_UNKNOWN_LABEL : formatUsd(v.netInCurrentVault.netPayout)} tone="vault" />
             <Stat label="Cost basis" value={formatUsd(slab.cost_basis)} />
             <Stat label="P&L (net)" value={<PnlBadge value={v.unrealizedPnl} pct={v.unrealizedPnlPct} />} />
             <div className="col-span-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
@@ -278,29 +279,8 @@ export function SlabDetailDrawer({
               <Input id="drawer-myvalue" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Used when there are no recent sales" value={myValue} onChange={(e) => setMyValue(e.target.value)} />
             </div>
           </div>
-          {v.feesKnown === false || sellerPct !== "" ? (
-            <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-              <p className="text-xs font-medium text-slate-300">{FEES_UNKNOWN_LABEL}</p>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div>
-                  <Label htmlFor="ov-seller">Seller fee (%)</Label>
-                  <Input id="ov-seller" inputMode="decimal" value={sellerPct} onChange={(e) => setSellerPct(e.target.value)} placeholder="e.g. 6" />
-                </div>
-                <div>
-                  <Label htmlFor="ov-flat">Flat fee ($)</Label>
-                  <Input id="ov-flat" inputMode="decimal" value={flatFee} onChange={(e) => setFlatFee(e.target.value)} />
-                </div>
-                <div>
-                  <Label htmlFor="ov-ship">Shipping ($)</Label>
-                  <Input id="ov-ship" inputMode="decimal" value={shipFee} onChange={(e) => setShipFee(e.target.value)} />
-                </div>
-                <div>
-                  <Label htmlFor="ov-wd">Withdrawal ($)</Label>
-                  <Input id="ov-wd" inputMode="decimal" value={withdrawFee} onChange={(e) => setWithdrawFee(e.target.value)} />
-                </div>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-500">Enter a seller fee as a percent of sale price (6 means 6%). Saved on this location for you only.</p>
-            </div>
+          {process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && (v.feesKnown === false || sellerPct !== "") ? (
+            <FeeOverrideFields sellerPct={sellerPct} setSellerPct={setSellerPct} flatFee={flatFee} setFlatFee={setFlatFee} shipFee={shipFee} setShipFee={setShipFee} withdrawFee={withdrawFee} setWithdrawFee={setWithdrawFee} />
           ) : null}
 
           <div className="mt-3 flex flex-wrap gap-2">

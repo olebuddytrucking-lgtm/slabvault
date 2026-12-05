@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   env: {
     SUPPORT_EMAIL: process.env.SUPPORT_EMAIL ?? "",
     PRIVACY_EMAIL: process.env.PRIVACY_EMAIL ?? "",
+    // The buyback flag as a build-time constant: exactly "true" or "false". With "false" the bundler removes every
+    // buybackVaultsEnabled() branch, so the buyback and extra vault-location code and copy never reach the browser.
+    NEXT_PUBLIC_FEATURE_BUYBACK: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? "true" : "false",
   },
   images: {
     // Slab images come from PSA's CDN, eBay, and placeholder SVGs; we render with <img> so no loader config is required.

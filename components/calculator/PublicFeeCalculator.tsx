@@ -59,13 +59,13 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
   const basis = cost === "" ? null : Math.max(0, Number(cost) || 0);
   const start: CustodyInput = {
     platform: from,
-    underlyingVaultCode: from === "the_collectibles" || from === "trove" ? (underlying || null) : null,
+    underlyingVaultCode: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && (from === "the_collectibles" || from === "trove") ? (underlying || null) : null,
   };
-  const override = sellerPct !== ""
+  const override = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && sellerPct !== ""
     ? { seller_fee_pct: Number(sellerPct) > 1 ? Number(sellerPct) / 100 : Number(sellerPct), withdrawal_fee: withdrawFee === "" ? 0 : Number(withdrawFee) }
     : null;
   const rec = useMemo(() => findOptimalExitForCustody(gross, start, feeRules, override), [gross, from, underlying, sellerPct, withdrawFee, feeRules]);
-  const known = rec.feesKnown;
+  const known = process.env.NEXT_PUBLIC_FEATURE_BUYBACK !== "true" || rec.feesKnown;
   const rankedOptions = rec.options.filter((o) => o.available && isSellThroughDestination(o.vaultCode));
   const worst = rankedOptions[rankedOptions.length - 1];
   const spreadBestWorst = worst ? round2(rec.best.netAfterTransfer - worst.netAfterTransfer) : 0;
@@ -110,14 +110,14 @@ export function PublicFeeCalculator({ feeRules, hideCta = false }: { feeRules: V
           <select id="calc-from" value={from} onChange={(e) => { setFrom(e.target.value as CustodyPlatformCode); setUnderlying(""); }} className="h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none">
             {custodyPickerOrder().map((v) => <option key={v} value={v}>{CUSTODY_LABELS[v]}</option>)}
           </select>
-          {(from === "the_collectibles" || from === "trove") && (
+          {process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && (from === "the_collectibles" || from === "trove") && (
             <select aria-label="Underlying vault" value={underlying} onChange={(e) => setUnderlying((e.target.value || "") as VaultCode | "")} className="mt-2 h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100">
               <option value="">Underlying vault: I don't know</option>
               <option value="psa_vault">Held at PSA Vault</option>
               {from === "the_collectibles" && <option value="fanatics">Held at Fanatics Vault</option>}
             </select>
           )}
-          {!known && (
+          {process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && !known && (
             <div className="mt-2 space-y-1">
               <p className="text-[11px] text-slate-400">{FEES_UNKNOWN_LABEL}</p>
               <div className="flex gap-2">

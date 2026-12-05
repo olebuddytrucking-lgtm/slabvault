@@ -1,4 +1,3 @@
-import { buybackVaultsEnabled } from "@/lib/feature-flags";
 
 /**
  * Plan feature lists shared by the landing page and the in-app upgrade screen.
@@ -56,7 +55,7 @@ export const PLAN_FEATURES: Record<PlanId, PlanFeature[]> = {
   ],
   pro: [
     { text: "Unlimited slabs" },
-    { text: buybackVaultsEnabled() ? "All vault locations, including Other" : "All 5 vault locations" },
+    { text: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? "All vault locations, including Other" : "All 5 vault locations" },
     { text: IMPORT_LIMIT_TEXT.pro },
     { text: "Best place to sell each slab" },
     { text: "CSV tax / cost-basis export" },

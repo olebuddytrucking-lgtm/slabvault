@@ -1,16 +1,7 @@
 "use client";
-import { Input, Label, Select } from "@/components/ui/input";
-import {
-  CUSTODY_LABELS,
-  custodyPickerOrder,
-  FEES_UNKNOWN_LABEL,
-  displayLocationLabel,
-  feesAreKnown,
-  locationKeyLoose,
-  publishedFeeVault,
-  type CustodyInput,
-} from "@/lib/custody";
-import type { VaultCode } from "@/types/database";
+import { Label, Select } from "@/components/ui/input";
+import { LocationPickerExtras } from "@/components/dashboard/LocationPickerExtras";
+import { CUSTODY_LABELS, custodyPickerOrder, locationKeyLoose, type CustodyInput } from "@/lib/custody";
 
 export function LocationPicker({
   id = "vault",
@@ -29,16 +20,10 @@ export function LocationPicker({
 }) {
   const currentKey = locationKeyLoose(value);
   const blocked = (platform: CustodyInput["platform"], customName?: string | null) => {
-    const key = locationKeyLoose({ platform, customName: platform === "other" ? customName ?? value.customName : null });
+    const key = locationKeyLoose({ platform, customName: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && platform === "other" ? customName ?? value.customName : null });
     if (usedKeys.includes(key) || key === currentKey) return false;
     return new Set([...usedKeys, key]).size > maxVaults;
   };
-
-  const showName = value.platform === "other";
-  const showCollectiblesVault = value.platform === "the_collectibles";
-  const showTroveVault = value.platform === "trove";
-  const known = feesAreKnown(value);
-  const inherited = publishedFeeVault(value);
 
   return (
     <div className="space-y-3">
@@ -51,8 +36,8 @@ export function LocationPicker({
             const platform = e.target.value as CustodyInput["platform"];
             onChange({
               platform,
-              customName: platform === "other" ? value.customName ?? "" : null,
-              underlyingVaultCode: platform === "the_collectibles" || platform === "trove" ? value.underlyingVaultCode ?? null : null,
+              customName: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && platform === "other" ? value.customName ?? "" : null,
+              underlyingVaultCode: process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && (platform === "the_collectibles" || platform === "trove") ? value.underlyingVaultCode ?? null : null,
             });
           }}
         >
@@ -67,57 +52,7 @@ export function LocationPicker({
           })}
         </Select>
       </div>
-      {showName && (
-        <div>
-          <Label htmlFor={`${id}-name`}>Custom name (required)</Label>
-          <Input
-            id={`${id}-name`}
-            value={value.customName ?? ""}
-            maxLength={80}
-            placeholder="e.g. LCS shop vault"
-            onChange={(e) => onChange({ ...value, customName: e.target.value })}
-          />
-        </div>
-      )}
-      {showCollectiblesVault && (
-        <div>
-          <Label htmlFor={`${id}-underlying`}>Held at PSA Vault or Fanatics Vault? (optional)</Label>
-          <Select
-            id={`${id}-underlying`}
-            value={value.underlyingVaultCode ?? ""}
-            onChange={(e) =>
-              onChange({ ...value, underlyingVaultCode: (e.target.value || null) as VaultCode | null })
-            }
-          >
-            <option value="">I don't know</option>
-            <option value="psa_vault">PSA Vault</option>
-            <option value="fanatics">Fanatics Vault</option>
-          </Select>
-        </div>
-      )}
-      {showTroveVault && (
-        <div>
-          <Label htmlFor={`${id}-trove`}>Held at PSA Vault? (optional)</Label>
-          <Select
-            id={`${id}-trove`}
-            value={value.underlyingVaultCode ?? ""}
-            onChange={(e) =>
-              onChange({ ...value, underlyingVaultCode: e.target.value === "psa_vault" ? "psa_vault" : null })
-            }
-          >
-            <option value="">I don't know</option>
-            <option value="psa_vault">Yes, PSA Vault</option>
-          </Select>
-        </div>
-      )}
-      {!known && (
-        <p className="text-xs text-slate-400">{FEES_UNKNOWN_LABEL}</p>
-      )}
-      {known && inherited && value.platform !== inherited && (
-        <p className="text-xs text-slate-500">
-          Fee math uses {displayLocationLabel({ platform: inherited })}'s published fees as an estimate.
-        </p>
-      )}
+      {process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && <LocationPickerExtras id={id} value={value} onChange={onChange} />}
     </div>
   );
 }

@@ -4,84 +4,71 @@
  * user_slabs.vault_location codes. Display labels and plan caps use these
  * keys; the old column is a compatibility fallback only.
  */
-import { buybackVaultsEnabled } from "@/lib/feature-flags";
-import { VAULT_CODES, type UserCustodyFeeOverride, type UserSlab, type UserSlabCustody, type VaultCode } from "@/types/database";
+import {
+  EXTRA_COLORS,
+  EXTRA_LABELS,
+  EXTRA_PICKER_ORDER,
+  EXTRA_PLATFORM_CODES,
+  extraFallbackVault,
+  extraPublishedFeeVault,
+  validateExtraCustody,
+} from "@/lib/custody-extra";
+import { VAULT_CODES, type CustodyPlatformCode, type UserCustodyFeeOverride, type UserSlab, type UserSlabCustody, type VaultCode } from "@/types/database";
 
-export const CUSTODY_PLATFORM_CODES = [
-  "psa_vault",
-  "courtyard",
-  "ebay_vault",
-  "fanatics",
-  "physical",
-  "power_packs",
-  "trove",
-  "stadium_vault",
-  "the_collectibles",
-  "other",
-] as const;
-export type CustodyPlatformCode = (typeof CUSTODY_PLATFORM_CODES)[number];
+/**
+ * The extra locations (Power Packs, Trove, ...) live in lib/custody-extra.ts and are only referenced behind
+ * process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true". next.config.ts turns that flag into a build-time constant, so with the flag off the
+ * bundler drops those branches and the extra names never reach the browser bundle (tests/bundle-leak.test.ts).
+ */
+export type { CustodyPlatformCode };
+const BASE_PLATFORM_CODES = ["psa_vault", "courtyard", "ebay_vault", "fanatics", "physical"] as const;
+export const CUSTODY_PLATFORM_CODES: readonly CustodyPlatformCode[] = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true"
+  ? [...BASE_PLATFORM_CODES, ...EXTRA_PLATFORM_CODES]
+  : BASE_PLATFORM_CODES;
 
 /** Rip / pack / custom locations: custody labels only, never sell-through destinations. */
-export const TRACKING_ONLY_CODES = ["power_packs", "trove", "stadium_vault", "the_collectibles", "other"] as const;
-export type TrackingOnlyCode = (typeof TRACKING_ONLY_CODES)[number];
+export type TrackingOnlyCode = "power_packs" | "trove" | "stadium_vault" | "the_collectibles" | "other";
+export const TRACKING_ONLY_CODES: readonly TrackingOnlyCode[] = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? EXTRA_PLATFORM_CODES : [];
 
 export const CUSTOM_NAME_MAX = 80;
-export const FEES_UNKNOWN_LABEL = "Fees unknown, enter your own.";
+/** Only ever shown for the extra locations, so with the flag off it is an empty string and the sentence is not in the browser bundle. */
+export const FEES_UNKNOWN_LABEL = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? "Fees unknown, enter your own." : "";
 
-export const CUSTODY_LABELS: Record<CustodyPlatformCode, string> = {
+const BASE_LABELS = {
   psa_vault: "PSA Vault",
   courtyard: "Courtyard",
   ebay_vault: "eBay Vault",
   fanatics: "Fanatics Collect",
   physical: "Your safe",
-  power_packs: "Power Packs",
-  trove: "Trove",
-  stadium_vault: "Stadium Vault",
-  the_collectibles: "The Collectibles",
-  other: "Other",
 };
+export const CUSTODY_LABELS = (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? { ...BASE_LABELS, ...EXTRA_LABELS } : BASE_LABELS) as Record<CustodyPlatformCode, string>;
 
-export const CUSTODY_COLORS: Record<CustodyPlatformCode, string> = {
+const BASE_COLORS = {
   psa_vault: "#f59e0b",
   courtyard: "#10b981",
   ebay_vault: "#3b82f6",
   fanatics: "#a855f7",
   physical: "#64748b",
-  power_packs: "#fb7185",
-  trove: "#22d3ee",
-  stadium_vault: "#f97316",
-  the_collectibles: "#c084fc",
-  other: "#94a3b8",
 };
+export const CUSTODY_COLORS = (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? { ...BASE_COLORS, ...EXTRA_COLORS } : BASE_COLORS) as Record<CustodyPlatformCode, string>;
 
 /** Order in add/edit and "where the slab is now" pickers. */
 export function colorForLocationKey(key: string): string {
-  if (key.startsWith("other:")) return CUSTODY_COLORS.other;
+  if (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && key.startsWith("other:")) return CUSTODY_COLORS.other;
   if (key in CUSTODY_COLORS) return CUSTODY_COLORS[key as CustodyPlatformCode];
   return CUSTODY_COLORS.physical;
 }
 
-const FULL_PICKER_ORDER: CustodyPlatformCode[] = [
-  "physical",
-  "psa_vault",
-  "ebay_vault",
-  "courtyard",
-  "fanatics",
-  "power_packs",
-  "trove",
-  "stadium_vault",
-  "the_collectibles",
-  "other",
-];
+const BASE_PICKER_ORDER: CustodyPlatformCode[] = ["physical", "psa_vault", "ebay_vault", "courtyard", "fanatics"];
 
 /** Locations the pickers offer. With the buyback/vaults flag off this is only the original five vault locations. */
 export function custodyPickerOrder(): CustodyPlatformCode[] {
-  return buybackVaultsEnabled() ? FULL_PICKER_ORDER : FULL_PICKER_ORDER.filter((c) => (VAULT_CODES as readonly string[]).includes(c));
+  return process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? [...BASE_PICKER_ORDER, ...EXTRA_PICKER_ORDER] : BASE_PICKER_ORDER;
 }
 
 /** Location codes the app accepts right now. Flag off: only the original five vault locations. */
 export function isCustodyPlatform(code: string): code is CustodyPlatformCode {
-  const allowed: readonly string[] = buybackVaultsEnabled() ? CUSTODY_PLATFORM_CODES : VAULT_CODES;
+  const allowed: readonly string[] = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? CUSTODY_PLATFORM_CODES : VAULT_CODES;
   return allowed.includes(code);
 }
 
@@ -90,7 +77,7 @@ export function isSellThroughDestination(code: string): code is VaultCode {
 }
 
 export function isTrackingOnly(code: string): code is TrackingOnlyCode {
-  return (TRACKING_ONLY_CODES as readonly string[]).includes(code);
+  return process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && !isSellThroughDestination(code) && (CUSTODY_PLATFORM_CODES as readonly string[]).includes(code);
 }
 
 export function normalizeCustomName(name: string | null | undefined): string {
@@ -119,24 +106,14 @@ export function validateCustodyInput(input: CustodyInput): Required<Pick<Custody
   if (!isCustodyPlatform(platform)) {
     throw new CustodyValidationError("Pick a location.");
   }
-  const customName = platform === "other" ? normalizeCustomName(input.customName) : null;
-  if (platform === "other" && !customName) {
-    throw new CustodyValidationError("Other requires a custom name.");
+  if (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true") {
+    const r = validateExtraCustody(platform, input.customName, input.underlyingVaultCode ?? null);
+    if ("error" in r) throw new CustodyValidationError(r.error);
+    return { platform, customName: r.customName, underlyingVaultCode: r.underlyingVaultCode };
   }
-
-  const raw = input.underlyingVaultCode ?? null;
-  let underlyingVaultCode: VaultCode | null = null;
-  if (platform === "the_collectibles") {
-    if (raw === "psa_vault" || raw === "fanatics") underlyingVaultCode = raw;
-    else if (raw != null) throw new CustodyValidationError("The Collectibles can only name PSA Vault or Fanatics Vault as the underlying vault.");
-  } else if (platform === "trove") {
-    if (raw === "psa_vault") underlyingVaultCode = raw;
-    else if (raw != null) throw new CustodyValidationError("Trove can only name PSA Vault as the underlying vault.");
-  } else if (raw != null) {
-    throw new CustodyValidationError("Only Trove and The Collectibles can name an underlying vault.");
-  }
-
-  return { platform, customName, underlyingVaultCode };
+  // Flag off: only the five vault locations exist, and none of them can name an underlying vault.
+  if (input.underlyingVaultCode != null) throw new CustodyValidationError("Pick a location.");
+  return { platform, customName: null, underlyingVaultCode: null };
 }
 
 /**
@@ -145,15 +122,8 @@ export function validateCustodyInput(input: CustodyInput): Required<Pick<Custody
  */
 export function fallbackVaultLocation(input: CustodyInput): VaultCode {
   const platform = input.platform;
-  const underlyingVaultCode = input.underlyingVaultCode ?? null;
   if (isSellThroughDestination(platform)) return platform;
-  if (platform === "power_packs") return "psa_vault";
-  if (platform === "trove") return "psa_vault";
-  if (platform === "the_collectibles") {
-    return underlyingVaultCode === "fanatics" || underlyingVaultCode === "psa_vault" ? underlyingVaultCode : "physical";
-  }
-  // stadium_vault, other — must not pretend we know a sell-through fee
-  return "physical";
+  return process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? extraFallbackVault(platform, input.underlyingVaultCode ?? null) : "physical";
 }
 
 /**
@@ -164,14 +134,8 @@ export function fallbackVaultLocation(input: CustodyInput): VaultCode {
  */
 export function publishedFeeVault(input: CustodyInput): VaultCode | null {
   const platform = input.platform;
-  const underlyingVaultCode = input.underlyingVaultCode ?? null;
   if (isSellThroughDestination(platform)) return platform;
-  if (platform === "power_packs") return "psa_vault";
-  if (platform === "trove") return underlyingVaultCode === "psa_vault" ? "psa_vault" : null;
-  if (platform === "the_collectibles") {
-    return underlyingVaultCode === "psa_vault" || underlyingVaultCode === "fanatics" ? underlyingVaultCode : null;
-  }
-  return null;
+  return process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? extraPublishedFeeVault(platform, input.underlyingVaultCode ?? null) : null;
 }
 
 export type FeeOverrideFields = {
@@ -193,19 +157,19 @@ export function feesAreKnown(input: CustodyInput, override?: FeeOverrideFields |
 /** Distinct plan-limit key. Two "Other" locations with different names count as two. */
 export function locationKey(input: CustodyInput): string {
   const { platform, customName } = validateCustodyInput(input);
-  if (platform === "other") return `other:${(customName ?? "").toLowerCase()}`;
+  if (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && platform === "other") return `other:${(customName ?? "").toLowerCase()}`;
   return platform;
 }
 
 /** Like locationKey, but does not throw if Other is still missing a name (for in-progress forms). */
 export function locationKeyLoose(input: Pick<CustodyInput, "platform" | "customName">): string {
-  if (input.platform === "other") return `other:${normalizeCustomName(input.customName).toLowerCase()}`;
+  if (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && input.platform === "other") return `other:${normalizeCustomName(input.customName).toLowerCase()}`;
   return input.platform;
 }
 
 
 export function displayLocationLabel(input: CustodyInput): string {
-  if (input.platform === "other") {
+  if (process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" && input.platform === "other") {
     const n = normalizeCustomName(input.customName);
     return n ? `Other (${n})` : "Other";
   }

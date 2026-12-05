@@ -91,7 +91,7 @@ describe("buyback flag off: nothing else mentions it", () => {
       const rel = `${dir}/${f}`;
       return statSync(path.join(root, rel)).isDirectory() ? walk(rel) : [rel];
     });
-  const allowed = new Set(["lib/custody.ts", "lib/services/custody-exit.ts", "components/dashboard/LocationPicker.tsx", "lib/feature-flags.ts"]);
+  const allowed = new Set(["lib/custody.ts", "lib/custody-extra.ts", "lib/services/custody-exit.ts", "components/dashboard/LocationPicker.tsx", "components/dashboard/LocationPickerExtras.tsx", "components/dashboard/FeeOverrideFields.tsx", "lib/feature-flags.ts"]);
   it("the extra location names live only in the gated custody modules", () => {
     const files = [...walk("app"), ...walk("components"), ...walk("lib"), ...walk("config")].filter((f) => /\.(tsx?|json|md)$/.test(f) && !allowed.has(f));
     for (const f of files) {

@@ -11,7 +11,6 @@ import { CategoryBadge, GradeBadge, PnlBadge, SlabThumb, VaultBadge } from "@/co
 import { useAction } from "@/components/dashboard/use-action";
 import { QUOTE_SOURCE_LABELS, VAULT_LABELS } from "@/lib/constants";
 import { FEES_UNKNOWN_LABEL } from "@/lib/custody";
-import { buybackVaultsEnabled } from "@/lib/feature-flags";
 import { useTwa } from "@/components/twa-provider";
 import { hideLockedExitUi } from "@/lib/play-exit-ui";
 import { formatUsd } from "@/lib/utils";
@@ -146,7 +145,7 @@ export function SlabInventoryTable({ slabs, limits, onSelect }: { slabs: Enriche
           </div>
           <Select value={vault} onChange={(e) => setVault(e.target.value)} className="sm:w-40" aria-label="Vault filter">
             <option value="all">All vaults</option>
-            {buybackVaultsEnabled()
+            {process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true"
               ? [...new Set(slabs.map((s) => s.displayLocationKey ?? s.vault_location))].sort().map((v) => (
                   <option key={v} value={v}>{slabs.find((s) => (s.displayLocationKey ?? s.vault_location) === v)?.displayLocationLabel ?? VAULT_LABELS[v as keyof typeof VAULT_LABELS] ?? v}</option>
                 ))

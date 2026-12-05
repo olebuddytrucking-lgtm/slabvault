@@ -3,8 +3,8 @@
  * Pure and dependency-free so the browser preview and the server action run the same checks.
  */
 import { GRADERS, VAULT_CODES, type Grader, type VaultCode } from "@/types/database";
-import { buybackVaultsEnabled } from "@/lib/feature-flags";
-import { CUSTODY_PLATFORM_CODES, fallbackVaultLocation, isCustodyPlatform, validateCustodyInput, type CustodyInput } from "@/lib/custody";
+import { EXTRA_CSV_ALIASES, EXTRA_PLATFORM_CODES } from "@/lib/custody-extra";
+import { fallbackVaultLocation, isCustodyPlatform, validateCustodyInput, type CustodyInput } from "@/lib/custody";
 
 
 export const CSV_MAX_ROWS = 500;
@@ -207,28 +207,17 @@ export function validateRow(r: Partial<CsvRowInput>, line: number): CsvRowResult
   if (vaultRaw) {
     const v = vaultRaw.toLowerCase().replace(/[^a-z]/g, "");
     const raw = vaultRaw.toLowerCase();
-    const CUSTODY_ALIASES: Record<string, CustodyInput["platform"]> = {
-      ...VAULT_ALIASES,
-      powerpacks: "power_packs",
-      powerpack: "power_packs",
-      gamestop: "power_packs",
-      trove: "trove",
-      stadiumvault: "stadium_vault",
-      stadium: "stadium_vault",
-      thecollectibles: "the_collectibles",
-      collectibles: "the_collectibles",
-      other: "other",
-    };
+    const CUSTODY_ALIASES: Record<string, CustodyInput["platform"]> = process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true" ? { ...VAULT_ALIASES, ...EXTRA_CSV_ALIASES } : VAULT_ALIASES;
     const found = (isCustodyPlatform(raw) ? raw : CUSTODY_ALIASES[v] ?? ((VAULT_CODES as readonly string[]).includes(raw) ? raw : null)) as CustodyInput["platform"] | null;
     // Flag off: only the original five vault locations are recognised, exactly as before.
     const platform = found && isCustodyPlatform(found) ? found : null;
     if (!platform) {
-      errors.push(buybackVaultsEnabled()
-        ? `Location must be one of ${[...VAULT_CODES, "power_packs", "trove", "stadium_vault", "the_collectibles", "other"].join(", ")}`
+      errors.push(process.env.NEXT_PUBLIC_FEATURE_BUYBACK === "true"
+        ? `Location must be one of ${[...VAULT_CODES, ...EXTRA_PLATFORM_CODES].join(", ")}`
         : `Vault must be one of ${VAULT_CODES.join(", ")}`);
     } else {
       const underlyingRaw = get("underlyingVault").toLowerCase().replace(/[^a-z]/g, "");
-      const underlying = !buybackVaultsEnabled() ? null : underlyingRaw === "psavault" || underlyingRaw === "psa" ? "psa_vault"
+      const underlying = process.env.NEXT_PUBLIC_FEATURE_BUYBACK !== "true" ? null : underlyingRaw === "psavault" || underlyingRaw === "psa" ? "psa_vault"
         : underlyingRaw === "fanatics" || underlyingRaw === "fanaticsvault" ? "fanatics"
         : null;
       try {
